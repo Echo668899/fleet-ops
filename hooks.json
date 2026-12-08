@@ -1,0 +1,16 @@
+{
+  "fleet-ops-safety-gate": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|call_mcp_tool|.*fleet_exec|.*fleet_sftp_transfer",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/safety-gate.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

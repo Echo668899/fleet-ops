@@ -1,0 +1,21 @@
+{
+  "name": "fleet-ops",
+  "displayName": "Fleet Ops",
+  "version": "1.0.0",
+  "description": "Agentless multi-host Linux server management over OpenSSH and SFTP with tiered safety guardrails, audit logging, ops skills, and a live fleet status dashboard.",
+  "author": {
+    "name": "Echo668899",
+    "url": "https://github.com/Echo668899"
+  },
+  "logo": "assets/logo.svg",
+  "homepage": "https://github.com/Echo668899/fleet-ops#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Echo668899/fleet-ops"
+  },
+  "suggestedPrompts": [
+    "打开 Fleet Ops 仪表盘并巡检所有远程 Linux 服务器的健康状态",
+    "对比所有 web 与 db 节点的 CPU 负载、内存、磁盘使用率和运行时间",
+    "排查远程服务器上异常退出的 systemd 服务与 Docker 容器日志"
+  ]
+}

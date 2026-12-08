@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="26" y1="26" x2="230" y2="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="56" y1="60" x2="200" y2="196" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+  </defs>
+  <!-- 10% baked-in margin around 204x204 badge -->
+  <rect x="26" y="26" width="204" height="204" rx="44" fill="url(#bg)" stroke="url(#accent)" stroke-width="6"/>
+  <!-- Top server blade -->
+  <rect x="56" y="60" width="144" height="36" rx="10" fill="#334155" stroke="#64748B" stroke-width="2"/>
+  <circle cx="76" cy="78" r="6" fill="#10B981"/>
+  <circle cx="94" cy="78" r="4" fill="#38BDF8" opacity="0.85"/>
+  <rect x="116" y="74" width="66" height="8" rx="4" fill="#94A3B8" opacity="0.65"/>
+  <!-- Middle server blade -->
+  <rect x="56" y="108" width="144" height="36" rx="10" fill="#334155" stroke="#64748B" stroke-width="2"/>
+  <circle cx="76" cy="126" r="6" fill="#10B981"/>
+  <circle cx="94" cy="126" r="4" fill="#38BDF8" opacity="0.85"/>
+  <rect x="116" y="122" width="52" height="8" rx="4" fill="#94A3B8" opacity="0.65"/>
+  <!-- Bottom shield + pulse bar -->
+  <rect x="56" y="156" width="144" height="40" rx="10" fill="#0B1120" stroke="#38BDF8" stroke-width="2"/>
+  <path d="M72 176H86L94 164L104 188L113 171L120 176H150" stroke="url(#accent)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M176 164L188 169V177C188 184.2 182.9 189.9 176 192C169.1 189.9 164 184.2 164 177V169L176 164Z" fill="#10B981"/>
+</svg>

@@ -1,0 +1,22 @@
+{
+  "name": "fleet-ops-plugin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Agentless multi-host Linux server fleet management plugin for Google Antigravity",
+  "type": "module",
+  "scripts": {
+    "build": "node ./scripts/build.mjs",
+    "test": "node --test ./test/*.test.mjs",
+    "validate": "node ./scripts/validate-plugin.mjs --strict"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.0.0",
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.2"
+  }
+}

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fleet Ops — 多服务器状态与运维护栏控制台</title>
+  <!-- __INLINE_CSS__ -->
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <span class="led"></span>
+        </div>
+        <div>
+          <div class="brand-title">Fleet Ops</div>
+          <div class="brand-sub" id="subtitle-text">零侵入 OpenSSH 多机运维与安全护栏</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <label class="ro-switch" title="开启后将拦截所有远程主机上的写操作与状态变更命令">
+          <input type="checkbox" id="global-ro-toggle" />
+          <span class="ro-pill" id="global-ro-label">🔓 分级护栏</span>
+        </label>
+        <button type="button" class="btn btn-secondary" id="add-host-btn">+ 添加主机</button>
+        <button type="button" class="btn btn-primary" id="probe-all-btn">⚡ 并发巡检</button>
+      </div>
+    </header>
+
+    <section class="summary-grid" aria-label="集群概览指标">
+      <div class="stat-card">
+        <span class="stat-label">纳管主机</span>
+        <strong class="stat-value" id="stat-total">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">在线 / 离线</span>
+        <strong class="stat-value"><span class="txt-ok" id="stat-online">0</span> / <span class="txt-err" id="stat-offline">0</span></strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">只读保护节点</span>
+        <strong class="stat-value" id="stat-readonly">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">安全审计记录</span>
+        <strong class="stat-value" id="stat-audit">0</strong>
+      </div>
+    </section>
+
+    <div class="toolbar">
+      <nav class="tabs" aria-label="视图切换">
+        <button type="button" class="tab-btn active" data-tab="hosts" id="tab-hosts">服务器集群</button>
+        <button type="button" class="tab-btn" data-tab="audit" id="tab-audit">安全审计日志</button>
+      </nav>
+
+      <div class="filters" id="host-filters">
+        <div class="tag-pills" id="tag-pills"></div>
+        <input type="search" id="search-input" class="search-input" placeholder="搜索主机 ID / IP / 系统..." aria-label="搜索主机" />
+      </div>
+    </div>
+
+    <div class="selection-bar" id="selection-bar" hidden>
+      <span id="selection-count">已选 0 台主机</span>
+      <div class="selection-actions">
+        <button type="button" class="btn btn-sm btn-secondary" id="probe-selected-btn">巡检选中</button>
+        <button type="button" class="btn btn-sm btn-secondary" id="attach-context-btn" hidden>📌 附加到对话上下文</button>
+        <button type="button" class="btn btn-sm btn-primary" id="compare-chat-btn" hidden>🤖 让 AI 对比排障</button>
+        <button type="button" class="btn btn-sm btn-ghost" id="clear-selection-btn">取消选择</button>
+      </div>
+    </div>
+
+    <main id="view-hosts" class="view-section">
+      <div id="hosts-grid" class="hosts-grid"></div>
+    </main>
+
+    <section id="view-audit" class="view-section" hidden>
+      <div id="audit-list" class="audit-list"></div>
+    </section>
+  </div>
+
+  <dialog id="host-modal" closedby="any" aria-labelledby="host-modal-title">
+    <form method="dialog" id="host-form" class="modal-body">
+      <div class="modal-header">
+        <h1 id="host-modal-title">添加 / 编辑远程主机</h1>
+        <button type="submit" value="cancel" class="icon-close" aria-label="关闭弹窗">✕</button>
+      </div>
+
+      <div class="form-grid">
+        <label class="field">
+          <span>主机标识 (Alias / ID) *</span>
+          <input type="text" id="f-id" required pattern="[A-Za-z0-9._-]+" placeholder="如 web-prod-01（可与 ~/.ssh/config 同名）" autofocus />
+        </label>
+        <label class="field">
+          <span>主机地址 (IP / 域名)</span>
+          <input type="text" id="f-hostname" placeholder="如 10.0.1.12（留空则沿用 ~/.ssh/config）" />
+        </label>
+        <label class="field">
+          <span>SSH 用户名</span>
+          <input type="text" id="f-user" placeholder="如 root / ubuntu / alpine" />
+        </label>
+        <label class="field">
+          <span>SSH 端口</span>
+          <input type="number" id="f-port" min="1" max="65535" placeholder="22" />
+        </label>
+        <label class="field">
+          <span>角色标签（逗号分隔）</span>
+          <input type="text" id="f-tags" placeholder="如 web, prod, nginx" />
+        </label>
+        <label class="field">
+          <span>所属分组</span>
+          <input type="text" id="f-group" placeholder="如 production" />
+        </label>
+        <label class="field">
+          <span>跳板机 (ProxyJump)</span>
+          <input type="text" id="f-jump" placeholder="可选，如 bastion-host" />
+        </label>
+        <label class="field">
+          <span>私钥路径 (IdentityFile)</span>
+          <input type="text" id="f-key" placeholder="可选，如 ~/.ssh/id_ed25519" />
+        </label>
+        <label class="field field-full">
+          <span>备注说明</span>
+          <input type="text" id="f-notes" placeholder="如 主站 Nginx 接入层 / Alpine 轻量节点" />
+        </label>
+        <label class="field-checkbox field-full">
+          <input type="checkbox" id="f-readonly" />
+          <span>🔒 为该主机开启<strong>严格只读保护</strong>（仅允许巡检与日志读取，禁止任何写操作）</span>
+        </label>
+      </div>
+
+      <div class="modal-footer">
+        <button type="submit" value="delete" class="btn btn-danger" id="delete-host-btn" hidden>移除配置</button>
+        <div class="modal-footer-right">
+          <button type="submit" value="cancel" class="btn btn-secondary">取消</button>
+          <button type="submit" value="save" class="btn btn-primary">保存主机</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- __INLINE_JS__ -->
+</body>
+</html>
