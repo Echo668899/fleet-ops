@@ -414,6 +414,10 @@ function openHostModal(existing?: FleetHost) {
   state.editingHostId = existing?.id ?? null;
   el("host-modal-title").textContent = existing ? `编辑主机：${existing.id}` : "添加远程 Linux 主机";
 
+  const errBox = el("modal-error");
+  errBox.hidden = true;
+  errBox.textContent = "";
+
   const idInput = el<HTMLInputElement>("f-id");
   idInput.value = existing?.id ?? "";
   idInput.readOnly = Boolean(existing);
@@ -437,6 +441,53 @@ function openHostModal(existing?: FleetHost) {
   dialog.showModal();
 }
 
+async function submitHostModal() {
+  const dialog = el<HTMLDialogElement>("host-modal");
+  const errBox = el("modal-error");
+  const idInput = el<HTMLInputElement>("f-id");
+  const portInput = el<HTMLInputElement>("f-port");
+
+  const id = idInput.value.trim();
+  if (!id || !/^[A-Za-z0-9._-]+$/.test(id)) {
+    errBox.textContent = "请输入有效的主机标识（仅支持字母、数字、点、下划线和连字符）。";
+    errBox.hidden = false;
+    idInput.focus();
+    return;
+  }
+
+  const portStr = portInput.value.trim();
+  let port: number | undefined;
+  if (portStr) {
+    const parsed = Number.parseInt(portStr, 10);
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 65535) {
+      errBox.textContent = "SSH 端口必须在 1 到 65535 之间。";
+      errBox.hidden = false;
+      portInput.focus();
+      return;
+    }
+    port = parsed;
+  }
+
+  errBox.hidden = true;
+  const hostname = el<HTMLInputElement>("f-hostname").value.trim() || undefined;
+  const user = el<HTMLInputElement>("f-user").value.trim() || undefined;
+  const tags = el<HTMLInputElement>("f-tags")
+    .value.split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const group = el<HTMLInputElement>("f-group").value.trim() || undefined;
+  const jumpHost = el<HTMLInputElement>("f-jump").value.trim() || undefined;
+  const identityFile = el<HTMLInputElement>("f-key").value.trim() || undefined;
+  const notes = el<HTMLInputElement>("f-notes").value.trim() || undefined;
+  const readOnly = el<HTMLInputElement>("f-readonly").checked;
+
+  dialog.close("save");
+  await callAction({
+    action: "upsert_host",
+    host: { id, hostname, user, port, tags, group, jumpHost, identityFile, notes, readOnly }
+  });
+}
+
 function wireEvents() {
   // Light-dismiss fallback for browsers without native <dialog closedby="any">
   const dialog = el<HTMLDialogElement>("host-modal");
@@ -449,39 +500,35 @@ function wireEvents() {
         event.clientY <= rect.top + rect.height &&
         rect.left <= event.clientX &&
         event.clientX <= rect.left + rect.width;
-      if (!isInside) dialog.close();
+      if (!isInside) dialog.close("cancel");
     });
   }
 
-  dialog.addEventListener("close", async () => {
-    const action = dialog.returnValue;
-    dialog.returnValue = "";
-    if (action === "delete" && state.editingHostId) {
-      await callAction({ action: "remove_host", hostId: state.editingHostId });
-      return;
+  // Use explicit type="button" handlers so cancel/close/save work reliably inside
+  // sandboxed MCP App iframes (where <form> submission is blocked without allow-forms
+  // and required inputs would block type="submit" cancel buttons).
+  el("close-modal-x-btn").addEventListener("click", () => dialog.close("cancel"));
+  el("cancel-host-btn").addEventListener("click", () => dialog.close("cancel"));
+  el("delete-host-btn").addEventListener("click", async () => {
+    const targetId = state.editingHostId;
+    dialog.close("delete");
+    if (targetId) {
+      await callAction({ action: "remove_host", hostId: targetId });
     }
-    if (action !== "save") return;
+  });
+  el("save-host-btn").addEventListener("click", () => {
+    void submitHostModal();
+  });
 
-    const id = el<HTMLInputElement>("f-id").value.trim();
-    if (!id) return;
-    const hostname = el<HTMLInputElement>("f-hostname").value.trim() || undefined;
-    const user = el<HTMLInputElement>("f-user").value.trim() || undefined;
-    const portStr = el<HTMLInputElement>("f-port").value.trim();
-    const port = portStr ? Number.parseInt(portStr, 10) : undefined;
-    const tags = el<HTMLInputElement>("f-tags")
-      .value.split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const group = el<HTMLInputElement>("f-group").value.trim() || undefined;
-    const jumpHost = el<HTMLInputElement>("f-jump").value.trim() || undefined;
-    const identityFile = el<HTMLInputElement>("f-key").value.trim() || undefined;
-    const notes = el<HTMLInputElement>("f-notes").value.trim() || undefined;
-    const readOnly = el<HTMLInputElement>("f-readonly").checked;
+  el("host-form").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.target as HTMLElement)?.tagName === "INPUT") {
+      e.preventDefault();
+      void submitHostModal();
+    }
+  });
 
-    await callAction({
-      action: "upsert_host",
-      host: { id, hostname, user, port, tags, group, jumpHost, identityFile, notes, readOnly }
-    });
+  dialog.addEventListener("close", () => {
+    dialog.returnValue = "";
   });
 
   el("add-host-btn").addEventListener("click", () => openHostModal());

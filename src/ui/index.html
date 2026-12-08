@@ -80,11 +80,13 @@
   </div>
 
   <dialog id="host-modal" closedby="any" aria-labelledby="host-modal-title">
-    <form method="dialog" id="host-form" class="modal-body">
+    <div id="host-form" class="modal-body">
       <div class="modal-header">
         <h1 id="host-modal-title">添加 / 编辑远程主机</h1>
-        <button type="submit" value="cancel" class="icon-close" aria-label="关闭弹窗">✕</button>
+        <button type="button" id="close-modal-x-btn" class="icon-close" aria-label="关闭弹窗">✕</button>
       </div>
+
+      <div id="modal-error" class="error-box" hidden></div>
 
       <div class="form-grid">
         <label class="field">
@@ -130,13 +132,13 @@
       </div>
 
       <div class="modal-footer">
-        <button type="submit" value="delete" class="btn btn-danger" id="delete-host-btn" hidden>移除配置</button>
+        <button type="button" class="btn btn-danger" id="delete-host-btn" hidden>移除配置</button>
         <div class="modal-footer-right">
-          <button type="submit" value="cancel" class="btn btn-secondary">取消</button>
-          <button type="submit" value="save" class="btn btn-primary">保存主机</button>
+          <button type="button" id="cancel-host-btn" class="btn btn-secondary">取消</button>
+          <button type="button" id="save-host-btn" class="btn btn-primary">保存主机</button>
         </div>
       </div>
-    </form>
+    </div>
   </dialog>
 
   <!-- __INLINE_JS__ -->

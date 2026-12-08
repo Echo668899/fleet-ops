@@ -312,7 +312,9 @@ body {
 }
 
 .selection-bar[hidden],
-.view-section[hidden] {
+.view-section[hidden],
+.error-box[hidden],
+button[hidden] {
   display: none !important;
 }
 
