@@ -11,6 +11,7 @@ import {
   RESOURCE_MIME_TYPE
 } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
+import { normalizeLocale, type SupportedLocale } from "../shared/i18n.js";
 import { classifyCommand, classifyRemoteWritePath } from "../shared/safety.js";
 import { AuditLogger } from "./audit.js";
 import { InventoryManager, type FleetHost } from "./inventory.js";
@@ -57,6 +58,12 @@ const telemetryCache = new Map<string, HostTelemetry>();
 
 const DASHBOARD_URI = "ui://fleet-ops/dashboard.html";
 
+function tr(locale: SupportedLocale, en: string, zh: string, ja?: string): string {
+  if (locale === "zh-CN") return zh;
+  if (locale === "ja") return ja ?? en;
+  return en;
+}
+
 function loadDashboardHtml(): string {
   const customHtmlPath = process.env.FLEET_OPS_APP_HTML;
   const candidatePaths = [
@@ -86,6 +93,7 @@ function buildDashboardPayload(hosts: FleetHost[]) {
 
   return {
     generatedAt: new Date().toISOString(),
+    locale: inventory.getLocale(),
     globalReadOnly: inventory.getGlobalReadOnly(),
     hosts,
     telemetry,
@@ -100,36 +108,63 @@ function buildDashboardPayload(hosts: FleetHost[]) {
   };
 }
 
-function formatTelemetryMarkdown(hosts: FleetHost[], telemetryMap: Map<string, HostTelemetry>): string {
+function formatTelemetryMarkdown(
+  hosts: FleetHost[],
+  telemetryMap: Map<string, HostTelemetry>,
+  locale: SupportedLocale
+): string {
   if (hosts.length === 0) {
-    return [
-      "当前尚未发现任何远程 Linux 主机。",
-      "- 插件会自动读取 `~/.ssh/config` 中的非通配主机别名；",
-      "- 你也可以在 Fleet Ops 仪表盘点击 **+ 添加主机**，或调用 `fleet_manage_host` 添加主机与角色标签（如 `web`、`db`、`gateway`）。"
-    ].join("\n");
+    return tr(
+      locale,
+      [
+        "No remote Linux servers discovered yet.",
+        "- Fleet Ops automatically discovers non-wildcard host aliases from `~/.ssh/config`.",
+        "- You can also click **+ Add Host** in the Fleet Ops dashboard or call `fleet_manage_host` to register hosts and role tags (`web`, `db`, `gateway`)."
+      ].join("\n"),
+      [
+        "当前尚未发现任何远程 Linux 主机。",
+        "- 插件会自动读取 `~/.ssh/config` 中的非通配主机别名；",
+        "- 你也可以在 Fleet Ops 仪表盘点击 **+ 添加主机**，或调用 `fleet_manage_host` 添加主机与角色标签（如 `web`、`db`、`gateway`）。"
+      ].join("\n")
+    );
   }
 
+  const globalRo = inventory.getGlobalReadOnly();
   const lines: string[] = [
-    `### Fleet Ops 集群状态概览（共 ${hosts.length} 台主机，全局只读：${inventory.getGlobalReadOnly() ? "开启" : "关闭"}）`,
+    tr(
+      locale,
+      `### Fleet Ops Status Overview (${hosts.length} host${hosts.length === 1 ? "" : "s"}, Global Read-Only: ${globalRo ? "ON" : "OFF"})`,
+      `### Fleet Ops 集群状态概览（共 ${hosts.length} 台主机，全局只读：${globalRo ? "开启" : "关闭"}）`
+    ),
     "",
-    "| 主机 ID | 地址 | 标签 | 模式 | 状态 / 延迟 | 系统 / Init | CPU (Load 1m) | 内存 | 根分区 `/` | 运行时间 |",
+    tr(
+      locale,
+      "| Host ID | Address | Tags | Mode | Status / Latency | OS / Init | CPU (Load 1m) | Memory | Root Disk `/` | Uptime |",
+      "| 主机 ID | 地址 | 标签 | 模式 | 状态 / 延迟 | 系统 / Init | CPU (Load 1m) | 内存 | 根分区 `/` | 运行时间 |"
+    ),
     "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |"
   ];
 
   for (const h of hosts) {
     const t = telemetryMap.get(h.id);
-    const mode = inventory.getGlobalReadOnly() || h.readOnly ? "🔒 只读" : "🔓 分级护栏";
+    const mode =
+      globalRo || h.readOnly
+        ? tr(locale, "🔒 Read-Only", "🔒 只读")
+        : tr(locale, "🔓 Guarded", "🔓 分级护栏");
     const tags = h.tags.join(", ") || "-";
     if (!t) {
       lines.push(
-        `| \`${h.id}\` | \`${h.user ? `${h.user}@` : ""}${h.hostname}:${h.port}\` | ${tags} | ${mode} | ⏳ 未探测 | - | - | - | - | - |`
+        `| \`${h.id}\` | \`${h.user ? `${h.user}@` : ""}${h.hostname}:${h.port}\` | ${tags} | ${mode} | ${tr(locale, "⏳ Not probed", "⏳ 未探测")} | - | - | - | - | - |`
       );
       continue;
     }
     if (!t.reachable) {
-      const shortErr = (t.error ?? "连接失败").replace(/\|/g, "\\|").split("\n")[0].slice(0, 60);
+      const shortErr = (t.error ?? "Connection failed")
+        .replace(/\|/g, "\\|")
+        .split("\n")[0]
+        .slice(0, 60);
       lines.push(
-        `| \`${h.id}\` | \`${h.hostname}:${h.port}\` | ${tags} | ${mode} | 🔴 离线 (${shortErr}) | - | - | - | - | - |`
+        `| \`${h.id}\` | \`${h.hostname}:${h.port}\` | ${tags} | ${mode} | 🔴 ${tr(locale, "Offline", "离线")} (${shortErr}) | - | - | - | - | - |`
       );
       continue;
     }
@@ -166,7 +201,8 @@ registerAppResource(
   DASHBOARD_URI,
   {
     mimeType: RESOURCE_MIME_TYPE,
-    description: "Interactive multi-host Linux server telemetry, inventory, and safety audit dashboard.",
+    description:
+      "Interactive multi-host Linux server telemetry, inventory, and safety audit dashboard.",
     _meta: {
       ui: {
         prefersBorder: false
@@ -207,7 +243,9 @@ registerAppTool(
       probe: z
         .boolean()
         .optional()
-        .describe("Set true to actively probe SSH telemetry before rendering. Defaults to true when <= 8 hosts are matched, false when launched empty with large fleets."),
+        .describe(
+          "Set true to actively probe SSH telemetry before rendering. Defaults to true when <= 8 hosts are matched, false when launched empty with large fleets."
+        ),
       timeoutSec: z
         .number()
         .min(2)
@@ -229,6 +267,7 @@ registerAppTool(
     }
   },
   async (args) => {
+    const locale = inventory.getLocale();
     const matched = inventory.resolveTargets({
       targets: args?.targets,
       tag: args?.tag,
@@ -238,13 +277,18 @@ registerAppTool(
     const shouldProbe =
       args?.probe !== undefined
         ? args.probe
-        : matched.length > 0 && matched.length <= 8 && Boolean(args?.targets || args?.tag || args?.group);
+        : matched.length > 0 &&
+          matched.length <= 8 &&
+          Boolean(args?.targets || args?.tag || args?.group);
 
     if (shouldProbe && matched.length > 0) {
       const timeoutMs = (args?.timeoutSec ?? 8) * 1000;
       const started = Date.now();
       const probed = await runAcrossHosts(matched, 8, (h) =>
-        probeHostTelemetry(h, { timeoutMs, connectTimeoutSec: Math.min(6, args?.timeoutSec ?? 6) })
+        probeHostTelemetry(h, {
+          timeoutMs,
+          connectTimeoutSec: Math.min(6, args?.timeoutSec ?? 6)
+        })
       );
       for (const item of probed) {
         telemetryCache.set(item.hostId, item);
@@ -264,7 +308,11 @@ registerAppTool(
       content: [
         {
           type: "text",
-          text: formatTelemetryMarkdown(matched.length > 0 ? matched : allHosts, telemetryCache)
+          text: formatTelemetryMarkdown(
+            matched.length > 0 ? matched : allHosts,
+            telemetryCache,
+            locale
+          )
         }
       ],
       structuredContent: {
@@ -290,7 +338,8 @@ registerAppTool(
         "upsert_host",
         "remove_host",
         "toggle_host_readonly",
-        "set_global_readonly"
+        "set_global_readonly",
+        "set_locale"
       ]),
       targets: z.array(z.string()).optional(),
       host: z
@@ -308,7 +357,8 @@ registerAppTool(
         })
         .optional(),
       hostId: z.string().optional(),
-      readOnly: z.boolean().optional()
+      readOnly: z.boolean().optional(),
+      locale: z.enum(["en", "zh-CN", "ja"]).optional()
     },
     _meta: {
       ui: {
@@ -318,7 +368,9 @@ registerAppTool(
     }
   },
   async (args) => {
-    if (args.action === "upsert_host" && args.host) {
+    if (args.action === "set_locale" && args.locale) {
+      inventory.setLocale(normalizeLocale(args.locale));
+    } else if (args.action === "upsert_host" && args.host) {
       const saved = inventory.upsertHost(args.host);
       audit.record({
         action: "policy_change",
@@ -407,6 +459,7 @@ server.registerTool(
           type: "text",
           text: JSON.stringify(
             {
+              locale: inventory.getLocale(),
               globalReadOnly: inventory.getGlobalReadOnly(),
               count: hosts.length,
               hosts
@@ -434,24 +487,42 @@ server.registerTool(
       id: z
         .string()
         .optional()
-        .describe("Host alias / identifier (can match an existing ~/.ssh/config Host to attach tags or readOnly locks, or define a new host)."),
+        .describe(
+          "Host alias / identifier (can match an existing ~/.ssh/config Host to attach tags or readOnly locks, or define a new host)."
+        ),
       hostname: z.string().optional().describe("IP address or DNS hostname for custom hosts."),
       user: z.string().optional().describe("SSH login username."),
       port: z.number().int().min(1).max(65535).optional().describe("SSH port (default 22)."),
-      identityFile: z.string().optional().describe("Optional path to SSH private key (e.g., ~/.ssh/id_ed25519)."),
+      identityFile: z
+        .string()
+        .optional()
+        .describe("Optional path to SSH private key (e.g., ~/.ssh/id_ed25519)."),
       jumpHost: z.string().optional().describe("Optional ProxyJump bastion host."),
       tags: z.array(z.string()).optional().describe("Role/environment tags such as ['web', 'prod']."),
       group: z.string().optional().describe("Logical group name such as 'production' or 'edge'."),
-      readOnly: z.boolean().optional().describe("Lock host (or global fleet) into strict read-only inspection mode."),
+      readOnly: z
+        .boolean()
+        .optional()
+        .describe("Lock host (or global fleet) into strict read-only inspection mode."),
       notes: z.string().optional().describe("Short description or operational notes for this host.")
     }
   },
   async (args) => {
+    const locale = inventory.getLocale();
     if (args.action === "set_global_readonly") {
       if (typeof args.readOnly !== "boolean") {
         return {
           isError: true,
-          content: [{ type: "text", text: "设置全局只读模式时必须提供布尔参数 readOnly。" }]
+          content: [
+            {
+              type: "text",
+              text: tr(
+                locale,
+                "Boolean parameter `readOnly` is required when setting global read-only mode.",
+                "设置全局只读模式时必须提供布尔参数 readOnly。"
+              )
+            }
+          ]
         };
       }
       const updated = inventory.setGlobalReadOnly(args.readOnly);
@@ -466,7 +537,11 @@ server.registerTool(
         content: [
           {
             type: "text",
-            text: `已将全局严格只读模式设为：${updated.globalReadOnly ? "开启 (所有写操作与变更命令已锁定)" : "关闭 (恢复智能分级护栏)"}`
+            text: tr(
+              locale,
+              `Global Read-Only mode is now: ${updated.globalReadOnly ? "ON (all remote writes & mutating commands are locked)" : "OFF (tiered safety guardrails active)"}.`,
+              `已将全局严格只读模式设为：${updated.globalReadOnly ? "开启 (所有写操作与变更命令已锁定)" : "关闭 (恢复智能分级护栏)"}`
+            )
           }
         ]
       };
@@ -475,7 +550,16 @@ server.registerTool(
     if (!args.id) {
       return {
         isError: true,
-        content: [{ type: "text", text: `执行 ${args.action} 操作时必须提供主机标识 id。` }]
+        content: [
+          {
+            type: "text",
+            text: tr(
+              locale,
+              `Host identifier \`id\` is required for action "${args.action}".`,
+              `执行 ${args.action} 操作时必须提供主机标识 id。`
+            )
+          }
+        ]
       };
     }
 
@@ -494,8 +578,16 @@ server.registerTool(
           {
             type: "text",
             text: res.stillInSshConfig
-              ? `已移除主机 "${args.id}" 的自定义标签与策略覆盖（该主机仍存在于 ~/.ssh/config 中）。`
-              : `已从 Fleet Ops 清单中移除主机 "${args.id}"。`
+              ? tr(
+                  locale,
+                  `Removed custom Fleet Ops overlay for "${args.id}" (host still exists in ~/.ssh/config).`,
+                  `已移除主机 "${args.id}" 的自定义标签与策略覆盖（该主机仍存在于 ~/.ssh/config 中）。`
+                )
+              : tr(
+                  locale,
+                  `Removed host "${args.id}" from Fleet Ops inventory.`,
+                  `已从 Fleet Ops 清单中移除主机 "${args.id}"。`
+                )
           }
         ]
       };
@@ -505,7 +597,16 @@ server.registerTool(
       if (typeof args.readOnly !== "boolean") {
         return {
           isError: true,
-          content: [{ type: "text", text: "执行 set_readonly 时必须提供布尔参数 readOnly。" }]
+          content: [
+            {
+              type: "text",
+              text: tr(
+                locale,
+                "Boolean parameter `readOnly` is required for `set_readonly`.",
+                "执行 set_readonly 时必须提供布尔参数 readOnly。"
+              )
+            }
+          ]
         };
       }
       const host = inventory.setHostReadOnly(args.id, args.readOnly);
@@ -520,7 +621,11 @@ server.registerTool(
         content: [
           {
             type: "text",
-            text: `主机 "${host.id}" 只读保护已${host.readOnly ? "开启 🔒" : "解除 🔓"}。`
+            text: tr(
+              locale,
+              `Read-Only lock for host "${host.id}" is now ${host.readOnly ? "ENABLED 🔒" : "DISABLED 🔓"}.`,
+              `主机 "${host.id}" 只读保护已${host.readOnly ? "开启 🔒" : "解除 🔓"}。`
+            )
           }
         ]
       };
@@ -549,7 +654,7 @@ server.registerTool(
       content: [
         {
           type: "text",
-          text: `已保存主机配置：\n\`\`\`json\n${JSON.stringify(host, null, 2)}\n\`\`\``
+          text: `${tr(locale, "Saved host configuration:", "已保存主机配置：")}\n\`\`\`json\n${JSON.stringify(host, null, 2)}\n\`\`\``
         }
       ]
     };
@@ -575,6 +680,7 @@ server.registerTool(
     }
   },
   async (args) => {
+    const locale = inventory.getLocale();
     const hosts = inventory.resolveTargets({
       targets: args.targets,
       tag: args.tag,
@@ -582,7 +688,16 @@ server.registerTool(
     });
     if (hosts.length === 0) {
       return {
-        content: [{ type: "text", text: "未匹配到任何目标主机，请先通过 fleet_list_hosts 或 fleet_manage_host 检查资产清单。" }]
+        content: [
+          {
+            type: "text",
+            text: tr(
+              locale,
+              "No matching hosts found. Check your inventory via `fleet_list_hosts` or `fleet_manage_host`.",
+              "未匹配到任何目标主机，请先通过 fleet_list_hosts 或 fleet_manage_host 检查资产清单。"
+            )
+          }
+        ]
       };
     }
 
@@ -609,11 +724,12 @@ server.registerTool(
       durationMs: Date.now() - started
     });
 
+    const rawLabel = tr(locale, "Raw JSON Telemetry", "原始 JSON 指标数据");
     return {
       content: [
         {
           type: "text",
-          text: `${formatTelemetryMarkdown(hosts, resultMap)}\n\n<details><summary>原始 JSON 指标数据</summary>\n\n\`\`\`json\n${JSON.stringify(results, null, 2)}\n\`\`\`\n</details>`
+          text: `${formatTelemetryMarkdown(hosts, resultMap, locale)}\n\n<details><summary>${rawLabel}</summary>\n\n\`\`\`json\n${JSON.stringify(results, null, 2)}\n\`\`\`\n</details>`
         }
       ]
     };
@@ -632,7 +748,7 @@ server.registerTool(
     }
   },
   async ({ command }) => {
-    const verdict = classifyCommand(command);
+    const verdict = classifyCommand(command, inventory.getLocale());
     return {
       content: [
         {
@@ -666,6 +782,7 @@ server.registerTool(
     }
   },
   async (args) => {
+    const locale = inventory.getLocale();
     const hosts = inventory.resolveTargets({ targets: args.targets });
     if (hosts.length === 0) {
       return {
@@ -673,13 +790,17 @@ server.registerTool(
         content: [
           {
             type: "text",
-            text: `未找到与 ${JSON.stringify(args.targets)} 匹配的主机。请先调用 fleet_list_hosts 查看可用主机。`
+            text: tr(
+              locale,
+              `No hosts matched ${JSON.stringify(args.targets)}. Run \`fleet_list_hosts\` to inspect available hosts.`,
+              `未找到与 ${JSON.stringify(args.targets)} 匹配的主机。请先调用 fleet_list_hosts 查看可用主机。`
+            )
           }
         ]
       };
     }
 
-    const verdict = classifyCommand(args.command);
+    const verdict = classifyCommand(args.command, locale);
     const hostIds = hosts.map((h) => h.id);
 
     // Tier 1: Hard block critical destructive commands unconditionally
@@ -697,7 +818,11 @@ server.registerTool(
         content: [
           {
             type: "text",
-            text: `🛑 [Fleet Ops 安全护栏硬拦截]\n- 拦截规则：\`${verdict.matchedRule}\`\n- 原因：${verdict.reason}\n- 目标主机：${hostIds.join(", ")}\n- 命令：\`${args.command}\`\n\n此命令属于致命高危操作，已被系统强制拒绝执行并写入安全审计日志。`
+            text: tr(
+              locale,
+              `🛑 [Fleet Ops Safety Guardrail Hard Block]\n- Rule: \`${verdict.matchedRule}\`\n- Reason: ${verdict.reason}\n- Target hosts: ${hostIds.join(", ")}\n- Command: \`${args.command}\`\n\nThis destructive command is permanently blocked and has been recorded in the safety audit log.`,
+              `🛑 [Fleet Ops 安全护栏硬拦截]\n- 拦截规则：\`${verdict.matchedRule}\`\n- 原因：${verdict.reason}\n- 目标主机：${hostIds.join(", ")}\n- 命令：\`${args.command}\`\n\n此命令属于致命高危操作，已被系统强制拒绝执行并写入安全审计日志。`
+            )
           }
         ]
       };
@@ -719,7 +844,11 @@ server.registerTool(
           content: [
             {
               type: "text",
-              text: `🔒 [全局只读保护已开启]\n命令 \`${args.command}\` 被判定为变更操作（${verdict.reason}）。当前插件处于全局只读锁定状态，如需执行写操作，请先在 Fleet Ops 仪表盘或通过 \`fleet_manage_host\` 解除全局只读。`
+              text: tr(
+                locale,
+                `🔒 [Global Read-Only Lock Active]\nCommand \`${args.command}\` is classified as state-changing (${verdict.reason}). Global Read-Only protection is currently enabled; unlock it in the Fleet Ops dashboard or via \`fleet_manage_host\` before running mutating operations.`,
+                `🔒 [全局只读保护已开启]\n命令 \`${args.command}\` 被判定为变更操作（${verdict.reason}）。当前插件处于全局只读锁定状态，如需执行写操作，请先在 Fleet Ops 仪表盘或通过 \`fleet_manage_host\` 解除全局只读。`
+              )
             }
           ]
         };
@@ -740,7 +869,11 @@ server.registerTool(
           content: [
             {
               type: "text",
-              text: `🔒 [单机只读保护拦截]\n以下目标主机已开启只读锁定：${lockedHosts.map((h) => `\`${h.id}\``).join(", ")}。\n变更原因：${verdict.reason}\n请在排除只读主机或经用户同意解锁后再执行。`
+              text: tr(
+                locale,
+                `🔒 [Host Read-Only Lock Blocked]\nThe following target host(s) are locked in Read-Only mode: ${lockedHosts.map((h) => `\`${h.id}\``).join(", ")}.\nReason: ${verdict.reason}\nExclude the read-only host(s) or ask the user for permission to unlock first.`,
+                `🔒 [单机只读保护拦截]\n以下目标主机已开启只读锁定：${lockedHosts.map((h) => `\`${h.id}\``).join(", ")}。\n变更原因：${verdict.reason}\n请在排除只读主机或经用户同意解锁后再执行。`
+              )
             }
           ]
         };
@@ -759,15 +892,27 @@ server.registerTool(
           content: [
             {
               type: "text",
-              text: [
-                "⚠️ [需要用户确认变更操作]",
-                `- 风险分级：\`MUTATING_CONFIRM\``,
-                `- 触发原因：${verdict.reason}`,
-                `- 影响主机（共 ${hostIds.length} 台）：${hostIds.map((id) => `\`${id}\``).join(", ")}`,
-                `- 待执行命令：\`${args.command}\``,
-                "",
-                "请先向用户明确展示上述目标主机与待执行命令；在获得用户明确同意后，再携带 `confirmMutating: true` 重新调用 `fleet_exec`。"
-              ].join("\n")
+              text: tr(
+                locale,
+                [
+                  "⚠️ [User Confirmation Required for Mutating Operation]",
+                  `- Safety tier: \`MUTATING_CONFIRM\``,
+                  `- Reason: ${verdict.reason}`,
+                  `- Target hosts (${hostIds.length}): ${hostIds.map((id) => `\`${id}\``).join(", ")}`,
+                  `- Command: \`${args.command}\``,
+                  "",
+                  "Present the exact target hosts and command to the user first, and only re-call `fleet_exec` with `confirmMutating: true` after explicit user approval."
+                ].join("\n"),
+                [
+                  "⚠️ [需要用户确认变更操作]",
+                  `- 风险分级：\`MUTATING_CONFIRM\``,
+                  `- 触发原因：${verdict.reason}`,
+                  `- 影响主机（共 ${hostIds.length} 台）：${hostIds.map((id) => `\`${id}\``).join(", ")}`,
+                  `- 待执行命令：\`${args.command}\``,
+                  "",
+                  "请先向用户明确展示上述目标主机与待执行命令；在获得用户明确同意后，再携带 `confirmMutating: true` 重新调用 `fleet_exec`。"
+                ].join("\n")
+              )
             }
           ]
         };
@@ -804,7 +949,7 @@ server.registerTool(
       const parts = [`#### \`${r.hostId}\` (${r.hostname}) — ${badge} (${r.durationMs}ms)`];
       if (out) parts.push(`\`\`\`text\n${out}\n\`\`\``);
       if (err) parts.push(`*stderr:*\n\`\`\`text\n${err}\n\`\`\``);
-      if (!out && !err) parts.push("*(无输出)*");
+      if (!out && !err) parts.push(tr(locale, "*(no output)*", "*(无输出)*"));
       return parts.join("\n");
     });
 
@@ -813,7 +958,11 @@ server.registerTool(
       content: [
         {
           type: "text",
-          text: `### 多机命令执行结果（\`${verdict.tier}\`，耗时 ${Date.now() - started}ms）\n命令：\`${args.command}\`\n\n${blocks.join("\n\n")}`
+          text: `${tr(
+            locale,
+            `### Multi-Host Execution Result (\`${verdict.tier}\`, ${Date.now() - started}ms)\nCommand: \`${args.command}\``,
+            `### 多机命令执行结果（\`${verdict.tier}\`，耗时 ${Date.now() - started}ms）\n命令：\`${args.command}\``
+          )}\n\n${blocks.join("\n\n")}`
         }
       ]
     };
@@ -840,11 +989,21 @@ server.registerTool(
     }
   },
   async (args) => {
+    const locale = inventory.getLocale();
     const hosts = inventory.resolveTargets({ targets: args.targets });
     if (hosts.length === 0) {
       return {
         isError: true,
-        content: [{ type: "text", text: `未匹配到主机：${args.targets.join(", ")}` }]
+        content: [
+          {
+            type: "text",
+            text: tr(
+              locale,
+              `No hosts matched: ${args.targets.join(", ")}`,
+              `未匹配到主机：${args.targets.join(", ")}`
+            )
+          }
+        ]
       };
     }
 
@@ -870,7 +1029,7 @@ server.registerTool(
       .map((r) =>
         r.ok
           ? `#### \`${r.hostId}\` — \`${args.remotePath}\`\n\`\`\`text\n${r.stdout}\n\`\`\``
-          : `#### \`${r.hostId}\` — 🔴 读取失败\n\`\`\`text\n${r.stderr || `exit ${r.exitCode}`}\n\`\`\``
+          : `#### \`${r.hostId}\` — 🔴 ${tr(locale, "Read failed", "读取失败")}\n\`\`\`text\n${r.stderr || `exit ${r.exitCode}`}\n\`\`\``
       )
       .join("\n\n");
 
@@ -890,13 +1049,17 @@ server.registerTool(
     inputSchema: {
       operation: z
         .enum(["download", "upload", "write_text"])
-        .describe("File transfer mode: 'download' (remote -> local), 'upload' (local file -> remote), or 'write_text' (inline string -> remote file)."),
+        .describe(
+          "File transfer mode: 'download' (remote -> local), 'upload' (local file -> remote), or 'write_text' (inline string -> remote file)."
+        ),
       targets: z.array(z.string()).min(1).describe("Target host IDs or 'tag:<role>' selectors."),
       remotePath: z.string().min(1).describe("Remote file path."),
       localPath: z
         .string()
         .optional()
-        .describe("Local file path (required for 'upload' and 'download'; when downloading from multiple hosts, each host saves into <localPath>/<hostId>_<basename>)."),
+        .describe(
+          "Local file path (required for 'upload' and 'download'; when downloading from multiple hosts, each host saves into <localPath>/<hostId>_<basename>)."
+        ),
       textContent: z.string().optional().describe("UTF-8 text content when operation is 'write_text'."),
       createBackup: z
         .boolean()
@@ -909,11 +1072,21 @@ server.registerTool(
     }
   },
   async (args) => {
+    const locale = inventory.getLocale();
     const hosts = inventory.resolveTargets({ targets: args.targets });
     if (hosts.length === 0) {
       return {
         isError: true,
-        content: [{ type: "text", text: `未匹配到主机：${args.targets.join(", ")}` }]
+        content: [
+          {
+            type: "text",
+            text: tr(
+              locale,
+              `No hosts matched: ${args.targets.join(", ")}`,
+              `未匹配到主机：${args.targets.join(", ")}`
+            )
+          }
+        ]
       };
     }
     const hostIds = hosts.map((h) => h.id);
@@ -922,7 +1095,16 @@ server.registerTool(
       if (!args.localPath) {
         return {
           isError: true,
-          content: [{ type: "text", text: "执行 download 操作时必须提供 localPath。" }]
+          content: [
+            {
+              type: "text",
+              text: tr(
+                locale,
+                "`localPath` is required when `operation` is `download`.",
+                "执行 download 操作时必须提供 localPath。"
+              )
+            }
+          ]
         };
       }
       const started = Date.now();
@@ -950,8 +1132,8 @@ server.registerTool(
             text: results
               .map((r) =>
                 r.ok
-                  ? `- 🟢 \`${r.hostId}\`: 已下载 \`${args.remotePath}\` (${r.durationMs}ms)`
-                  : `- 🔴 \`${r.hostId}\`: 下载失败 — ${r.stderr.trim()}`
+                  ? `- 🟢 \`${r.hostId}\`: ${tr(locale, "Downloaded", "已下载")} \`${args.remotePath}\` (${r.durationMs}ms)`
+                  : `- 🔴 \`${r.hostId}\`: ${tr(locale, "Download failed", "下载失败")} — ${r.stderr.trim()}`
               )
               .join("\n")
           }
@@ -959,8 +1141,7 @@ server.registerTool(
       };
     }
 
-    // Upload or write_text -> mutating remote filesystem!
-    const pathVerdict = classifyRemoteWritePath(args.remotePath);
+    const pathVerdict = classifyRemoteWritePath(args.remotePath, locale);
     if (pathVerdict.tier === "CRITICAL_BLOCKED") {
       audit.record({
         action: args.operation === "upload" ? "sftp_upload" : "sftp_write",
@@ -972,13 +1153,18 @@ server.registerTool(
       });
       return {
         isError: true,
-        content: [{ type: "text", text: `🛑 [SFTP 高危路径拦截] ${pathVerdict.reason}` }]
+        content: [
+          {
+            type: "text",
+            text: `🛑 [${tr(locale, "SFTP Critical Path Blocked", "SFTP 高危路径拦截")}] ${pathVerdict.reason}`
+          }
+        ]
       };
     }
 
     if (inventory.getGlobalReadOnly() || hosts.some((h) => h.readOnly)) {
       const locked = inventory.getGlobalReadOnly()
-        ? ["全局只读"]
+        ? [tr(locale, "Global Read-Only", "全局只读")]
         : hosts.filter((h) => h.readOnly).map((h) => h.id);
       audit.record({
         action: args.operation === "upload" ? "sftp_upload" : "sftp_write",
@@ -993,7 +1179,11 @@ server.registerTool(
         content: [
           {
             type: "text",
-            text: `🔒 [只读保护拦截] 目标处于只读锁定状态（${locked.join(", ")}），已阻止写入远端路径 \`${args.remotePath}\`。`
+            text: tr(
+              locale,
+              `🔒 [Read-Only Lock Blocked] Target is locked (${locked.join(", ")}); blocked writing to \`${args.remotePath}\`.`,
+              `🔒 [只读保护拦截] 目标处于只读锁定状态（${locked.join(", ")}），已阻止写入远端路径 \`${args.remotePath}\`。`
+            )
           }
         ]
       };
@@ -1012,7 +1202,11 @@ server.registerTool(
         content: [
           {
             type: "text",
-            text: `⚠️ [需要用户确认远程文件写入]\n- 操作：\`${args.operation}\`\n- 远端路径：\`${args.remotePath}\`\n- 目标主机：${hostIds.map((id) => `\`${id}\``).join(", ")}\n\n请先征得用户同意，随后携带 \`confirmMutating: true\` 重新调用。`
+            text: tr(
+              locale,
+              `⚠️ [User Confirmation Required for Remote File Write]\n- Operation: \`${args.operation}\`\n- Remote path: \`${args.remotePath}\`\n- Target hosts: ${hostIds.map((id) => `\`${id}\``).join(", ")}\n\nAsk the user for confirmation first, then re-call with \`confirmMutating: true\`.`,
+              `⚠️ [需要用户确认远程文件写入]\n- 操作：\`${args.operation}\`\n- 远端路径：\`${args.remotePath}\`\n- 目标主机：${hostIds.map((id) => `\`${id}\``).join(", ")}\n\n请先征得用户同意，随后携带 \`confirmMutating: true\` 重新调用。`
+            )
           }
         ]
       };
@@ -1023,7 +1217,16 @@ server.registerTool(
       if (!args.localPath || !fs.existsSync(args.localPath)) {
         return {
           isError: true,
-          content: [{ type: "text", text: `本地文件不存在：${args.localPath ?? "(未提供)"}` }]
+          content: [
+            {
+              type: "text",
+              text: tr(
+                locale,
+                `Local file does not exist: ${args.localPath ?? "(not provided)"}`,
+                `本地文件不存在：${args.localPath ?? "(未提供)"}`
+              )
+            }
+          ]
         };
       }
       const results = await runAcrossHosts(hosts, 4, (h) =>
@@ -1044,8 +1247,8 @@ server.registerTool(
             text: results
               .map((r) =>
                 r.ok
-                  ? `- 🟢 \`${r.hostId}\`: 已上传至 \`${args.remotePath}\` (${r.durationMs}ms)`
-                  : `- 🔴 \`${r.hostId}\`: 上传失败 — ${r.stderr.trim()}`
+                  ? `- 🟢 \`${r.hostId}\`: ${tr(locale, "Uploaded to", "已上传至")} \`${args.remotePath}\` (${r.durationMs}ms)`
+                  : `- 🔴 \`${r.hostId}\`: ${tr(locale, "Upload failed", "上传失败")} — ${r.stderr.trim()}`
               )
               .join("\n")
           }
@@ -1053,11 +1256,19 @@ server.registerTool(
       };
     }
 
-    // write_text
     if (typeof args.textContent !== "string") {
       return {
         isError: true,
-        content: [{ type: "text", text: "执行 write_text 时必须提供 textContent 字符串。" }]
+        content: [
+          {
+            type: "text",
+            text: tr(
+              locale,
+              "`textContent` string is required when `operation` is `write_text`.",
+              "执行 write_text 时必须提供 textContent 字符串。"
+            )
+          }
+        ]
       };
     }
     const results = await runAcrossHosts(hosts, 6, (h) =>
@@ -1078,8 +1289,12 @@ server.registerTool(
           text: results
             .map((r) =>
               r.ok
-                ? `- 🟢 \`${r.hostId}\`: 已写入 \`${args.remotePath}\`${args.createBackup !== false ? "（已备份 .fleetops.bak）" : ""}`
-                : `- 🔴 \`${r.hostId}\`: 写入失败 — ${r.stderr.trim()}`
+                ? `- 🟢 \`${r.hostId}\`: ${tr(locale, "Wrote", "已写入")} \`${args.remotePath}\`${
+                    args.createBackup !== false
+                      ? tr(locale, " (backed up .fleetops.bak)", "（已备份 .fleetops.bak）")
+                      : ""
+                  }`
+                : `- 🔴 \`${r.hostId}\`: ${tr(locale, "Write failed", "写入失败")} — ${r.stderr.trim()}`
             )
             .join("\n")
         }
@@ -1096,11 +1311,18 @@ server.registerTool(
     description:
       "Read recent SSH command executions, SFTP transfers, policy changes, and blocked destructive command attempts from the persistent Fleet Ops audit log.",
     inputSchema: {
-      limit: z.number().int().min(1).max(200).optional().describe("Number of most recent entries (default 30)."),
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(200)
+        .optional()
+        .describe("Number of most recent entries (default 30)."),
       hostId: z.string().optional().describe("Optional host ID to filter logs.")
     }
   },
   async (args) => {
+    const locale = inventory.getLocale();
     const entries = audit.queryRecent(args.limit ?? 30, args.hostId);
     return {
       content: [
@@ -1108,8 +1330,8 @@ server.registerTool(
           type: "text",
           text:
             entries.length === 0
-              ? "当前暂无审计日志记录。"
-              : `审计日志文件：\`${audit.getLogPath()}\`\n\n\`\`\`json\n${JSON.stringify(entries, null, 2)}\n\`\`\``
+              ? tr(locale, "No audit log entries recorded yet.", "当前暂无审计日志记录。")
+              : `${tr(locale, "Audit log file:", "审计日志文件：")} \`${audit.getLogPath()}\`\n\n\`\`\`json\n${JSON.stringify(entries, null, 2)}\n\`\`\``
         }
       ]
     };
@@ -1122,6 +1344,8 @@ async function main() {
 }
 
 main().catch((err) => {
-  process.stderr.write(`Fleet Ops MCP server error: ${err instanceof Error ? err.stack : String(err)}\n`);
+  process.stderr.write(
+    `Fleet Ops MCP server error: ${err instanceof Error ? err.stack : String(err)}\n`
+  );
   process.exit(1);
 });

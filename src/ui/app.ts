@@ -3,6 +3,13 @@ import {
   applyDocumentTheme,
   applyHostStyleVariables
 } from "@modelcontextprotocol/ext-apps";
+import {
+  DEFAULT_LOCALE,
+  normalizeLocale,
+  UI_MESSAGES,
+  type SupportedLocale,
+  type UiDictionary
+} from "../shared/i18n.js";
 
 interface FleetHost {
   id: string;
@@ -58,6 +65,7 @@ interface AuditLogEntry {
 
 interface DashboardPayload {
   generatedAt: string;
+  locale?: SupportedLocale;
   globalReadOnly: boolean;
   hosts: FleetHost[];
   telemetry: Record<string, HostTelemetry>;
@@ -66,6 +74,8 @@ interface DashboardPayload {
 }
 
 const state: {
+  locale: SupportedLocale;
+  userManuallyPickedLocale: boolean;
   payload: DashboardPayload;
   activeTab: "hosts" | "audit";
   selectedTag: string;
@@ -76,8 +86,11 @@ const state: {
   canUpdateContext: boolean;
   editingHostId: string | null;
 } = {
+  locale: DEFAULT_LOCALE,
+  userManuallyPickedLocale: false,
   payload: {
     generatedAt: "",
+    locale: DEFAULT_LOCALE,
     globalReadOnly: false,
     hosts: [],
     telemetry: {},
@@ -94,6 +107,10 @@ const state: {
 };
 
 const app = new App({ name: "Fleet Ops", version: "1.0.0" }, {});
+
+function t(): UiDictionary {
+  return UI_MESSAGES[state.locale] ?? UI_MESSAGES.en;
+}
 
 function el<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -112,11 +129,71 @@ function barLevelClass(pct?: number): string {
   return "";
 }
 
+function applyStaticTranslations() {
+  const dict = t();
+  document.documentElement.lang = state.locale;
+  el<HTMLSelectElement>("lang-select").value = state.locale;
+
+  el("subtitle-text").textContent = dict.subtitleDefault;
+  el("ro-switch-label").title = dict.roSwitchTitle;
+  el("add-host-btn").textContent = dict.addHostBtn;
+  const probeBtn = el<HTMLButtonElement>("probe-all-btn");
+  probeBtn.textContent = state.probingHosts.size > 0 ? dict.probingBtn : dict.probeAllBtn;
+
+  el("lbl-stat-total").textContent = dict.statTotal;
+  el("lbl-stat-online").textContent = dict.statOnlineOffline;
+  el("lbl-stat-readonly").textContent = dict.statReadOnly;
+  el("lbl-stat-audit").textContent = dict.statAudit;
+
+  el("tab-hosts").textContent = dict.tabHosts;
+  el("tab-audit").textContent = dict.tabAudit;
+  el<HTMLInputElement>("search-input").placeholder = dict.searchPlaceholder;
+  el<HTMLInputElement>("search-input").setAttribute("aria-label", dict.searchPlaceholder);
+
+  el("probe-selected-btn").textContent = dict.probeSelectedBtn;
+  el("attach-context-btn").textContent = dict.attachContextBtn;
+  el("compare-chat-btn").textContent = dict.compareChatBtn;
+  el("clear-selection-btn").textContent = dict.clearSelectionBtn;
+
+  // Modal static labels & placeholders
+  el("host-modal-title").textContent = state.editingHostId
+    ? dict.modalEditTitle(state.editingHostId)
+    : dict.modalAddTitle;
+  el("close-modal-x-btn").setAttribute("aria-label", dict.modalCloseAria);
+
+  el("lbl-f-id").textContent = dict.fieldId;
+  el<HTMLInputElement>("f-id").placeholder = dict.fieldIdPlaceholder;
+  el("lbl-f-hostname").textContent = dict.fieldHostname;
+  el<HTMLInputElement>("f-hostname").placeholder = dict.fieldHostnamePlaceholder;
+  el("lbl-f-user").textContent = dict.fieldUser;
+  el<HTMLInputElement>("f-user").placeholder = dict.fieldUserPlaceholder;
+  el("lbl-f-port").textContent = dict.fieldPort;
+  el("lbl-f-tags").textContent = dict.fieldTags;
+  el<HTMLInputElement>("f-tags").placeholder = dict.fieldTagsPlaceholder;
+  el("lbl-f-group").textContent = dict.fieldGroup;
+  el<HTMLInputElement>("f-group").placeholder = dict.fieldGroupPlaceholder;
+  el("lbl-f-jump").textContent = dict.fieldJump;
+  el<HTMLInputElement>("f-jump").placeholder = dict.fieldJumpPlaceholder;
+  el("lbl-f-key").textContent = dict.fieldKey;
+  el<HTMLInputElement>("f-key").placeholder = dict.fieldKeyPlaceholder;
+  el("lbl-f-notes").textContent = dict.fieldNotes;
+  el<HTMLInputElement>("f-notes").placeholder = dict.fieldNotesPlaceholder;
+  el("lbl-f-readonly").innerHTML = dict.fieldReadOnlyHtml;
+
+  el("delete-host-btn").textContent = dict.btnDeleteHost;
+  el("cancel-host-btn").textContent = dict.btnCancel;
+  el("save-host-btn").textContent = dict.btnSaveHost;
+}
+
 function applyPayload(raw: unknown) {
   if (!raw || typeof raw !== "object") return;
   const data = raw as Partial<DashboardPayload>;
+  if (data.locale && !state.userManuallyPickedLocale) {
+    state.locale = normalizeLocale(data.locale);
+  }
   state.payload = {
     generatedAt: data.generatedAt ?? new Date().toISOString(),
+    locale: state.locale,
     globalReadOnly: Boolean(data.globalReadOnly),
     hosts: Array.isArray(data.hosts) ? data.hosts : [],
     telemetry: data.telemetry && typeof data.telemetry === "object" ? data.telemetry : {},
@@ -125,10 +202,11 @@ function applyPayload(raw: unknown) {
   if (data.activeFilterTag) {
     state.selectedTag = data.activeFilterTag;
   }
+  applyStaticTranslations();
   renderAll();
 }
 
-async function callAction(params: Record<string, unknown>) {
+async function callAction(params: Record<string, unknown>, silentOnError = false) {
   try {
     const res = await app.callServerTool({
       name: "fleet_app_action",
@@ -138,8 +216,10 @@ async function callAction(params: Record<string, unknown>) {
       applyPayload(res.structuredContent);
     }
   } catch (err) {
-    const sub = el("subtitle-text");
-    sub.textContent = `操作失败：${err instanceof Error ? err.message : String(err)}`;
+    if (!silentOnError) {
+      const sub = el("subtitle-text");
+      sub.textContent = `${t().opFailedPrefix}${err instanceof Error ? err.message : String(err)}`;
+    }
   }
 }
 
@@ -153,7 +233,7 @@ async function probeTargets(targets?: string[]) {
   for (const id of ids) state.probingHosts.add(id);
   const probeBtn = el<HTMLButtonElement>("probe-all-btn");
   probeBtn.disabled = true;
-  probeBtn.textContent = "⏳ 巡检中...";
+  probeBtn.textContent = t().probingBtn;
   renderHostsGrid();
 
   try {
@@ -164,16 +244,17 @@ async function probeTargets(targets?: string[]) {
   } finally {
     state.probingHosts.clear();
     probeBtn.disabled = false;
-    probeBtn.textContent = "⚡ 并发巡检";
+    probeBtn.textContent = t().probeAllBtn;
     renderAll();
   }
 }
 
 function renderSummaryAndToolbar() {
+  const dict = t();
   const { hosts, telemetry, recentAudit, globalReadOnly } = state.payload;
   const probed = hosts.map((h) => telemetry[h.id]).filter(Boolean);
-  const online = probed.filter((t) => t.reachable).length;
-  const offline = probed.filter((t) => !t.reachable).length;
+  const online = probed.filter((tItem) => tItem.reachable).length;
+  const offline = probed.filter((tItem) => !tItem.reachable).length;
   const roCount = globalReadOnly ? hosts.length : hosts.filter((h) => h.readOnly).length;
 
   el("stat-total").textContent = String(hosts.length);
@@ -184,12 +265,11 @@ function renderSummaryAndToolbar() {
 
   const roToggle = el<HTMLInputElement>("global-ro-toggle");
   roToggle.checked = globalReadOnly;
-  el("global-ro-label").textContent = globalReadOnly ? "🔒 全局只读已锁定" : "🔓 分级护栏";
+  el("global-ro-label").textContent = globalReadOnly ? dict.roShieldLocked : dict.roShieldTiered;
 
-  // Tag pills
   const allTags = new Set<string>();
   for (const h of hosts) {
-    for (const t of h.tags) allTags.add(t);
+    for (const tag of h.tags) allTags.add(tag);
   }
   const pillsContainer = el("tag-pills");
   const tagsList = ["all", ...Array.from(allTags).sort()];
@@ -197,16 +277,15 @@ function renderSummaryAndToolbar() {
     .map(
       (tag) =>
         `<button type="button" class="tag-pill ${state.selectedTag === tag ? "active" : ""}" data-tag="${escapeHtml(tag)}">${
-          tag === "all" ? "全部" : `#${escapeHtml(tag)}`
+          tag === "all" ? escapeHtml(dict.tagAll) : `#${escapeHtml(tag)}`
         }</button>`
     )
     .join("");
 
-  // Selection bar
   const selBar = el("selection-bar");
   const count = state.selectedHosts.size;
   selBar.hidden = count === 0 || state.activeTab !== "hosts";
-  el("selection-count").textContent = `已选 ${count} 台主机`;
+  el("selection-count").textContent = dict.selectedCount(count);
   el("attach-context-btn").hidden = !state.canUpdateContext;
   el("compare-chat-btn").hidden = !state.canMessage;
 }
@@ -218,7 +297,7 @@ function getFilteredHosts(): FleetHost[] {
       return false;
     }
     if (!q) return true;
-    const t = state.payload.telemetry[h.id];
+    const tel = state.payload.telemetry[h.id];
     const hay = [
       h.id,
       h.hostname,
@@ -226,8 +305,8 @@ function getFilteredHosts(): FleetHost[] {
       h.group,
       h.notes,
       ...h.tags,
-      t?.osPrettyName ?? "",
-      t?.initSystem ?? ""
+      tel?.osPrettyName ?? "",
+      tel?.initSystem ?? ""
     ]
       .join(" ")
       .toLowerCase();
@@ -236,101 +315,106 @@ function getFilteredHosts(): FleetHost[] {
 }
 
 function renderHostsGrid() {
+  const dict = t();
   const grid = el("hosts-grid");
   const filtered = getFilteredHosts();
 
   if (state.payload.hosts.length === 0) {
     grid.innerHTML = `
       <div class="empty-state">
-        <p><strong>尚未发现远程 Linux 服务器</strong></p>
-        <p>Fleet Ops 会自动读取本机 <code>~/.ssh/config</code> 中的主机别名；你也可以点击右上角 <strong>+ 添加主机</strong> 录入服务器 IP、角色标签（web/db/gateway）与只读策略。</p>
+        <p><strong>${escapeHtml(dict.emptyFleetTitle)}</strong></p>
+        <p>${dict.emptyFleetDescHtml}</p>
       </div>`;
     return;
   }
 
   if (filtered.length === 0) {
-    grid.innerHTML = `<div class="empty-state"><p>没有匹配当前筛选条件的主机。</p></div>`;
+    grid.innerHTML = `<div class="empty-state"><p>${escapeHtml(dict.noMatchingHosts)}</p></div>`;
     return;
   }
 
   grid.innerHTML = filtered
     .map((h) => {
-      const t = state.payload.telemetry[h.id];
+      const tel = state.payload.telemetry[h.id];
       const isProbing = state.probingHosts.has(h.id);
       const isSelected = state.selectedHosts.has(h.id);
       const isRo = state.payload.globalReadOnly || h.readOnly;
 
-      let statusHtml = `<span class="status-badge status-idle">待巡检</span>`;
+      let statusHtml = `<span class="status-badge status-idle">${escapeHtml(dict.statusIdle)}</span>`;
       if (isProbing) {
-        statusHtml = `<span class="status-badge status-idle">⏳ 探测中...</span>`;
-      } else if (t?.reachable) {
-        statusHtml = `<span class="status-badge status-online">● ${t.latencyMs}ms</span>`;
-      } else if (t && !t.reachable) {
-        statusHtml = `<span class="status-badge status-offline">● 离线</span>`;
+        statusHtml = `<span class="status-badge status-idle">${escapeHtml(dict.statusProbing)}</span>`;
+      } else if (tel?.reachable) {
+        statusHtml = `<span class="status-badge status-online">● ${tel.latencyMs}ms</span>`;
+      } else if (tel && !tel.reachable) {
+        statusHtml = `<span class="status-badge status-offline">${escapeHtml(dict.statusOffline)}</span>`;
       }
 
       const chips: string[] = [];
-      if (isRo) chips.push(`<span class="chip chip-ro">🔒 只读锁定</span>`);
+      if (isRo) chips.push(`<span class="chip chip-ro">${escapeHtml(dict.chipReadOnly)}</span>`);
       for (const tag of h.tags) {
         chips.push(`<span class="chip">#${escapeHtml(tag)}</span>`);
       }
-      if (t?.osPrettyName) {
-        chips.push(`<span class="chip">${escapeHtml(t.osPrettyName)}</span>`);
+      if (tel?.osPrettyName) {
+        chips.push(`<span class="chip">${escapeHtml(tel.osPrettyName)}</span>`);
       }
-      if (t?.initSystem) {
+      if (tel?.initSystem) {
         chips.push(
-          `<span class="chip">${escapeHtml(t.initSystem)}${t.libc === "musl" ? " · musl" : ""}</span>`
+          `<span class="chip">${escapeHtml(tel.initSystem)}${tel.libc === "musl" ? " · musl" : ""}</span>`
         );
       }
-      if (typeof t?.runningContainers === "number" && t.runningContainers > 0) {
-        chips.push(`<span class="chip">🐳 ${t.runningContainers} 容器</span>`);
+      if (typeof tel?.runningContainers === "number" && tel.runningContainers > 0) {
+        chips.push(`<span class="chip">${escapeHtml(dict.chipContainers(tel.runningContainers))}</span>`);
       }
-      if (typeof t?.failedUnits === "number" && t.failedUnits > 0) {
-        chips.push(`<span class="chip chip-alert">⚠ ${t.failedUnits} 失败服务</span>`);
+      if (typeof tel?.failedUnits === "number" && tel.failedUnits > 0) {
+        chips.push(`<span class="chip chip-alert">${escapeHtml(dict.chipFailedUnits(tel.failedUnits))}</span>`);
       }
 
       let bodyHtml = "";
-      if (t && !t.reachable) {
-        bodyHtml = `<div class="error-box">${escapeHtml(t.error ?? "SSH 连接失败")}</div>`;
-      } else if (t && t.reachable) {
-        const cpuPct = t.cpuPercent ?? 0;
-        const memPct = t.memPercent ?? 0;
-        const diskPct = t.diskPercent ?? 0;
+      if (tel && !tel.reachable) {
+        bodyHtml = `<div class="error-box">${escapeHtml(tel.error ?? "SSH connection failed")}</div>`;
+      } else if (tel && tel.reachable) {
+        const cpuPct = tel.cpuPercent ?? 0;
+        const memPct = tel.memPercent ?? 0;
+        const diskPct = tel.diskPercent ?? 0;
         bodyHtml = `
           <div class="metrics">
             <div class="metric-row">
               <div class="metric-header">
-                <span>CPU (${t.cpuCores ?? 1}C · Load ${t.load1 ?? "-"})</span>
-                <span>${t.cpuPercent !== undefined ? `${t.cpuPercent}%` : "-"}</span>
+                <span>${escapeHtml(dict.metricCpu(tel.cpuCores ?? 1, tel.load1 ?? "-"))}</span>
+                <span>${tel.cpuPercent !== undefined ? `${tel.cpuPercent}%` : "-"}</span>
               </div>
-              <div class="metric-bar"><div class="metric-fill ${barLevelClass(t.cpuPercent)}" style="width:${Math.min(100, cpuPct)}%"></div></div>
+              <div class="metric-bar"><div class="metric-fill ${barLevelClass(tel.cpuPercent)}" style="width:${Math.min(100, cpuPct)}%"></div></div>
             </div>
             <div class="metric-row">
               <div class="metric-header">
-                <span>内存 (${t.memUsedMb ?? "-"} / ${t.memTotalMb ?? "-"} MB)</span>
-                <span>${t.memPercent !== undefined ? `${t.memPercent}%` : "-"}</span>
+                <span>${escapeHtml(dict.metricMem(tel.memUsedMb ?? "-", tel.memTotalMb ?? "-"))}</span>
+                <span>${tel.memPercent !== undefined ? `${tel.memPercent}%` : "-"}</span>
               </div>
-              <div class="metric-bar"><div class="metric-fill ${barLevelClass(t.memPercent)}" style="width:${Math.min(100, memPct)}%"></div></div>
+              <div class="metric-bar"><div class="metric-fill ${barLevelClass(tel.memPercent)}" style="width:${Math.min(100, memPct)}%"></div></div>
             </div>
             <div class="metric-row">
               <div class="metric-header">
-                <span>根分区 / (${t.diskUsedGb ?? "-"} / ${t.diskTotalGb ?? "-"} GB)</span>
-                <span>${t.diskPercent !== undefined ? `${t.diskPercent}%` : "-"}</span>
+                <span>${escapeHtml(dict.metricDisk(tel.diskUsedGb ?? "-", tel.diskTotalGb ?? "-"))}</span>
+                <span>${tel.diskPercent !== undefined ? `${tel.diskPercent}%` : "-"}</span>
               </div>
-              <div class="metric-bar"><div class="metric-fill ${barLevelClass(t.diskPercent)}" style="width:${Math.min(100, diskPct)}%"></div></div>
+              <div class="metric-bar"><div class="metric-fill ${barLevelClass(tel.diskPercent)}" style="width:${Math.min(100, diskPct)}%"></div></div>
             </div>
           </div>`;
       } else {
-        bodyHtml = `<div class="host-addr">${escapeHtml(h.notes || "点击“巡检”通过无侵入 SSH 采集实时指标")}</div>`;
+        bodyHtml = `<div class="host-addr">${escapeHtml(h.notes || dict.idleCardHint)}</div>`;
       }
 
-      const addrDisplay = `${h.user ? `${h.user}@` : ""}${h.hostname}:${h.port}${h.jumpHost ? ` (跳板 ${h.jumpHost})` : ""}`;
+      const addrDisplay = `${h.user ? `${h.user}@` : ""}${h.hostname}:${h.port}${
+        h.jumpHost ? ` (via ${h.jumpHost})` : ""
+      }`;
 
       return `
         <article class="host-card ${isSelected ? "selected" : ""}" data-host-id="${escapeHtml(h.id)}">
           <div class="card-head">
             <div class="card-title-row">
-              <input type="checkbox" class="host-select-cb" data-id="${escapeHtml(h.id)}" ${isSelected ? "checked" : ""} aria-label="选择主机 ${escapeHtml(h.id)}" />
+              <input type="checkbox" class="host-select-cb" data-id="${escapeHtml(h.id)}" ${
+                isSelected ? "checked" : ""
+              } aria-label="Select ${escapeHtml(h.id)}" />
               <div>
                 <div class="host-id">${escapeHtml(h.id)}</div>
                 <div class="host-addr">${escapeHtml(addrDisplay)}</div>
@@ -341,14 +425,18 @@ function renderHostsGrid() {
           <div class="meta-badges">${chips.join("")}</div>
           ${bodyHtml}
           <div class="card-foot">
-            <span class="host-addr">${t?.uptimeHuman ? `⏱ 运行 ${escapeHtml(t.uptimeHuman)}` : ""}</span>
+            <span class="host-addr">${tel?.uptimeHuman ? escapeHtml(dict.uptimePrefix(tel.uptimeHuman)) : ""}</span>
             <div class="card-actions">
-              <button type="button" class="btn btn-sm btn-secondary act-probe" data-id="${escapeHtml(h.id)}">巡检</button>
-              <button type="button" class="btn btn-sm btn-secondary act-ro" data-id="${escapeHtml(h.id)}" data-ro="${h.readOnly ? "1" : "0"}" title="切换单机只读保护">${h.readOnly ? "🔓 解锁" : "🔒 只读"}</button>
-              <button type="button" class="btn btn-sm btn-secondary act-edit" data-id="${escapeHtml(h.id)}">编辑</button>
+              <button type="button" class="btn btn-sm btn-secondary act-probe" data-id="${escapeHtml(h.id)}">${escapeHtml(dict.btnProbe)}</button>
+              <button type="button" class="btn btn-sm btn-secondary act-ro" data-id="${escapeHtml(h.id)}" data-ro="${
+                h.readOnly ? "1" : "0"
+              }" title="${escapeHtml(dict.btnRoTitle)}">${escapeHtml(
+                h.readOnly ? dict.btnUnlockRo : dict.btnLockRo
+              )}</button>
+              <button type="button" class="btn btn-sm btn-secondary act-edit" data-id="${escapeHtml(h.id)}">${escapeHtml(dict.btnEdit)}</button>
               ${
                 state.canMessage
-                  ? `<button type="button" class="btn btn-sm btn-primary act-diagnose" data-id="${escapeHtml(h.id)}">AI 诊断</button>`
+                  ? `<button type="button" class="btn btn-sm btn-primary act-diagnose" data-id="${escapeHtml(h.id)}">${escapeHtml(dict.btnDiagnose)}</button>`
                   : ""
               }
             </div>
@@ -359,36 +447,39 @@ function renderHostsGrid() {
 }
 
 function renderAuditList() {
+  const dict = t();
   const container = el("audit-list");
   const entries = state.payload.recentAudit;
   if (entries.length === 0) {
-    container.innerHTML = `<div class="empty-state"><p>暂无命令执行或安全拦截记录。</p></div>`;
+    container.innerHTML = `<div class="empty-state"><p>${escapeHtml(dict.emptyAudit)}</p></div>`;
     return;
   }
 
   container.innerHTML = entries
     .map((item) => {
       let badgeClass = "txt-ok";
-      let badgeLabel = "已执行";
+      let badgeLabel = dict.auditExecuted;
       if (item.status === "blocked") {
         badgeClass = "txt-err";
-        badgeLabel = "🛑 已拦截";
+        badgeLabel = dict.auditBlocked;
       } else if (item.status === "confirm_required") {
         badgeClass = "txt-warn";
-        badgeLabel = "⚠️ 待确认";
+        badgeLabel = dict.auditConfirm;
       } else if (item.status === "failed") {
         badgeClass = "txt-err";
-        badgeLabel = "执行失败";
+        badgeLabel = dict.auditFailed;
       }
       const timeStr = item.timestamp.replace("T", " ").slice(0, 19);
       return `
         <div class="audit-item">
           <div class="audit-top">
-            <span><strong>${escapeHtml(item.action)}</strong> · 目标: <code>${escapeHtml(item.targets.join(", "))}</code></span>
-            <span class="${badgeClass}"><strong>${badgeLabel}</strong> (${escapeHtml(item.safetyTier)}${item.durationMs !== undefined ? ` · ${item.durationMs}ms` : ""}) · ${escapeHtml(timeStr)}</span>
+            <span><strong>${escapeHtml(item.action)}</strong> · ${escapeHtml(dict.auditTargets)}: <code>${escapeHtml(item.targets.join(", "))}</code></span>
+            <span class="${badgeClass}"><strong>${escapeHtml(badgeLabel)}</strong> (${escapeHtml(item.safetyTier)}${
+              item.durationMs !== undefined ? ` · ${item.durationMs}ms` : ""
+            }) · ${escapeHtml(timeStr)}</span>
           </div>
           <div class="audit-cmd">${escapeHtml(item.detail)}</div>
-          ${item.reason ? `<div class="host-addr">原因：${escapeHtml(item.reason)}</div>` : ""}
+          ${item.reason ? `<div class="host-addr">${escapeHtml(dict.auditReason)}: ${escapeHtml(item.reason)}</div>` : ""}
         </div>`;
     })
     .join("");
@@ -410,9 +501,10 @@ function renderAll() {
 }
 
 function openHostModal(existing?: FleetHost) {
+  const dict = t();
   const dialog = el<HTMLDialogElement>("host-modal");
   state.editingHostId = existing?.id ?? null;
-  el("host-modal-title").textContent = existing ? `编辑主机：${existing.id}` : "添加远程 Linux 主机";
+  el("host-modal-title").textContent = existing ? dict.modalEditTitle(existing.id) : dict.modalAddTitle;
 
   const errBox = el("modal-error");
   errBox.hidden = true;
@@ -427,7 +519,7 @@ function openHostModal(existing?: FleetHost) {
   el<HTMLInputElement>("f-user").value = existing?.user ?? "";
   el<HTMLInputElement>("f-port").value = existing && existing.port !== 22 ? String(existing.port) : "";
   el<HTMLInputElement>("f-tags").value = existing
-    ? existing.tags.filter((t) => t !== "ssh-config" && t !== "custom").join(", ")
+    ? existing.tags.filter((tag) => tag !== "ssh-config" && tag !== "custom").join(", ")
     : "";
   el<HTMLInputElement>("f-group").value =
     existing && existing.group !== "ssh-config" && existing.group !== "default" ? existing.group : "";
@@ -442,6 +534,7 @@ function openHostModal(existing?: FleetHost) {
 }
 
 async function submitHostModal() {
+  const dict = t();
   const dialog = el<HTMLDialogElement>("host-modal");
   const errBox = el("modal-error");
   const idInput = el<HTMLInputElement>("f-id");
@@ -449,7 +542,7 @@ async function submitHostModal() {
 
   const id = idInput.value.trim();
   if (!id || !/^[A-Za-z0-9._-]+$/.test(id)) {
-    errBox.textContent = "请输入有效的主机标识（仅支持字母、数字、点、下划线和连字符）。";
+    errBox.textContent = dict.errInvalidHostId;
     errBox.hidden = false;
     idInput.focus();
     return;
@@ -460,7 +553,7 @@ async function submitHostModal() {
   if (portStr) {
     const parsed = Number.parseInt(portStr, 10);
     if (!Number.isFinite(parsed) || parsed < 1 || parsed > 65535) {
-      errBox.textContent = "SSH 端口必须在 1 到 65535 之间。";
+      errBox.textContent = dict.errInvalidPort;
       errBox.hidden = false;
       portInput.focus();
       return;
@@ -489,7 +582,6 @@ async function submitHostModal() {
 }
 
 function wireEvents() {
-  // Light-dismiss fallback for browsers without native <dialog closedby="any">
   const dialog = el<HTMLDialogElement>("host-modal");
   if (!("closedBy" in HTMLDialogElement.prototype)) {
     dialog.addEventListener("click", (event) => {
@@ -504,9 +596,6 @@ function wireEvents() {
     });
   }
 
-  // Use explicit type="button" handlers so cancel/close/save work reliably inside
-  // sandboxed MCP App iframes (where <form> submission is blocked without allow-forms
-  // and required inputs would block type="submit" cancel buttons).
   el("close-modal-x-btn").addEventListener("click", () => dialog.close("cancel"));
   el("cancel-host-btn").addEventListener("click", () => dialog.close("cancel"));
   el("delete-host-btn").addEventListener("click", async () => {
@@ -529,6 +618,15 @@ function wireEvents() {
 
   dialog.addEventListener("close", () => {
     dialog.returnValue = "";
+  });
+
+  el<HTMLSelectElement>("lang-select").addEventListener("change", (e) => {
+    const picked = normalizeLocale((e.currentTarget as HTMLSelectElement).value);
+    state.locale = picked;
+    state.userManuallyPickedLocale = true;
+    applyStaticTranslations();
+    renderAll();
+    void callAction({ action: "set_locale", locale: picked }, true);
   });
 
   el("add-host-btn").addEventListener("click", () => openHostModal());
@@ -584,7 +682,7 @@ function wireEvents() {
         }
       ]
     });
-    el("subtitle-text").textContent = `已将 ${ids.length} 台主机上下文附加到下一条对话消息`;
+    el("subtitle-text").textContent = t().attachedContextNotice(ids.length);
   });
 
   el("compare-chat-btn").addEventListener("click", async () => {
@@ -596,7 +694,7 @@ function wireEvents() {
       content: [
         {
           type: "text",
-          text: `请对以下选中的远程 Linux 服务器进行健康对比巡检与异常排查：${ids.join(", ")}`
+          text: t().promptCompareHosts(ids.join(", "))
         }
       ]
     });
@@ -645,7 +743,7 @@ function wireEvents() {
         content: [
           {
             type: "text",
-            text: `请帮我深入巡检并诊断远程服务器 ${diagBtn.dataset.id} 的系统负载、资源瓶颈、服务运行状态与近期错误日志。`
+            text: t().promptDiagnoseHost(diagBtn.dataset.id)
           }
         ]
       });
@@ -653,15 +751,15 @@ function wireEvents() {
   });
 }
 
-// Register MCP App lifecycle handlers BEFORE connecting so no initial notifications are missed
 app.ontoolinput = () => {
-  el("subtitle-text").textContent = "正在加载远程服务器资产与状态...";
+  el("subtitle-text").textContent = t().subtitleLoading;
 };
 
 app.ontoolresult = (result) => {
-  el("subtitle-text").textContent = "零侵入 OpenSSH 多机运维与安全护栏";
   if (result?.structuredContent) {
     applyPayload(result.structuredContent);
+  } else {
+    el("subtitle-text").textContent = t().subtitleDefault;
   }
 };
 
@@ -671,6 +769,7 @@ app.onhostcontextchanged = (ctx) => {
 };
 
 async function bootstrap() {
+  applyStaticTranslations();
   wireEvents();
   await app.connect();
 
@@ -684,12 +783,11 @@ async function bootstrap() {
 
   renderAll();
 
-  // If opened from global sidebar or aux_pane "+" menu before structuredContent arrives, pull initial state
   if (state.payload.hosts.length === 0) {
-    await callAction({ action: "refresh_state" });
+    await callAction({ action: "refresh_state" }, true);
   }
 }
 
 bootstrap().catch((err) => {
-  el("subtitle-text").textContent = `UI 初始化异常: ${err instanceof Error ? err.message : String(err)}`;
+  el("subtitle-text").textContent = `${t().initErrorPrefix}${err instanceof Error ? err.message : String(err)}`;
 });

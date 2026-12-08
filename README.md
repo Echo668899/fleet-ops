@@ -1,5 +1,7 @@
 # Fleet Ops — Agentless Multi-Host Linux Management for Antigravity
 
+**English** | [简体中文](./README.zh-CN.md)
+
 **Fleet Ops** (`fleet-ops`) is an all-in-one Google Antigravity plugin for inspecting, comparing, troubleshooting, and operating multiple remote Linux servers in a single conversation — without installing any remote daemon or agent.
 
 ---
@@ -24,7 +26,7 @@
    - **Per-Host & Global Read-Only Locks + Persistent Audit Log**: Every command, probe, SFTP transfer, and blocked attempt is recorded to `${PLUGIN_DATA}/audit.jsonl`.
 
 4. **Interactive MCP App Dashboard + SRE Skills + Fleet Subagent**
-   - **MCP App UI (`ui://fleet-ops/dashboard.html`)**: Open inline in chat, in the side pane (`+` -> **Fleet Ops**), or full-page from the left sidebar to view live CPU/RAM/Disk bars, toggle Read-Only locks, edit hosts, attach selected nodes to model context, and inspect safety audit logs.
+   - **MCP App UI (`ui://fleet-ops/dashboard.html`)**: Open inline in chat, in the side pane (`+` -> **Fleet Ops**), or full-page from the left sidebar to view live CPU/RAM/Disk bars, toggle Read-Only locks, edit hosts, attach selected nodes to model context, inspect safety audit logs, and switch UI language on the fly (**English** default, **简体中文**, **日本語**).
    - **Bundled Skills**: `fleet-health-audit`, `service-troubleshooter`, and `log-forensics`.
    - **Bundled Subagent**: `fleet-operator` for large parallel multi-host audits without cluttering main chat context.
 
@@ -90,7 +92,7 @@ To test immediately on your machine before publishing:
    agy plugin install ./fleet-ops
    ```
 2. Antigravity discovers the plugin live without restarting. Open **Skills & Customizations** in the sidebar to inspect **Fleet Ops**, or ask in chat:
-   > *"打开 Fleet Ops 仪表盘并巡检所有远程 Linux 服务器的健康状态"*
+   > *"Open the Fleet Ops dashboard and check health across all remote Linux servers"*
 
 ---
 

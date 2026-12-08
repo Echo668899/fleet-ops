@@ -95,6 +95,18 @@ body {
   flex-wrap: wrap;
 }
 
+.lang-select {
+  background: var(--fo-surface);
+  color: var(--fo-text);
+  border: 1px solid var(--fo-border);
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .ro-switch {
   display: inline-flex;
   align-items: center;

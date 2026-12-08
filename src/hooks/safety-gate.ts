@@ -32,7 +32,6 @@ export function extractRawSshRemoteCommand(commandLine: string): {
     return { isRemoteCli: true, tool: bin };
   }
 
-  // Parse tokens after `ssh` to skip flags and destination host
   const rest = firstMatch[2].trim();
   const tokens: string[] = [];
   let current = "";
@@ -134,7 +133,6 @@ export function evaluatePreToolUse(payload: PreToolUsePayload): HookDecision {
   const toolName = payload.toolCall?.name ?? "";
   const rawArgs = payload.toolCall?.args ?? {};
 
-  // Unwrap lazy-loaded `call_mcp_tool` wrapper if used
   const effectiveTool =
     toolName === "call_mcp_tool" && typeof rawArgs.ToolName === "string"
       ? rawArgs.ToolName
@@ -147,20 +145,20 @@ export function evaluatePreToolUse(payload: PreToolUsePayload): HookDecision {
   // 1. Inspect Fleet Ops MCP command execution (`fleet_exec`)
   if (effectiveTool === "fleet_exec" || effectiveTool.endsWith("_fleet_exec")) {
     const cmd = typeof effectiveArgs.command === "string" ? effectiveArgs.command : "";
-    const verdict = classifyCommand(cmd);
+    const verdict = classifyCommand(cmd, "en");
     if (verdict.tier === "CRITICAL_BLOCKED") {
       return {
         decision: "deny",
-        reason: `🛑 Fleet Ops 安全护栏硬拦截 [${verdict.matchedRule}]：${verdict.reason}`
+        reason: `🛑 Fleet Ops Safety Guardrail blocked [${verdict.matchedRule}]: ${verdict.reason}`
       };
     }
     if (verdict.tier === "MUTATING_CONFIRM" && effectiveArgs.confirmMutating === true) {
       const targets = Array.isArray(effectiveArgs.targets)
         ? effectiveArgs.targets.join(", ")
-        : "远程主机";
+        : "remote hosts";
       return {
         decision: "ask",
-        reason: `Fleet Ops 即将对 [${targets}] 执行远程变更命令：${cmd}（${verdict.reason}）`
+        reason: `Fleet Ops is about to execute a mutating command on [${targets}]: ${cmd} (${verdict.reason})`
       };
     }
     return { decision: "allow" };
@@ -175,17 +173,17 @@ export function evaluatePreToolUse(payload: PreToolUsePayload): HookDecision {
     const remotePath =
       typeof effectiveArgs.remotePath === "string" ? effectiveArgs.remotePath : "";
     if (op === "upload" || op === "write_text") {
-      const verdict = classifyRemoteWritePath(remotePath);
+      const verdict = classifyRemoteWritePath(remotePath, "en");
       if (verdict.tier === "CRITICAL_BLOCKED") {
         return {
           decision: "deny",
-          reason: `🛑 Fleet Ops SFTP 安全护栏硬拦截：${verdict.reason}`
+          reason: `🛑 Fleet Ops SFTP Safety Guardrail blocked: ${verdict.reason}`
         };
       }
       if (effectiveArgs.confirmMutating === true) {
         return {
           decision: "ask",
-          reason: `Fleet Ops 即将写入远程文件 ${remotePath}（操作：${op}）`
+          reason: `Fleet Ops is about to modify remote path ${remotePath} (operation: ${op}).`
         };
       }
     }
@@ -196,27 +194,26 @@ export function evaluatePreToolUse(payload: PreToolUsePayload): HookDecision {
   if (toolName === "run_command") {
     const cmdLine =
       typeof rawArgs.CommandLine === "string" ? rawArgs.CommandLine : "";
-    // Also check every segment in case ssh is chained after `&&` or `;`
     const parsed = extractRawSshRemoteCommand(cmdLine);
     if (parsed.isRemoteCli) {
       if (parsed.tool === "ssh" && parsed.remoteCommand) {
-        const verdict = classifyCommand(parsed.remoteCommand);
+        const verdict = classifyCommand(parsed.remoteCommand, "en");
         if (verdict.tier === "CRITICAL_BLOCKED") {
           return {
             decision: "deny",
-            reason: `🛑 Fleet Ops 安全钩子拦截了终端直接执行的高危 SSH 命令 [${verdict.matchedRule}]：${verdict.reason}`
+            reason: `🛑 Fleet Ops PreToolUse hook blocked destructive raw SSH command [${verdict.matchedRule}]: ${verdict.reason}`
           };
         }
         if (verdict.tier === "MUTATING_CONFIRM") {
           return {
             decision: "ask",
-            reason: `检测到通过终端直接执行远程 SSH 变更命令（${verdict.reason}）。建议改用 Fleet Ops 工具以纳入只读保护与审计日志。`
+            reason: `Detected direct terminal SSH state-changing command (${verdict.reason}). Prefer Fleet Ops MCP tools for read-only lock & audit enforcement.`
           };
         }
       } else if (parsed.tool === "scp" || parsed.tool === "sftp" || parsed.tool === "rsync") {
         return {
           decision: "ask",
-          reason: `检测到通过终端直接调用 ${parsed.tool} 传输文件，请确认目标路径无误（推荐使用 fleet_sftp_transfer 自动创建备份与记录审计）。`
+          reason: `Detected direct terminal ${parsed.tool} file transfer. Please confirm target path (prefer fleet_sftp_transfer for automatic backups & audit logging).`
         };
       }
     }
@@ -244,12 +241,10 @@ async function main() {
     const result = evaluatePreToolUse(payload);
     process.stdout.write(JSON.stringify(result) + "\n");
   } catch {
-    // Fail safe without crashing the agent loop on malformed JSON
     process.stdout.write(JSON.stringify({ decision: "allow" }) + "\n");
   }
 }
 
-// Run CLI handler only when invoked directly as script
 if (import.meta.url === `file://${process.argv[1]}`) {
   main();
 }

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DEFAULT_LOCALE, normalizeLocale, type SupportedLocale } from "../shared/i18n.js";
 
 export interface SshConfigHost {
   alias: string;
@@ -29,6 +30,7 @@ export interface CustomHostOverlay {
 export interface InventoryStoreFile {
   version: 1;
   globalReadOnly: boolean;
+  locale: SupportedLocale;
   hosts: Record<string, CustomHostOverlay>;
 }
 
@@ -222,17 +224,18 @@ export class InventoryManager {
 
   public readStore(): InventoryStoreFile {
     if (!fs.existsSync(this.storePath)) {
-      return { version: 1, globalReadOnly: false, hosts: {} };
+      return { version: 1, globalReadOnly: false, locale: DEFAULT_LOCALE, hosts: {} };
     }
     try {
       const raw = JSON.parse(fs.readFileSync(this.storePath, "utf8")) as Partial<InventoryStoreFile>;
       return {
         version: 1,
         globalReadOnly: Boolean(raw.globalReadOnly),
+        locale: raw.locale ? normalizeLocale(raw.locale) : DEFAULT_LOCALE,
         hosts: raw.hosts && typeof raw.hosts === "object" ? raw.hosts : {}
       };
     } catch {
-      return { version: 1, globalReadOnly: false, hosts: {} };
+      return { version: 1, globalReadOnly: false, locale: DEFAULT_LOCALE, hosts: {} };
     }
   }
 
@@ -253,10 +256,23 @@ export class InventoryManager {
     return store;
   }
 
+  public getLocale(): SupportedLocale {
+    return this.readStore().locale;
+  }
+
+  public setLocale(locale: SupportedLocale): InventoryStoreFile {
+    const store = this.readStore();
+    store.locale = normalizeLocale(locale);
+    this.writeStore(store);
+    return store;
+  }
+
   public upsertHost(input: CustomHostOverlay): FleetHost {
     const id = input.id.trim();
     if (!id || !/^[A-Za-z0-9._-]+$/.test(id)) {
-      throw new Error(`无效的主机标识 "${input.id}"：仅允许字母、数字、点、下划线和连字符。`);
+      throw new Error(
+        `Invalid host ID "${input.id}": only letters, numbers, dots, underscores, and hyphens are allowed.`
+      );
     }
     const store = this.readStore();
     const prev = store.hosts[id] ?? { id };
@@ -271,7 +287,7 @@ export class InventoryManager {
     this.writeStore(store);
     const resolved = this.listHosts().find((h) => h.id === id);
     if (!resolved) {
-      throw new Error(`主机 "${id}" 已被标记为禁用或无法解析。`);
+      throw new Error(`Host "${id}" is marked disabled or could not be resolved.`);
     }
     return resolved;
   }

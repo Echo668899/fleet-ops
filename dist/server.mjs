@@ -12822,13 +12822,13 @@ var require_util = __commonJS({
       return jsPropertySyntax ? (0, codegen_1.getProperty)(dataProp).toString() : "/" + escapeJsonPointer(dataProp);
     }
     exports.getErrorPath = getErrorPath;
-    function checkStrictMode(it, msg, mode = it.opts.strictSchema) {
+    function checkStrictMode(it, msg2, mode = it.opts.strictSchema) {
       if (!mode)
         return;
-      msg = `strict mode: ${msg}`;
+      msg2 = `strict mode: ${msg2}`;
       if (mode === true)
-        throw new Error(msg);
-      it.self.logger.warn(msg);
+        throw new Error(msg2);
+      it.self.logger.warn(msg2);
     }
     exports.checkStrictMode = checkStrictMode;
   }
@@ -13560,11 +13560,11 @@ var require_keyword = __commonJS({
       if (def.validateSchema) {
         const valid = def.validateSchema(schema[keyword]);
         if (!valid) {
-          const msg = `keyword "${keyword}" value is invalid at path "${errSchemaPath}": ` + self.errorsText(def.validateSchema.errors);
+          const msg2 = `keyword "${keyword}" value is invalid at path "${errSchemaPath}": ` + self.errorsText(def.validateSchema.errors);
           if (opts.validateSchema === "log")
-            self.logger.error(msg);
+            self.logger.error(msg2);
           else
-            throw new Error(msg);
+            throw new Error(msg2);
         }
       }
     }
@@ -14083,13 +14083,13 @@ var require_validate = __commonJS({
         throw new Error("async schema in sync schema");
     }
     function commentKeyword({ gen, schemaEnv, schema, errSchemaPath, opts }) {
-      const msg = schema.$comment;
+      const msg2 = schema.$comment;
       if (opts.$comment === true) {
-        gen.code((0, codegen_1._)`${names_1.default.self}.logger.log(${msg})`);
+        gen.code((0, codegen_1._)`${names_1.default.self}.logger.log(${msg2})`);
       } else if (typeof opts.$comment == "function") {
         const schemaPath = (0, codegen_1.str)`${errSchemaPath}/$comment`;
         const rootName = gen.scopeValue("root", { ref: schemaEnv.root });
-        gen.code((0, codegen_1._)`${names_1.default.self}.opts.$comment(${msg}, ${schemaPath}, ${rootName}.schema)`);
+        gen.code((0, codegen_1._)`${names_1.default.self}.opts.$comment(${msg2}, ${schemaPath}, ${rootName}.schema)`);
       }
     }
     function returnResults(it) {
@@ -14208,10 +14208,10 @@ var require_validate = __commonJS({
       }
       it.dataTypes = ts;
     }
-    function strictTypesError(it, msg) {
+    function strictTypesError(it, msg2) {
       const schemaPath = it.schemaEnv.baseId + it.errSchemaPath;
-      msg += ` at "${schemaPath}" (strictTypes)`;
-      (0, util_1.checkStrictMode)(it, msg, it.opts.strictTypes);
+      msg2 += ` at "${schemaPath}" (strictTypes)`;
+      (0, util_1.checkStrictMode)(it, msg2, it.opts.strictTypes);
     }
     var KeywordCxt = class {
       constructor(it, def, keyword) {
@@ -14465,8 +14465,8 @@ var require_ref_error = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     var resolve_1 = require_resolve();
     var MissingRefError = class extends Error {
-      constructor(resolver, baseId, ref, msg) {
-        super(msg || `can't resolve reference ${ref} from id ${baseId}`);
+      constructor(resolver, baseId, ref, msg2) {
+        super(msg2 || `can't resolve reference ${ref} from id ${baseId}`);
         this.missingRef = (0, resolve_1.resolveUrl)(resolver, baseId, ref);
         this.missingSchema = (0, resolve_1.normalizeId)((0, resolve_1.getFullPath)(resolver, this.missingRef));
       }
@@ -16296,7 +16296,7 @@ var require_core = __commonJS({
       errorsText(errors = this.errors, { separator = ", ", dataVar = "data" } = {}) {
         if (!errors || errors.length === 0)
           return "No errors";
-        return errors.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text, msg) => text + separator + msg);
+        return errors.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text, msg2) => text + separator + msg2);
       }
       $dataMetaSchema(metaSchema, keywordsJsonPointers) {
         const rules = this.RULES.all;
@@ -16385,11 +16385,11 @@ var require_core = __commonJS({
     Ajv2.ValidationError = validation_error_1.default;
     Ajv2.MissingRefError = ref_error_1.default;
     exports.default = Ajv2;
-    function checkOptions(checkOpts, options, msg, log = "error") {
+    function checkOptions(checkOpts, options, msg2, log = "error") {
       for (const key in checkOpts) {
         const opt = key;
         if (opt in options)
-          this.logger[log](`${msg}: option ${key}. ${checkOpts[opt]}`);
+          this.logger[log](`${msg2}: option ${key}. ${checkOpts[opt]}`);
       }
     }
     function getSchEnv(keyRef) {
@@ -16891,8 +16891,8 @@ var require_required = __commonJS({
           for (const requiredKey of schema) {
             if ((props === null || props === void 0 ? void 0 : props[requiredKey]) === void 0 && !definedProperties.has(requiredKey)) {
               const schemaPath = it.schemaEnv.baseId + it.errSchemaPath;
-              const msg = `required property "${requiredKey}" is not defined at "${schemaPath}" (strictRequired)`;
-              (0, util_1.checkStrictMode)(it, msg, it.opts.strictRequired);
+              const msg2 = `required property "${requiredKey}" is not defined at "${schemaPath}" (strictRequired)`;
+              (0, util_1.checkStrictMode)(it, msg2, it.opts.strictRequired);
             }
           }
         }
@@ -17262,8 +17262,8 @@ var require_items = __commonJS({
         const l = schArr.length;
         const fullTuple = l === sch.minItems && (l === sch.maxItems || sch[extraItems] === false);
         if (opts.strictTuples && !fullTuple) {
-          const msg = `"${keyword}" is ${l}-tuple, but minItems or maxItems/${extraItems} are not specified or different at path "${errSchemaPath}"`;
-          (0, util_1.checkStrictMode)(it, msg, opts.strictTuples);
+          const msg2 = `"${keyword}" is ${l}-tuple, but minItems or maxItems/${extraItems} are not specified or different at path "${errSchemaPath}"`;
+          (0, util_1.checkStrictMode)(it, msg2, opts.strictTuples);
         }
       }
     }
@@ -28792,67 +28792,125 @@ function N3(Z, $, J, X, V) {
   return Z.registerResource($, J, { mimeType: p, ...X }, V);
 }
 
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/shared/i18n.ts
+var DEFAULT_LOCALE = "en";
+function normalizeLocale(input) {
+  if (!input) return DEFAULT_LOCALE;
+  const lower = input.trim().toLowerCase();
+  if (lower.startsWith("zh")) return "zh-CN";
+  if (lower.startsWith("ja")) return "ja";
+  return "en";
+}
+
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/shared/safety.ts
 var CRITICAL_PATTERNS = [
   {
     id: "rm-root-or-system",
     regex: /\brm\s+(-[a-zA-Z]*[rf][a-zA-Z]*\s+|--recursive\s+|--force\s+|--no-preserve-root\s+)*(\/|\/\*|\/etc\/?|\/boot\/?|\/usr\/?|\/var\/?|\/lib64?\/?|\/s?bin\/?|\/root\/?|\/home\/?|\/proc\/?|\/sys\/?|\/dev\/?)(\s|$|[;|&])/i,
-    reason: "\u7981\u6B62\u9012\u5F52\u6216\u5F3A\u5236\u5220\u9664\u6839\u76EE\u5F55\u53CA\u6838\u5FC3\u7CFB\u7EDF\u76EE\u5F55\uFF08/\u3001/etc\u3001/boot\u3001/usr\u3001/var \u7B49\uFF09\u3002"
+    reason: {
+      en: "Recursive or forced deletion of root (/) or core system directories (/etc, /boot, /usr, /var, etc.) is forbidden.",
+      "zh-CN": "\u7981\u6B62\u9012\u5F52\u6216\u5F3A\u5236\u5220\u9664\u6839\u76EE\u5F55\u53CA\u6838\u5FC3\u7CFB\u7EDF\u76EE\u5F55\uFF08/\u3001/etc\u3001/boot\u3001/usr\u3001/var \u7B49\uFF09\u3002",
+      ja: "\u30EB\u30FC\u30C8 (/) \u307E\u305F\u306F\u4E3B\u8981\u30B7\u30B9\u30C6\u30E0\u30C7\u30A3\u30EC\u30AF\u30C8\u30EA (/etc, /boot, /usr, /var \u7B49) \u306E\u524A\u9664\u306F\u7981\u6B62\u3055\u308C\u3066\u3044\u307E\u3059\u3002"
+    }
   },
   {
     id: "rm-no-preserve-root",
     regex: /\brm\b[^\n;|&]*--no-preserve-root\b/i,
-    reason: "\u7981\u6B62\u4F7F\u7528 --no-preserve-root \u53C2\u6570\u3002"
+    reason: {
+      en: "Using --no-preserve-root with rm is forbidden.",
+      "zh-CN": "\u7981\u6B62\u4F7F\u7528 --no-preserve-root \u53C2\u6570\u3002",
+      ja: "--no-preserve-root \u30AA\u30D7\u30B7\u30E7\u30F3\u306E\u4F7F\u7528\u306F\u7981\u6B62\u3055\u308C\u3066\u3044\u307E\u3059\u3002"
+    }
   },
   {
     id: "filesystem-format",
     regex: /\b(mkfs(\.[a-z0-9]+)?|mke2fs|mkswap|wipefs)\b/i,
-    reason: "\u7981\u6B62\u5728\u8FDC\u7A0B\u4E3B\u673A\u76F4\u63A5\u6267\u884C\u78C1\u76D8\u683C\u5F0F\u5316\u6216\u6587\u4EF6\u7CFB\u7EDF\u64E6\u9664\u547D\u4EE4\uFF08mkfs/wipefs\uFF09\u3002"
+    reason: {
+      en: "Formatting disks or wiping filesystems remotely (mkfs/wipefs) is forbidden.",
+      "zh-CN": "\u7981\u6B62\u5728\u8FDC\u7A0B\u4E3B\u673A\u76F4\u63A5\u6267\u884C\u78C1\u76D8\u683C\u5F0F\u5316\u6216\u6587\u4EF6\u7CFB\u7EDF\u64E6\u9664\u547D\u4EE4\uFF08mkfs/wipefs\uFF09\u3002",
+      ja: "\u30EA\u30E2\u30FC\u30C8\u30DB\u30B9\u30C8\u3067\u306E\u30C7\u30A3\u30B9\u30AF\u30D5\u30A9\u30FC\u30DE\u30C3\u30C8\u3084\u30D5\u30A1\u30A4\u30EB\u30B7\u30B9\u30C6\u30E0\u6D88\u53BB (mkfs/wipefs) \u306F\u7981\u6B62\u3055\u308C\u3066\u3044\u307E\u3059\u3002"
+    }
   },
   {
     id: "raw-disk-overwrite",
     regex: /(\bdd\b[^\n;|&]*\bof=\/dev\/(sd|vd|xvd|nvme|mmcblk|hd|loop|dm-|md)[a-z0-9]*)|(>\s*\/dev\/(sd|vd|xvd|nvme|mmcblk|hd|md)[a-z0-9]*)|\b(shred|fdisk|sfdisk|parted|gdisk)\s+[^\n;|&]*\/dev\//i,
-    reason: "\u7981\u6B62\u76F4\u63A5\u8986\u5199\u6216\u91CD\u65B0\u5206\u533A\u5757\u8BBE\u5907\uFF08/dev/sd*\u3001/dev/nvme* \u7B49\uFF09\u3002"
+    reason: {
+      en: "Overwriting or repartitioning raw block devices (/dev/sd*, /dev/nvme*, etc.) is forbidden.",
+      "zh-CN": "\u7981\u6B62\u76F4\u63A5\u8986\u5199\u6216\u91CD\u65B0\u5206\u533A\u5757\u8BBE\u5907\uFF08/dev/sd*\u3001/dev/nvme* \u7B49\uFF09\u3002",
+      ja: "\u30D6\u30ED\u30C3\u30AF\u30C7\u30D0\u30A4\u30B9 (/dev/sd*, /dev/nvme* \u7B49) \u3078\u306E\u76F4\u63A5\u66F8\u304D\u8FBC\u307F\u3084\u518D\u30D1\u30FC\u30C6\u30A3\u30B7\u30E7\u30F3\u306F\u7981\u6B62\u3055\u308C\u3066\u3044\u307E\u3059\u3002"
+    }
   },
   {
     id: "fork-bomb",
     regex: /:\s*\(\s*\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:/,
-    reason: "\u68C0\u6D4B\u5230\u7591\u4F3C Shell Fork \u70B8\u5F39\u3002"
+    reason: {
+      en: "Detected shell fork bomb pattern.",
+      "zh-CN": "\u68C0\u6D4B\u5230\u7591\u4F3C Shell Fork \u70B8\u5F39\u3002",
+      ja: "\u30B7\u30A7\u30EB\u30D5\u30A9\u30FC\u30AF\u30DC\u30E0\u30D1\u30BF\u30FC\u30F3\u304C\u691C\u51FA\u3055\u308C\u307E\u3057\u305F\u3002"
+    }
   },
   {
     id: "sysrq-crash",
     regex: /\/proc\/sysrq-trigger\b/i,
-    reason: "\u7981\u6B62\u5411 /proc/sysrq-trigger \u5199\u5165\u5185\u6838\u5D29\u6E83\u6216\u5F3A\u5236\u65AD\u7535\u6307\u4EE4\u3002"
+    reason: {
+      en: "Writing kernel panic or hard-reset triggers to /proc/sysrq-trigger is forbidden.",
+      "zh-CN": "\u7981\u6B62\u5411 /proc/sysrq-trigger \u5199\u5165\u5185\u6838\u5D29\u6E83\u6216\u5F3A\u5236\u65AD\u7535\u6307\u4EE4\u3002",
+      ja: "/proc/sysrq-trigger \u3078\u306E\u66F8\u304D\u8FBC\u307F\u306F\u7981\u6B62\u3055\u308C\u3066\u3044\u307E\u3059\u3002"
+    }
   },
   {
     id: "blind-pipe-to-shell",
     regex: /\b(curl|wget)\b[^\n|]*\|\s*(sudo\s+)?(ba|z|da|a|k)?sh\b/i,
-    reason: "\u7981\u6B62\u5C06\u8FDC\u7A0B\u4E0B\u8F7D\u811A\u672C\u76F4\u63A5\u901A\u8FC7\u7BA1\u9053\u4EA4\u7531 Shell \u76F2\u6267\u884C\uFF08curl/wget | sh\uFF09\uFF0C\u8BF7\u5148\u4E0B\u8F7D\u5BA1\u67E5\u3002"
+    reason: {
+      en: "Piping remote scripts directly into a shell (curl/wget | sh) is forbidden; download and inspect first.",
+      "zh-CN": "\u7981\u6B62\u5C06\u8FDC\u7A0B\u4E0B\u8F7D\u811A\u672C\u76F4\u63A5\u901A\u8FC7\u7BA1\u9053\u4EA4\u7531 Shell \u76F2\u6267\u884C\uFF08curl/wget | sh\uFF09\uFF0C\u8BF7\u5148\u4E0B\u8F7D\u5BA1\u67E5\u3002",
+      ja: "\u30EA\u30E2\u30FC\u30C8\u30B9\u30AF\u30EA\u30D7\u30C8\u3092\u30D1\u30A4\u30D7\u3067\u76F4\u63A5\u30B7\u30A7\u30EB\u5B9F\u884C (curl/wget | sh) \u3059\u308B\u3053\u3068\u306F\u7981\u6B62\u3055\u308C\u3066\u3044\u307E\u3059\u3002"
+    }
   },
   {
     id: "firewall-flush-or-lockout",
     regex: /(\biptables\s+(-[a-zA-Z]*\s+)*(-F|--flush)\b)|(\biptables\s+-P\s+INPUT\s+DROP\b)|(\bnft\s+flush\s+ruleset\b)|(\bufw\s+(reset|--force\s+reset)\b)/i,
-    reason: "\u7981\u6B62\u4E00\u952E\u6E05\u7A7A\u9632\u706B\u5899\u89C4\u5219\u6216\u76F4\u63A5\u5C06 INPUT \u9ED8\u8BA4\u7B56\u7565\u8BBE\u4E3A DROP\uFF0C\u4EE5\u514D\u5BFC\u81F4 SSH \u6C38\u4E45\u5931\u8054\u3002"
+    reason: {
+      en: "Flushing firewall rules or setting default INPUT policy to DROP is blocked to prevent permanent SSH lockout.",
+      "zh-CN": "\u7981\u6B62\u4E00\u952E\u6E05\u7A7A\u9632\u706B\u5899\u89C4\u5219\u6216\u76F4\u63A5\u5C06 INPUT \u9ED8\u8BA4\u7B56\u7565\u8BBE\u4E3A DROP\uFF0C\u4EE5\u514D\u5BFC\u81F4 SSH \u6C38\u4E45\u5931\u8054\u3002",
+      ja: "SSH \u30ED\u30C3\u30AF\u30A2\u30A6\u30C8\u9632\u6B62\u306E\u305F\u3081\u3001\u30D5\u30A1\u30A4\u30A2\u30A6\u30A9\u30FC\u30EB\u306E\u4E00\u62EC\u6D88\u53BB\u3084 INPUT DROP \u8A2D\u5B9A\u306F\u30D6\u30ED\u30C3\u30AF\u3055\u308C\u3066\u3044\u307E\u3059\u3002"
+    }
   },
   {
     id: "ssh-daemon-stop",
     regex: /\b(systemctl\s+(stop|disable|mask)\s+(ssh|sshd)(\.service)?|service\s+(ssh|sshd)\s+stop|rc-service\s+sshd\s+stop|pkill\s+(-9\s+)?sshd|killall\s+(-9\s+)?sshd)\b/i,
-    reason: "\u7981\u6B62\u901A\u8FC7\u8FDC\u7A0B\u4F1A\u8BDD\u505C\u6B62\u6216\u7981\u7528 sshd \u670D\u52A1\uFF0C\u4EE5\u514D\u5207\u65AD\u8FDC\u7A0B\u7BA1\u7406\u901A\u9053\u3002"
+    reason: {
+      en: "Stopping or disabling sshd over a remote SSH session is blocked to prevent cutting off management access.",
+      "zh-CN": "\u7981\u6B62\u901A\u8FC7\u8FDC\u7A0B\u4F1A\u8BDD\u505C\u6B62\u6216\u7981\u7528 sshd \u670D\u52A1\uFF0C\u4EE5\u514D\u5207\u65AD\u8FDC\u7A0B\u7BA1\u7406\u901A\u9053\u3002",
+      ja: "\u7BA1\u7406\u63A5\u7D9A\u306E\u5207\u65AD\u3092\u9632\u3050\u305F\u3081\u3001\u30EA\u30E2\u30FC\u30C8\u7D4C\u7531\u3067\u306E sshd \u505C\u6B62\u30FB\u7121\u52B9\u5316\u306F\u30D6\u30ED\u30C3\u30AF\u3055\u308C\u3066\u3044\u307E\u3059\u3002"
+    }
   },
   {
     id: "root-recursive-perm-corruption",
     regex: /\b(chmod|chown)\s+(-[a-zA-Z]*R[a-zA-Z]*|--recursive)\s+\S+\s+\/(\s|$|[;|&])/i,
-    reason: "\u7981\u6B62\u5BF9\u6839\u76EE\u5F55 / \u9012\u5F52\u4FEE\u6539\u6743\u9650\u6216\u5C5E\u4E3B\uFF08chmod/chown -R /\uFF09\u3002"
+    reason: {
+      en: "Recursively changing permissions or ownership on / (chmod/chown -R /) is forbidden.",
+      "zh-CN": "\u7981\u6B62\u5BF9\u6839\u76EE\u5F55 / \u9012\u5F52\u4FEE\u6539\u6743\u9650\u6216\u5C5E\u4E3B\uFF08chmod/chown -R /\uFF09\u3002",
+      ja: "\u30EB\u30FC\u30C8 / \u306B\u5BFE\u3059\u308B\u518D\u5E30\u7684\u306A\u6A29\u9650\u30FB\u6240\u6709\u8005\u5909\u66F4 (chmod/chown -R /) \u306F\u7981\u6B62\u3055\u308C\u3066\u3044\u307E\u3059\u3002"
+    }
   },
   {
     id: "critical-auth-file-clobber",
     regex: /(^|[;|&]\s*)(>|truncate\s+[^\n;|&]*)\s*\/etc\/(passwd|shadow|sudoers|ssh\/sshd_config)\b/i,
-    reason: "\u7981\u6B62\u76F4\u63A5\u6E05\u7A7A\u7CFB\u7EDF\u5173\u952E\u8BA4\u8BC1\u914D\u7F6E\u6587\u4EF6\uFF08/etc/passwd\u3001/etc/shadow\u3001/etc/sudoers\u3001sshd_config\uFF09\u3002"
+    reason: {
+      en: "Truncating critical authentication files (/etc/passwd, /etc/shadow, /etc/sudoers, sshd_config) is forbidden.",
+      "zh-CN": "\u7981\u6B62\u76F4\u63A5\u6E05\u7A7A\u7CFB\u7EDF\u5173\u952E\u8BA4\u8BC1\u914D\u7F6E\u6587\u4EF6\uFF08/etc/passwd\u3001/etc/shadow\u3001/etc/sudoers\u3001sshd_config\uFF09\u3002",
+      ja: "\u91CD\u8981\u8A8D\u8A3C\u30D5\u30A1\u30A4\u30EB (/etc/passwd, /etc/shadow, /etc/sudoers, sshd_config) \u306E\u521D\u671F\u5316\u306F\u7981\u6B62\u3055\u308C\u3066\u3044\u307E\u3059\u3002"
+    }
   },
   {
     id: "host-poweroff-halt",
     regex: /(^|[;|&]\s*)(sudo\s+)?(poweroff|halt|init\s+0|shutdown\s+(-h|-P|--poweroff|--halt))\b/i,
-    reason: "\u7981\u6B62\u8FDC\u7A0B\u76F4\u63A5\u5173\u673A\u65AD\u7535\uFF08poweroff/halt/shutdown -h\uFF09\uFF0C\u4EE5\u9632\u65E0\u5E26\u5916\u7BA1\u7406\uFF08IPMI/KVM\uFF09\u65F6\u65E0\u6CD5\u5F00\u673A\u3002"
+    reason: {
+      en: "Remote poweroff/halt is blocked because hosts without IPMI/out-of-band console cannot power back on.",
+      "zh-CN": "\u7981\u6B62\u8FDC\u7A0B\u76F4\u63A5\u5173\u673A\u65AD\u7535\uFF08poweroff/halt/shutdown -h\uFF09\uFF0C\u4EE5\u9632\u65E0\u5E26\u5916\u7BA1\u7406\u65F6\u65E0\u6CD5\u5F00\u673A\u3002",
+      ja: "\u30EA\u30E2\u30FC\u30C8\u304B\u3089\u306E\u96FB\u6E90\u65AD (poweroff/halt/shutdown -h) \u306F\u5FA9\u65E7\u4E0D\u80FD\u9632\u6B62\u306E\u305F\u3081\u30D6\u30ED\u30C3\u30AF\u3055\u308C\u3066\u3044\u307E\u3059\u3002"
+    }
   }
 ];
 var SAFE_READ_BINARIES = /* @__PURE__ */ new Set([
@@ -28955,6 +29013,11 @@ var SAFE_READ_BINARIES = /* @__PURE__ */ new Set([
   "test",
   "["
 ]);
+function msg(locale, en, zh, ja) {
+  if (locale === "zh-CN") return zh;
+  if (locale === "ja") return ja ?? en;
+  return en;
+}
 function splitShellSegments(command) {
   const segments = [];
   let current = "";
@@ -29036,12 +29099,8 @@ function hasUnquotedRedirectionOrSubshell(segment) {
     }
     if (!inSingle && !inDouble && ch === ">") {
       const rest = segment.slice(i);
-      if (/^>&[12]\b/.test(rest)) {
-        continue;
-      }
-      if (/^>+\s*\/dev\/null(\s|$)/.test(rest)) {
-        continue;
-      }
+      if (/^>&[12]\b/.test(rest)) continue;
+      if (/^>+\s*\/dev\/null(\s|$)/.test(rest)) continue;
       hasRedirection = true;
     }
   }
@@ -29084,15 +29143,29 @@ function tokenizeSimple(segment) {
   if (current) tokens.push(current);
   return tokens;
 }
-function isSegmentSafeRead(segment) {
+function isSegmentSafeRead(segment, locale) {
   const cleaned = segment.replace(/^\(+\s*|\s*\)+\s*$/g, "").trim();
   if (!cleaned) return { safe: true };
   const { hasRedirection, hasSubshell } = hasUnquotedRedirectionOrSubshell(cleaned);
   if (hasRedirection) {
-    return { safe: false, reason: "\u5305\u542B\u6587\u4EF6\u8F93\u51FA\u91CD\u5B9A\u5411\uFF08> / >>\uFF09\u3002" };
+    return {
+      safe: false,
+      reason: msg(
+        locale,
+        "Contains file output redirection (> or >>).",
+        "\u5305\u542B\u6587\u4EF6\u8F93\u51FA\u91CD\u5B9A\u5411\uFF08> / >>\uFF09\u3002"
+      )
+    };
   }
   if (hasSubshell) {
-    return { safe: false, reason: "\u5305\u542B\u5B50\u547D\u4EE4\u66FF\u6362\uFF08$() \u6216\u53CD\u5F15\u53F7\uFF09\uFF0C\u9700\u786E\u8BA4\u5185\u90E8\u64CD\u4F5C\u5B89\u5168\u6027\u3002" };
+    return {
+      safe: false,
+      reason: msg(
+        locale,
+        "Contains subshell command substitution ($() or backticks), requiring safety confirmation.",
+        "\u5305\u542B\u5B50\u547D\u4EE4\u66FF\u6362\uFF08$() \u6216\u53CD\u5F15\u53F7\uFF09\uFF0C\u9700\u786E\u8BA4\u5185\u90E8\u64CD\u4F5C\u5B89\u5168\u6027\u3002"
+      )
+    };
   }
   const rawTokens = tokenizeSimple(cleaned).filter(
     (t) => !/^[12]?>(&[12]|\/dev\/null)$/.test(t)
@@ -29116,49 +29189,102 @@ function isSegmentSafeRead(segment) {
       if (args.length === 0 || args[0] === "status" || args[0] === "show") {
         return { safe: true };
       }
-      return { safe: false, reason: `${bin} ${args[0]} \u4F1A\u4FEE\u6539\u7CFB\u7EDF\u4E3B\u673A\u540D\u6216\u65F6\u95F4\u914D\u7F6E\u3002` };
+      return {
+        safe: false,
+        reason: msg(
+          locale,
+          `${bin} ${args[0]} modifies system hostname or time settings.`,
+          `${bin} ${args[0]} \u4F1A\u4FEE\u6539\u7CFB\u7EDF\u4E3B\u673A\u540D\u6216\u65F6\u95F4\u914D\u7F6E\u3002`
+        )
+      };
     }
     return { safe: true };
   }
-  if (bin === "echo" || bin === "printf") {
-    return { safe: true };
-  }
+  if (bin === "echo" || bin === "printf") return { safe: true };
   if (bin === "mount") {
-    return args.length === 0 || args.length === 1 && (args[0] === "-l" || args[0] === "-v") ? { safe: true } : { safe: false, reason: "mount \u5E26\u53C2\u6570\u53EF\u80FD\u89E6\u53D1\u6302\u8F7D\u53D8\u66F4\u3002" };
+    return args.length === 0 || args.length === 1 && (args[0] === "-l" || args[0] === "-v") ? { safe: true } : {
+      safe: false,
+      reason: msg(
+        locale,
+        "mount with arguments may alter filesystem mounts.",
+        "mount \u5E26\u53C2\u6570\u53EF\u80FD\u89E6\u53D1\u6302\u8F7D\u53D8\u66F4\u3002"
+      )
+    };
   }
   if (bin === "top" || bin === "htop") {
-    return args.some((a) => a.startsWith("-b") || a === "-n" || a.startsWith("-n")) ? { safe: true } : { safe: false, reason: "top \u672A\u5E26\u6279\u5904\u7406\u53C2\u6570\uFF08\u5982 -bn1\uFF09\u4F1A\u8FDB\u5165\u963B\u585E\u4EA4\u4E92\u6A21\u5F0F\u3002" };
+    return args.some((a) => a.startsWith("-b") || a === "-n" || a.startsWith("-n")) ? { safe: true } : {
+      safe: false,
+      reason: msg(
+        locale,
+        "top without batch flags (e.g. -bn1) blocks interactively.",
+        "top \u672A\u5E26\u6279\u5904\u7406\u53C2\u6570\uFF08\u5982 -bn1\uFF09\u4F1A\u8FDB\u5165\u963B\u585E\u4EA4\u4E92\u6A21\u5F0F\u3002"
+      )
+    };
   }
   if (bin === "ping") {
-    return args.some((a) => a === "-c" || a.startsWith("-c")) ? { safe: true } : { safe: false, reason: "ping \u5EFA\u8BAE\u9644\u5E26 -c <\u6B21\u6570> \u4EE5\u514D\u65E0\u9650\u8FD0\u884C\u3002" };
+    return args.some((a) => a === "-c" || a.startsWith("-c")) ? { safe: true } : {
+      safe: false,
+      reason: msg(
+        locale,
+        "ping requires -c <count> to avoid running indefinitely.",
+        "ping \u5EFA\u8BAE\u9644\u5E26 -c <\u6B21\u6570> \u4EE5\u514D\u65E0\u9650\u8FD0\u884C\u3002"
+      )
+    };
   }
   if (bin === "find") {
     const unsafeFind = args.some(
       (a) => ["-delete", "-exec", "-execdir", "-ok", "-okdir", "-fls", "-fprint", "-fprintf"].includes(a)
     );
-    return unsafeFind ? { safe: false, reason: "find \u5305\u542B -delete \u6216 -exec \u7B49\u53D8\u66F4\u52A8\u4F5C\u3002" } : { safe: true };
+    return unsafeFind ? {
+      safe: false,
+      reason: msg(
+        locale,
+        "find includes mutating flags such as -delete or -exec.",
+        "find \u5305\u542B -delete \u6216 -exec \u7B49\u53D8\u66F4\u52A8\u4F5C\u3002"
+      )
+    } : { safe: true };
   }
   if (bin === "sed") {
     const inPlace = args.some((a) => a === "-i" || a.startsWith("-i") || a === "--in-place");
-    return inPlace ? { safe: false, reason: "sed -i \u4F1A\u539F\u5730\u4FEE\u6539\u76EE\u6807\u6587\u4EF6\u3002" } : { safe: true };
+    return inPlace ? {
+      safe: false,
+      reason: msg(locale, "sed -i modifies files in place.", "sed -i \u4F1A\u539F\u5730\u4FEE\u6539\u76EE\u6807\u6587\u4EF6\u3002")
+    } : { safe: true };
   }
   if (bin === "awk" || bin === "gawk" || bin === "mawk") {
     const joined = args.join(" ");
-    return /\bsystem\s*\(/.test(joined) ? { safe: false, reason: "awk \u811A\u672C\u5185\u5305\u542B system() \u5916\u90E8\u547D\u4EE4\u8C03\u7528\u3002" } : { safe: true };
+    return /\bsystem\s*\(/.test(joined) ? {
+      safe: false,
+      reason: msg(
+        locale,
+        "awk script invokes external commands via system().",
+        "awk \u811A\u672C\u5185\u5305\u542B system() \u5916\u90E8\u547D\u4EE4\u8C03\u7528\u3002"
+      )
+    } : { safe: true };
   }
   if (bin === "jq" || bin === "yq") {
     const inPlace = args.some((a) => a === "-i" || a === "--inplace");
-    return inPlace ? { safe: false, reason: `${bin} -i \u4F1A\u539F\u5730\u4FEE\u6539\u6587\u4EF6\u3002` } : { safe: true };
+    return inPlace ? {
+      safe: false,
+      reason: msg(locale, `${bin} -i modifies files in place.`, `${bin} -i \u4F1A\u539F\u5730\u4FEE\u6539\u6587\u4EF6\u3002`)
+    } : { safe: true };
   }
   if (bin === "ip") {
     const sub = args.find((a) => !a.startsWith("-"));
     const action = args.filter((a) => !a.startsWith("-"))[1];
-    if (!sub || ["addr", "address", "a", "route", "r", "link", "l", "neigh", "n", "rule", " netns"].includes(
+    if (!sub || ["addr", "address", "a", "route", "r", "link", "l", "neigh", "n", "rule", "netns"].includes(
       sub
     ) && (!action || ["show", "list", "ls", "get"].includes(action))) {
       return { safe: true };
     }
-    return { safe: false, reason: "ip \u547D\u4EE4\u5305\u542B\u7F51\u7EDC\u914D\u7F6E\u53D8\u66F4\u5B50\u547D\u4EE4\u3002" };
+    return {
+      safe: false,
+      reason: msg(
+        locale,
+        "ip command includes network configuration changes.",
+        "ip \u547D\u4EE4\u5305\u542B\u7F51\u7EDC\u914D\u7F6E\u53D8\u66F4\u5B50\u547D\u4EE4\u3002"
+      )
+    };
   }
   if (bin === "systemctl") {
     const nonFlags = args.filter((a) => !a.startsWith("-"));
@@ -29178,17 +29304,38 @@ function isSegmentSafeRead(segment) {
       "cat",
       "help"
     ]);
-    return readSubs.has(sub) ? { safe: true } : { safe: false, reason: `systemctl ${sub} \u4F1A\u66F4\u6539\u670D\u52A1\u6216\u7CFB\u7EDF\u8FD0\u884C\u72B6\u6001\u3002` };
+    return readSubs.has(sub) ? { safe: true } : {
+      safe: false,
+      reason: msg(
+        locale,
+        `systemctl ${sub} changes service or system state.`,
+        `systemctl ${sub} \u4F1A\u66F4\u6539\u670D\u52A1\u6216\u7CFB\u7EDF\u8FD0\u884C\u72B6\u6001\u3002`
+      )
+    };
   }
   if (bin === "journalctl") {
     const mutating = args.some(
       (a) => a.startsWith("--vacuum") || a === "--rotate" || a === "--flush" || a === "--relinquish-var" || a === "--sync"
     );
-    return mutating ? { safe: false, reason: "journalctl \u5305\u542B\u65E5\u5FD7\u6E05\u7406\u6216\u8F6E\u8F6C\u53C2\u6570\u3002" } : { safe: true };
+    return mutating ? {
+      safe: false,
+      reason: msg(
+        locale,
+        "journalctl includes log vacuum or rotation flags.",
+        "journalctl \u5305\u542B\u65E5\u5FD7\u6E05\u7406\u6216\u8F6E\u8F6C\u53C2\u6570\u3002"
+      )
+    } : { safe: true };
   }
   if (bin === "service" || bin === "rc-service") {
     const nonFlags = args.filter((a) => !a.startsWith("-"));
-    return nonFlags[1] === "status" ? { safe: true } : { safe: false, reason: `${bin} \u975E status \u5B50\u547D\u4EE4\u4F1A\u53D8\u66F4\u670D\u52A1\u72B6\u6001\u3002` };
+    return nonFlags[1] === "status" ? { safe: true } : {
+      safe: false,
+      reason: msg(
+        locale,
+        `${bin} subcommands other than status change service state.`,
+        `${bin} \u975E status \u5B50\u547D\u4EE4\u4F1A\u53D8\u66F4\u670D\u52A1\u72B6\u6001\u3002`
+      )
+    };
   }
   if (bin === "docker" || bin === "podman") {
     const nonFlags = args.filter((a) => !a.startsWith("-"));
@@ -29215,40 +29362,65 @@ function isSegmentSafeRead(segment) {
     )) {
       return { safe: true };
     }
-    return { safe: false, reason: `${bin} ${sub ?? ""} \u53EF\u80FD\u4FEE\u6539\u5BB9\u5668\u6216\u955C\u50CF\u72B6\u6001\u3002` };
+    return {
+      safe: false,
+      reason: msg(
+        locale,
+        `${bin} ${sub ?? ""} may modify container or image state.`,
+        `${bin} ${sub ?? ""} \u53EF\u80FD\u4FEE\u6539\u5BB9\u5668\u6216\u955C\u50CF\u72B6\u6001\u3002`
+      )
+    };
   }
   if (bin === "kubectl") {
     const nonFlags = args.filter((a) => !a.startsWith("-"));
     const sub = nonFlags[0];
-    if (["get", "describe", "logs", "top", "version", "cluster-info", "api-resources", "explain", "diff"].includes(sub)) {
+    if (["get", "describe", "logs", "top", "version", "cluster-info", "api-resources", "explain", "diff"].includes(
+      sub
+    )) {
       return { safe: true };
     }
-    return { safe: false, reason: `kubectl ${sub ?? ""} \u4F1A\u53D8\u66F4\u96C6\u7FA4\u8D44\u6E90\u3002` };
+    return {
+      safe: false,
+      reason: msg(
+        locale,
+        `kubectl ${sub ?? ""} modifies cluster resources.`,
+        `kubectl ${sub ?? ""} \u4F1A\u53D8\u66F4\u96C6\u7FA4\u8D44\u6E90\u3002`
+      )
+    };
   }
   if (bin === "nginx") {
     if (args.length === 1 && (args[0] === "-t" || args[0] === "-T" || args[0] === "-v" || args[0] === "-V")) {
       return { safe: true };
     }
-    return { safe: false, reason: "nginx \u547D\u4EE4\u53EF\u80FD\u91CD\u8F7D\u6216\u505C\u6B62\u670D\u52A1\u3002" };
+    return {
+      safe: false,
+      reason: msg(locale, "nginx command may reload or stop the server.", "nginx \u547D\u4EE4\u53EF\u80FD\u91CD\u8F7D\u6216\u505C\u6B62\u670D\u52A1\u3002")
+    };
   }
   if (bin === "git") {
     const nonFlags = args.filter((a) => !a.startsWith("-"));
     const sub = nonFlags[0];
-    if (["status", "log", "diff", "show", "branch", "tag", "remote", "rev-parse", "describe"].includes(sub)) {
+    if (["status", "log", "diff", "show", "branch", "tag", "remote", "rev-parse", "describe"].includes(
+      sub
+    )) {
       return { safe: true };
     }
   }
   return {
     safe: false,
-    reason: `\u547D\u4EE4 "${bin}" \u4E0D\u5728\u514D\u786E\u8BA4\u53EA\u8BFB\u767D\u540D\u5355\u4E2D\uFF0C\u5C5E\u4E8E\u6F5C\u5728\u72B6\u6001\u53D8\u66F4\u64CD\u4F5C\u3002`
+    reason: msg(
+      locale,
+      `Command "${bin}" is not on the read-only allowlist and may mutate remote state.`,
+      `\u547D\u4EE4 "${bin}" \u4E0D\u5728\u514D\u786E\u8BA4\u53EA\u8BFB\u767D\u540D\u5355\u4E2D\uFF0C\u5C5E\u4E8E\u6F5C\u5728\u72B6\u6001\u53D8\u66F4\u64CD\u4F5C\u3002`
+    )
   };
 }
-function classifyCommand(command) {
+function classifyCommand(command, locale = DEFAULT_LOCALE) {
   const trimmed = command.trim();
   if (!trimmed) {
     return {
       tier: "SAFE_READ",
-      reason: "\u7A7A\u547D\u4EE4\u3002",
+      reason: msg(locale, "Empty command.", "\u7A7A\u547D\u4EE4\u3002"),
       matchedRule: "empty",
       segments: []
     };
@@ -29257,7 +29429,7 @@ function classifyCommand(command) {
     if (rule.regex.test(trimmed)) {
       return {
         tier: "CRITICAL_BLOCKED",
-        reason: rule.reason,
+        reason: rule.reason[locale] ?? rule.reason.en,
         matchedRule: rule.id,
         segments: splitShellSegments(trimmed)
       };
@@ -29269,7 +29441,7 @@ function classifyCommand(command) {
       if (rule.regex.test(seg)) {
         return {
           tier: "CRITICAL_BLOCKED",
-          reason: rule.reason,
+          reason: rule.reason[locale] ?? rule.reason.en,
           matchedRule: rule.id,
           segments
         };
@@ -29278,9 +29450,11 @@ function classifyCommand(command) {
   }
   const mutatingReasons = [];
   for (const seg of segments) {
-    const check2 = isSegmentSafeRead(seg);
+    const check2 = isSegmentSafeRead(seg, locale);
     if (!check2.safe) {
-      mutatingReasons.push(check2.reason ?? `\u5B50\u547D\u4EE4 "${seg}" \u53EF\u80FD\u4EA7\u751F\u72B6\u6001\u53D8\u66F4\u3002`);
+      mutatingReasons.push(
+        check2.reason ?? msg(locale, `Subcommand "${seg}" may mutate remote state.`, `\u5B50\u547D\u4EE4 "${seg}" \u53EF\u80FD\u4EA7\u751F\u72B6\u6001\u53D8\u66F4\u3002`)
+      );
     }
   }
   if (mutatingReasons.length > 0) {
@@ -29293,12 +29467,16 @@ function classifyCommand(command) {
   }
   return {
     tier: "SAFE_READ",
-    reason: "\u7EAF\u53EA\u8BFB\u5DE1\u68C0/\u67E5\u8BE2\u547D\u4EE4\uFF0C\u53EF\u5B89\u5168\u6267\u884C\u3002",
+    reason: msg(
+      locale,
+      "Read-only inspection command; safe to execute immediately.",
+      "\u7EAF\u53EA\u8BFB\u5DE1\u68C0/\u67E5\u8BE2\u547D\u4EE4\uFF0C\u53EF\u5B89\u5168\u6267\u884C\u3002"
+    ),
     matchedRule: "safe-read-allowlist",
     segments
   };
 }
-function classifyRemoteWritePath(remotePath) {
+function classifyRemoteWritePath(remotePath, locale = DEFAULT_LOCALE) {
   const normalized = remotePath.trim().replace(/\/+/g, "/");
   const blockedExact = /* @__PURE__ */ new Set([
     "/etc/shadow",
@@ -29310,14 +29488,22 @@ function classifyRemoteWritePath(remotePath) {
   if (blockedExact.has(normalized) || normalized.startsWith("/boot/") || normalized.startsWith("/dev/") || normalized.startsWith("/proc/") || normalized.startsWith("/sys/")) {
     return {
       tier: "CRITICAL_BLOCKED",
-      reason: `\u7981\u6B62\u901A\u8FC7 SFTP \u76F4\u63A5\u8986\u5199\u6838\u5FC3\u7CFB\u7EDF\u6216\u8BA4\u8BC1\u8DEF\u5F84 "${normalized}"\u3002`,
+      reason: msg(
+        locale,
+        `Overwriting critical system or authentication path "${normalized}" over SFTP is forbidden.`,
+        `\u7981\u6B62\u901A\u8FC7 SFTP \u76F4\u63A5\u8986\u5199\u6838\u5FC3\u7CFB\u7EDF\u6216\u8BA4\u8BC1\u8DEF\u5F84 "${normalized}"\u3002`
+      ),
       matchedRule: "sftp-critical-path",
       segments: [normalized]
     };
   }
   return {
     tier: "MUTATING_CONFIRM",
-    reason: `\u5199\u5165\u8FDC\u7A0B\u8DEF\u5F84 "${normalized}" \u4F1A\u53D8\u66F4\u8FDC\u7AEF\u6587\u4EF6\u7CFB\u7EDF\uFF0C\u9700\u8981\u786E\u8BA4\u3002`,
+    reason: msg(
+      locale,
+      `Writing to remote path "${normalized}" modifies the remote filesystem and requires confirmation.`,
+      `\u5199\u5165\u8FDC\u7A0B\u8DEF\u5F84 "${normalized}" \u4F1A\u53D8\u66F4\u8FDC\u7AEF\u6587\u4EF6\u7CFB\u7EDF\uFF0C\u9700\u8981\u786E\u8BA4\u3002`
+    ),
     matchedRule: "sftp-write-confirm",
     segments: [normalized]
   };
@@ -29511,17 +29697,18 @@ var InventoryManager = class {
   }
   readStore() {
     if (!fs2.existsSync(this.storePath)) {
-      return { version: 1, globalReadOnly: false, hosts: {} };
+      return { version: 1, globalReadOnly: false, locale: DEFAULT_LOCALE, hosts: {} };
     }
     try {
       const raw = JSON.parse(fs2.readFileSync(this.storePath, "utf8"));
       return {
         version: 1,
         globalReadOnly: Boolean(raw.globalReadOnly),
+        locale: raw.locale ? normalizeLocale(raw.locale) : DEFAULT_LOCALE,
         hosts: raw.hosts && typeof raw.hosts === "object" ? raw.hosts : {}
       };
     } catch {
-      return { version: 1, globalReadOnly: false, hosts: {} };
+      return { version: 1, globalReadOnly: false, locale: DEFAULT_LOCALE, hosts: {} };
     }
   }
   writeStore(store) {
@@ -29538,10 +29725,21 @@ var InventoryManager = class {
     this.writeStore(store);
     return store;
   }
+  getLocale() {
+    return this.readStore().locale;
+  }
+  setLocale(locale) {
+    const store = this.readStore();
+    store.locale = normalizeLocale(locale);
+    this.writeStore(store);
+    return store;
+  }
   upsertHost(input) {
     const id = input.id.trim();
     if (!id || !/^[A-Za-z0-9._-]+$/.test(id)) {
-      throw new Error(`\u65E0\u6548\u7684\u4E3B\u673A\u6807\u8BC6 "${input.id}"\uFF1A\u4EC5\u5141\u8BB8\u5B57\u6BCD\u3001\u6570\u5B57\u3001\u70B9\u3001\u4E0B\u5212\u7EBF\u548C\u8FDE\u5B57\u7B26\u3002`);
+      throw new Error(
+        `Invalid host ID "${input.id}": only letters, numbers, dots, underscores, and hyphens are allowed.`
+      );
     }
     const store = this.readStore();
     const prev = store.hosts[id] ?? { id };
@@ -29554,7 +29752,7 @@ var InventoryManager = class {
     this.writeStore(store);
     const resolved = this.listHosts().find((h2) => h2.id === id);
     if (!resolved) {
-      throw new Error(`\u4E3B\u673A "${id}" \u5DF2\u88AB\u6807\u8BB0\u4E3A\u7981\u7528\u6216\u65E0\u6CD5\u89E3\u6790\u3002`);
+      throw new Error(`Host "${id}" is marked disabled or could not be resolved.`);
     }
     return resolved;
   }
@@ -30075,6 +30273,11 @@ var inventory = new InventoryManager(dataDir, sshConfigPath);
 var audit = new AuditLogger(dataDir);
 var telemetryCache = /* @__PURE__ */ new Map();
 var DASHBOARD_URI = "ui://fleet-ops/dashboard.html";
+function tr(locale, en, zh, ja) {
+  if (locale === "zh-CN") return zh;
+  if (locale === "ja") return ja ?? en;
+  return en;
+}
 function loadDashboardHtml() {
   const customHtmlPath = process.env.FLEET_OPS_APP_HTML;
   const candidatePaths = [
@@ -30101,6 +30304,7 @@ function buildDashboardPayload(hosts) {
   const readOnlyCount = hosts.filter((h2) => h2.readOnly).length;
   return {
     generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    locale: inventory.getLocale(),
     globalReadOnly: inventory.getGlobalReadOnly(),
     hosts,
     telemetry,
@@ -30114,34 +30318,51 @@ function buildDashboardPayload(hosts) {
     }
   };
 }
-function formatTelemetryMarkdown(hosts, telemetryMap) {
+function formatTelemetryMarkdown(hosts, telemetryMap, locale) {
   if (hosts.length === 0) {
-    return [
-      "\u5F53\u524D\u5C1A\u672A\u53D1\u73B0\u4EFB\u4F55\u8FDC\u7A0B Linux \u4E3B\u673A\u3002",
-      "- \u63D2\u4EF6\u4F1A\u81EA\u52A8\u8BFB\u53D6 `~/.ssh/config` \u4E2D\u7684\u975E\u901A\u914D\u4E3B\u673A\u522B\u540D\uFF1B",
-      "- \u4F60\u4E5F\u53EF\u4EE5\u5728 Fleet Ops \u4EEA\u8868\u76D8\u70B9\u51FB **+ \u6DFB\u52A0\u4E3B\u673A**\uFF0C\u6216\u8C03\u7528 `fleet_manage_host` \u6DFB\u52A0\u4E3B\u673A\u4E0E\u89D2\u8272\u6807\u7B7E\uFF08\u5982 `web`\u3001`db`\u3001`gateway`\uFF09\u3002"
-    ].join("\n");
+    return tr(
+      locale,
+      [
+        "No remote Linux servers discovered yet.",
+        "- Fleet Ops automatically discovers non-wildcard host aliases from `~/.ssh/config`.",
+        "- You can also click **+ Add Host** in the Fleet Ops dashboard or call `fleet_manage_host` to register hosts and role tags (`web`, `db`, `gateway`)."
+      ].join("\n"),
+      [
+        "\u5F53\u524D\u5C1A\u672A\u53D1\u73B0\u4EFB\u4F55\u8FDC\u7A0B Linux \u4E3B\u673A\u3002",
+        "- \u63D2\u4EF6\u4F1A\u81EA\u52A8\u8BFB\u53D6 `~/.ssh/config` \u4E2D\u7684\u975E\u901A\u914D\u4E3B\u673A\u522B\u540D\uFF1B",
+        "- \u4F60\u4E5F\u53EF\u4EE5\u5728 Fleet Ops \u4EEA\u8868\u76D8\u70B9\u51FB **+ \u6DFB\u52A0\u4E3B\u673A**\uFF0C\u6216\u8C03\u7528 `fleet_manage_host` \u6DFB\u52A0\u4E3B\u673A\u4E0E\u89D2\u8272\u6807\u7B7E\uFF08\u5982 `web`\u3001`db`\u3001`gateway`\uFF09\u3002"
+      ].join("\n")
+    );
   }
+  const globalRo = inventory.getGlobalReadOnly();
   const lines = [
-    `### Fleet Ops \u96C6\u7FA4\u72B6\u6001\u6982\u89C8\uFF08\u5171 ${hosts.length} \u53F0\u4E3B\u673A\uFF0C\u5168\u5C40\u53EA\u8BFB\uFF1A${inventory.getGlobalReadOnly() ? "\u5F00\u542F" : "\u5173\u95ED"}\uFF09`,
+    tr(
+      locale,
+      `### Fleet Ops Status Overview (${hosts.length} host${hosts.length === 1 ? "" : "s"}, Global Read-Only: ${globalRo ? "ON" : "OFF"})`,
+      `### Fleet Ops \u96C6\u7FA4\u72B6\u6001\u6982\u89C8\uFF08\u5171 ${hosts.length} \u53F0\u4E3B\u673A\uFF0C\u5168\u5C40\u53EA\u8BFB\uFF1A${globalRo ? "\u5F00\u542F" : "\u5173\u95ED"}\uFF09`
+    ),
     "",
-    "| \u4E3B\u673A ID | \u5730\u5740 | \u6807\u7B7E | \u6A21\u5F0F | \u72B6\u6001 / \u5EF6\u8FDF | \u7CFB\u7EDF / Init | CPU (Load 1m) | \u5185\u5B58 | \u6839\u5206\u533A `/` | \u8FD0\u884C\u65F6\u95F4 |",
+    tr(
+      locale,
+      "| Host ID | Address | Tags | Mode | Status / Latency | OS / Init | CPU (Load 1m) | Memory | Root Disk `/` | Uptime |",
+      "| \u4E3B\u673A ID | \u5730\u5740 | \u6807\u7B7E | \u6A21\u5F0F | \u72B6\u6001 / \u5EF6\u8FDF | \u7CFB\u7EDF / Init | CPU (Load 1m) | \u5185\u5B58 | \u6839\u5206\u533A `/` | \u8FD0\u884C\u65F6\u95F4 |"
+    ),
     "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |"
   ];
   for (const h2 of hosts) {
     const t = telemetryMap.get(h2.id);
-    const mode = inventory.getGlobalReadOnly() || h2.readOnly ? "\u{1F512} \u53EA\u8BFB" : "\u{1F513} \u5206\u7EA7\u62A4\u680F";
+    const mode = globalRo || h2.readOnly ? tr(locale, "\u{1F512} Read-Only", "\u{1F512} \u53EA\u8BFB") : tr(locale, "\u{1F513} Guarded", "\u{1F513} \u5206\u7EA7\u62A4\u680F");
     const tags = h2.tags.join(", ") || "-";
     if (!t) {
       lines.push(
-        `| \`${h2.id}\` | \`${h2.user ? `${h2.user}@` : ""}${h2.hostname}:${h2.port}\` | ${tags} | ${mode} | \u23F3 \u672A\u63A2\u6D4B | - | - | - | - | - |`
+        `| \`${h2.id}\` | \`${h2.user ? `${h2.user}@` : ""}${h2.hostname}:${h2.port}\` | ${tags} | ${mode} | ${tr(locale, "\u23F3 Not probed", "\u23F3 \u672A\u63A2\u6D4B")} | - | - | - | - | - |`
       );
       continue;
     }
     if (!t.reachable) {
-      const shortErr = (t.error ?? "\u8FDE\u63A5\u5931\u8D25").replace(/\|/g, "\\|").split("\n")[0].slice(0, 60);
+      const shortErr = (t.error ?? "Connection failed").replace(/\|/g, "\\|").split("\n")[0].slice(0, 60);
       lines.push(
-        `| \`${h2.id}\` | \`${h2.hostname}:${h2.port}\` | ${tags} | ${mode} | \u{1F534} \u79BB\u7EBF (${shortErr}) | - | - | - | - | - |`
+        `| \`${h2.id}\` | \`${h2.hostname}:${h2.port}\` | ${tags} | ${mode} | \u{1F534} ${tr(locale, "Offline", "\u79BB\u7EBF")} (${shortErr}) | - | - | - | - | - |`
       );
       continue;
     }
@@ -30197,7 +30418,9 @@ K3(
       targets: external_exports.array(external_exports.string()).optional().describe("Optional host IDs or tag:<name> selectors to focus on."),
       tag: external_exports.string().optional().describe("Optional role tag filter such as web, db, gateway, prod."),
       group: external_exports.string().optional().describe("Optional host group filter."),
-      probe: external_exports.boolean().optional().describe("Set true to actively probe SSH telemetry before rendering. Defaults to true when <= 8 hosts are matched, false when launched empty with large fleets."),
+      probe: external_exports.boolean().optional().describe(
+        "Set true to actively probe SSH telemetry before rendering. Defaults to true when <= 8 hosts are matched, false when launched empty with large fleets."
+      ),
       timeoutSec: external_exports.number().min(2).max(30).optional().describe("Per-host SSH probe timeout in seconds (default 8).")
     },
     _meta: {
@@ -30214,6 +30437,7 @@ K3(
     }
   },
   async (args) => {
+    const locale = inventory.getLocale();
     const matched = inventory.resolveTargets({
       targets: args?.targets,
       tag: args?.tag,
@@ -30227,7 +30451,10 @@ K3(
       const probed = await runAcrossHosts(
         matched,
         8,
-        (h2) => probeHostTelemetry(h2, { timeoutMs, connectTimeoutSec: Math.min(6, args?.timeoutSec ?? 6) })
+        (h2) => probeHostTelemetry(h2, {
+          timeoutMs,
+          connectTimeoutSec: Math.min(6, args?.timeoutSec ?? 6)
+        })
       );
       for (const item of probed) {
         telemetryCache.set(item.hostId, item);
@@ -30246,7 +30473,11 @@ K3(
       content: [
         {
           type: "text",
-          text: formatTelemetryMarkdown(matched.length > 0 ? matched : allHosts, telemetryCache)
+          text: formatTelemetryMarkdown(
+            matched.length > 0 ? matched : allHosts,
+            telemetryCache,
+            locale
+          )
         }
       ],
       structuredContent: {
@@ -30270,7 +30501,8 @@ K3(
         "upsert_host",
         "remove_host",
         "toggle_host_readonly",
-        "set_global_readonly"
+        "set_global_readonly",
+        "set_locale"
       ]),
       targets: external_exports.array(external_exports.string()).optional(),
       host: external_exports.object({
@@ -30286,7 +30518,8 @@ K3(
         notes: external_exports.string().optional()
       }).optional(),
       hostId: external_exports.string().optional(),
-      readOnly: external_exports.boolean().optional()
+      readOnly: external_exports.boolean().optional(),
+      locale: external_exports.enum(["en", "zh-CN", "ja"]).optional()
     },
     _meta: {
       ui: {
@@ -30296,7 +30529,9 @@ K3(
     }
   },
   async (args) => {
-    if (args.action === "upsert_host" && args.host) {
+    if (args.action === "set_locale" && args.locale) {
+      inventory.setLocale(normalizeLocale(args.locale));
+    } else if (args.action === "upsert_host" && args.host) {
       const saved = inventory.upsertHost(args.host);
       audit.record({
         action: "policy_change",
@@ -30379,6 +30614,7 @@ server.registerTool(
           type: "text",
           text: JSON.stringify(
             {
+              locale: inventory.getLocale(),
               globalReadOnly: inventory.getGlobalReadOnly(),
               count: hosts.length,
               hosts
@@ -30398,7 +30634,9 @@ server.registerTool(
     description: "Add or update a remote Linux server in the Fleet Ops inventory (tags, group, user, port, jumpHost, identityFile, readOnly lock), remove a custom host, or toggle per-host / global read-only protection.",
     inputSchema: {
       action: external_exports.enum(["upsert", "remove", "set_readonly", "set_global_readonly"]).describe("Management operation to perform."),
-      id: external_exports.string().optional().describe("Host alias / identifier (can match an existing ~/.ssh/config Host to attach tags or readOnly locks, or define a new host)."),
+      id: external_exports.string().optional().describe(
+        "Host alias / identifier (can match an existing ~/.ssh/config Host to attach tags or readOnly locks, or define a new host)."
+      ),
       hostname: external_exports.string().optional().describe("IP address or DNS hostname for custom hosts."),
       user: external_exports.string().optional().describe("SSH login username."),
       port: external_exports.number().int().min(1).max(65535).optional().describe("SSH port (default 22)."),
@@ -30411,11 +30649,21 @@ server.registerTool(
     }
   },
   async (args) => {
+    const locale = inventory.getLocale();
     if (args.action === "set_global_readonly") {
       if (typeof args.readOnly !== "boolean") {
         return {
           isError: true,
-          content: [{ type: "text", text: "\u8BBE\u7F6E\u5168\u5C40\u53EA\u8BFB\u6A21\u5F0F\u65F6\u5FC5\u987B\u63D0\u4F9B\u5E03\u5C14\u53C2\u6570 readOnly\u3002" }]
+          content: [
+            {
+              type: "text",
+              text: tr(
+                locale,
+                "Boolean parameter `readOnly` is required when setting global read-only mode.",
+                "\u8BBE\u7F6E\u5168\u5C40\u53EA\u8BFB\u6A21\u5F0F\u65F6\u5FC5\u987B\u63D0\u4F9B\u5E03\u5C14\u53C2\u6570 readOnly\u3002"
+              )
+            }
+          ]
         };
       }
       const updated = inventory.setGlobalReadOnly(args.readOnly);
@@ -30430,7 +30678,11 @@ server.registerTool(
         content: [
           {
             type: "text",
-            text: `\u5DF2\u5C06\u5168\u5C40\u4E25\u683C\u53EA\u8BFB\u6A21\u5F0F\u8BBE\u4E3A\uFF1A${updated.globalReadOnly ? "\u5F00\u542F (\u6240\u6709\u5199\u64CD\u4F5C\u4E0E\u53D8\u66F4\u547D\u4EE4\u5DF2\u9501\u5B9A)" : "\u5173\u95ED (\u6062\u590D\u667A\u80FD\u5206\u7EA7\u62A4\u680F)"}`
+            text: tr(
+              locale,
+              `Global Read-Only mode is now: ${updated.globalReadOnly ? "ON (all remote writes & mutating commands are locked)" : "OFF (tiered safety guardrails active)"}.`,
+              `\u5DF2\u5C06\u5168\u5C40\u4E25\u683C\u53EA\u8BFB\u6A21\u5F0F\u8BBE\u4E3A\uFF1A${updated.globalReadOnly ? "\u5F00\u542F (\u6240\u6709\u5199\u64CD\u4F5C\u4E0E\u53D8\u66F4\u547D\u4EE4\u5DF2\u9501\u5B9A)" : "\u5173\u95ED (\u6062\u590D\u667A\u80FD\u5206\u7EA7\u62A4\u680F)"}`
+            )
           }
         ]
       };
@@ -30438,7 +30690,16 @@ server.registerTool(
     if (!args.id) {
       return {
         isError: true,
-        content: [{ type: "text", text: `\u6267\u884C ${args.action} \u64CD\u4F5C\u65F6\u5FC5\u987B\u63D0\u4F9B\u4E3B\u673A\u6807\u8BC6 id\u3002` }]
+        content: [
+          {
+            type: "text",
+            text: tr(
+              locale,
+              `Host identifier \`id\` is required for action "${args.action}".`,
+              `\u6267\u884C ${args.action} \u64CD\u4F5C\u65F6\u5FC5\u987B\u63D0\u4F9B\u4E3B\u673A\u6807\u8BC6 id\u3002`
+            )
+          }
+        ]
       };
     }
     if (args.action === "remove") {
@@ -30455,7 +30716,15 @@ server.registerTool(
         content: [
           {
             type: "text",
-            text: res.stillInSshConfig ? `\u5DF2\u79FB\u9664\u4E3B\u673A "${args.id}" \u7684\u81EA\u5B9A\u4E49\u6807\u7B7E\u4E0E\u7B56\u7565\u8986\u76D6\uFF08\u8BE5\u4E3B\u673A\u4ECD\u5B58\u5728\u4E8E ~/.ssh/config \u4E2D\uFF09\u3002` : `\u5DF2\u4ECE Fleet Ops \u6E05\u5355\u4E2D\u79FB\u9664\u4E3B\u673A "${args.id}"\u3002`
+            text: res.stillInSshConfig ? tr(
+              locale,
+              `Removed custom Fleet Ops overlay for "${args.id}" (host still exists in ~/.ssh/config).`,
+              `\u5DF2\u79FB\u9664\u4E3B\u673A "${args.id}" \u7684\u81EA\u5B9A\u4E49\u6807\u7B7E\u4E0E\u7B56\u7565\u8986\u76D6\uFF08\u8BE5\u4E3B\u673A\u4ECD\u5B58\u5728\u4E8E ~/.ssh/config \u4E2D\uFF09\u3002`
+            ) : tr(
+              locale,
+              `Removed host "${args.id}" from Fleet Ops inventory.`,
+              `\u5DF2\u4ECE Fleet Ops \u6E05\u5355\u4E2D\u79FB\u9664\u4E3B\u673A "${args.id}"\u3002`
+            )
           }
         ]
       };
@@ -30464,7 +30733,16 @@ server.registerTool(
       if (typeof args.readOnly !== "boolean") {
         return {
           isError: true,
-          content: [{ type: "text", text: "\u6267\u884C set_readonly \u65F6\u5FC5\u987B\u63D0\u4F9B\u5E03\u5C14\u53C2\u6570 readOnly\u3002" }]
+          content: [
+            {
+              type: "text",
+              text: tr(
+                locale,
+                "Boolean parameter `readOnly` is required for `set_readonly`.",
+                "\u6267\u884C set_readonly \u65F6\u5FC5\u987B\u63D0\u4F9B\u5E03\u5C14\u53C2\u6570 readOnly\u3002"
+              )
+            }
+          ]
         };
       }
       const host2 = inventory.setHostReadOnly(args.id, args.readOnly);
@@ -30479,7 +30757,11 @@ server.registerTool(
         content: [
           {
             type: "text",
-            text: `\u4E3B\u673A "${host2.id}" \u53EA\u8BFB\u4FDD\u62A4\u5DF2${host2.readOnly ? "\u5F00\u542F \u{1F512}" : "\u89E3\u9664 \u{1F513}"}\u3002`
+            text: tr(
+              locale,
+              `Read-Only lock for host "${host2.id}" is now ${host2.readOnly ? "ENABLED \u{1F512}" : "DISABLED \u{1F513}"}.`,
+              `\u4E3B\u673A "${host2.id}" \u53EA\u8BFB\u4FDD\u62A4\u5DF2${host2.readOnly ? "\u5F00\u542F \u{1F512}" : "\u89E3\u9664 \u{1F513}"}\u3002`
+            )
           }
         ]
       };
@@ -30507,7 +30789,7 @@ server.registerTool(
       content: [
         {
           type: "text",
-          text: `\u5DF2\u4FDD\u5B58\u4E3B\u673A\u914D\u7F6E\uFF1A
+          text: `${tr(locale, "Saved host configuration:", "\u5DF2\u4FDD\u5B58\u4E3B\u673A\u914D\u7F6E\uFF1A")}
 \`\`\`json
 ${JSON.stringify(host, null, 2)}
 \`\`\``
@@ -30530,6 +30812,7 @@ server.registerTool(
     }
   },
   async (args) => {
+    const locale = inventory.getLocale();
     const hosts = inventory.resolveTargets({
       targets: args.targets,
       tag: args.tag,
@@ -30537,7 +30820,16 @@ server.registerTool(
     });
     if (hosts.length === 0) {
       return {
-        content: [{ type: "text", text: "\u672A\u5339\u914D\u5230\u4EFB\u4F55\u76EE\u6807\u4E3B\u673A\uFF0C\u8BF7\u5148\u901A\u8FC7 fleet_list_hosts \u6216 fleet_manage_host \u68C0\u67E5\u8D44\u4EA7\u6E05\u5355\u3002" }]
+        content: [
+          {
+            type: "text",
+            text: tr(
+              locale,
+              "No matching hosts found. Check your inventory via `fleet_list_hosts` or `fleet_manage_host`.",
+              "\u672A\u5339\u914D\u5230\u4EFB\u4F55\u76EE\u6807\u4E3B\u673A\uFF0C\u8BF7\u5148\u901A\u8FC7 fleet_list_hosts \u6216 fleet_manage_host \u68C0\u67E5\u8D44\u4EA7\u6E05\u5355\u3002"
+            )
+          }
+        ]
       };
     }
     const started = Date.now();
@@ -30562,13 +30854,14 @@ server.registerTool(
       status: "executed",
       durationMs: Date.now() - started
     });
+    const rawLabel = tr(locale, "Raw JSON Telemetry", "\u539F\u59CB JSON \u6307\u6807\u6570\u636E");
     return {
       content: [
         {
           type: "text",
-          text: `${formatTelemetryMarkdown(hosts, resultMap)}
+          text: `${formatTelemetryMarkdown(hosts, resultMap, locale)}
 
-<details><summary>\u539F\u59CB JSON \u6307\u6807\u6570\u636E</summary>
+<details><summary>${rawLabel}</summary>
 
 \`\`\`json
 ${JSON.stringify(results, null, 2)}
@@ -30589,7 +30882,7 @@ server.registerTool(
     }
   },
   async ({ command }) => {
-    const verdict = classifyCommand(command);
+    const verdict = classifyCommand(command, inventory.getLocale());
     return {
       content: [
         {
@@ -30614,6 +30907,7 @@ server.registerTool(
     }
   },
   async (args) => {
+    const locale = inventory.getLocale();
     const hosts = inventory.resolveTargets({ targets: args.targets });
     if (hosts.length === 0) {
       return {
@@ -30621,12 +30915,16 @@ server.registerTool(
         content: [
           {
             type: "text",
-            text: `\u672A\u627E\u5230\u4E0E ${JSON.stringify(args.targets)} \u5339\u914D\u7684\u4E3B\u673A\u3002\u8BF7\u5148\u8C03\u7528 fleet_list_hosts \u67E5\u770B\u53EF\u7528\u4E3B\u673A\u3002`
+            text: tr(
+              locale,
+              `No hosts matched ${JSON.stringify(args.targets)}. Run \`fleet_list_hosts\` to inspect available hosts.`,
+              `\u672A\u627E\u5230\u4E0E ${JSON.stringify(args.targets)} \u5339\u914D\u7684\u4E3B\u673A\u3002\u8BF7\u5148\u8C03\u7528 fleet_list_hosts \u67E5\u770B\u53EF\u7528\u4E3B\u673A\u3002`
+            )
           }
         ]
       };
     }
-    const verdict = classifyCommand(args.command);
+    const verdict = classifyCommand(args.command, locale);
     const hostIds = hosts.map((h2) => h2.id);
     if (verdict.tier === "CRITICAL_BLOCKED") {
       audit.record({
@@ -30642,13 +30940,23 @@ server.registerTool(
         content: [
           {
             type: "text",
-            text: `\u{1F6D1} [Fleet Ops \u5B89\u5168\u62A4\u680F\u786C\u62E6\u622A]
+            text: tr(
+              locale,
+              `\u{1F6D1} [Fleet Ops Safety Guardrail Hard Block]
+- Rule: \`${verdict.matchedRule}\`
+- Reason: ${verdict.reason}
+- Target hosts: ${hostIds.join(", ")}
+- Command: \`${args.command}\`
+
+This destructive command is permanently blocked and has been recorded in the safety audit log.`,
+              `\u{1F6D1} [Fleet Ops \u5B89\u5168\u62A4\u680F\u786C\u62E6\u622A]
 - \u62E6\u622A\u89C4\u5219\uFF1A\`${verdict.matchedRule}\`
 - \u539F\u56E0\uFF1A${verdict.reason}
 - \u76EE\u6807\u4E3B\u673A\uFF1A${hostIds.join(", ")}
 - \u547D\u4EE4\uFF1A\`${args.command}\`
 
 \u6B64\u547D\u4EE4\u5C5E\u4E8E\u81F4\u547D\u9AD8\u5371\u64CD\u4F5C\uFF0C\u5DF2\u88AB\u7CFB\u7EDF\u5F3A\u5236\u62D2\u7EDD\u6267\u884C\u5E76\u5199\u5165\u5B89\u5168\u5BA1\u8BA1\u65E5\u5FD7\u3002`
+            )
           }
         ]
       };
@@ -30668,8 +30976,13 @@ server.registerTool(
           content: [
             {
               type: "text",
-              text: `\u{1F512} [\u5168\u5C40\u53EA\u8BFB\u4FDD\u62A4\u5DF2\u5F00\u542F]
+              text: tr(
+                locale,
+                `\u{1F512} [Global Read-Only Lock Active]
+Command \`${args.command}\` is classified as state-changing (${verdict.reason}). Global Read-Only protection is currently enabled; unlock it in the Fleet Ops dashboard or via \`fleet_manage_host\` before running mutating operations.`,
+                `\u{1F512} [\u5168\u5C40\u53EA\u8BFB\u4FDD\u62A4\u5DF2\u5F00\u542F]
 \u547D\u4EE4 \`${args.command}\` \u88AB\u5224\u5B9A\u4E3A\u53D8\u66F4\u64CD\u4F5C\uFF08${verdict.reason}\uFF09\u3002\u5F53\u524D\u63D2\u4EF6\u5904\u4E8E\u5168\u5C40\u53EA\u8BFB\u9501\u5B9A\u72B6\u6001\uFF0C\u5982\u9700\u6267\u884C\u5199\u64CD\u4F5C\uFF0C\u8BF7\u5148\u5728 Fleet Ops \u4EEA\u8868\u76D8\u6216\u901A\u8FC7 \`fleet_manage_host\` \u89E3\u9664\u5168\u5C40\u53EA\u8BFB\u3002`
+              )
             }
           ]
         };
@@ -30689,10 +31002,17 @@ server.registerTool(
           content: [
             {
               type: "text",
-              text: `\u{1F512} [\u5355\u673A\u53EA\u8BFB\u4FDD\u62A4\u62E6\u622A]
+              text: tr(
+                locale,
+                `\u{1F512} [Host Read-Only Lock Blocked]
+The following target host(s) are locked in Read-Only mode: ${lockedHosts.map((h2) => `\`${h2.id}\``).join(", ")}.
+Reason: ${verdict.reason}
+Exclude the read-only host(s) or ask the user for permission to unlock first.`,
+                `\u{1F512} [\u5355\u673A\u53EA\u8BFB\u4FDD\u62A4\u62E6\u622A]
 \u4EE5\u4E0B\u76EE\u6807\u4E3B\u673A\u5DF2\u5F00\u542F\u53EA\u8BFB\u9501\u5B9A\uFF1A${lockedHosts.map((h2) => `\`${h2.id}\``).join(", ")}\u3002
 \u53D8\u66F4\u539F\u56E0\uFF1A${verdict.reason}
 \u8BF7\u5728\u6392\u9664\u53EA\u8BFB\u4E3B\u673A\u6216\u7ECF\u7528\u6237\u540C\u610F\u89E3\u9501\u540E\u518D\u6267\u884C\u3002`
+              )
             }
           ]
         };
@@ -30710,15 +31030,27 @@ server.registerTool(
           content: [
             {
               type: "text",
-              text: [
-                "\u26A0\uFE0F [\u9700\u8981\u7528\u6237\u786E\u8BA4\u53D8\u66F4\u64CD\u4F5C]",
-                `- \u98CE\u9669\u5206\u7EA7\uFF1A\`MUTATING_CONFIRM\``,
-                `- \u89E6\u53D1\u539F\u56E0\uFF1A${verdict.reason}`,
-                `- \u5F71\u54CD\u4E3B\u673A\uFF08\u5171 ${hostIds.length} \u53F0\uFF09\uFF1A${hostIds.map((id) => `\`${id}\``).join(", ")}`,
-                `- \u5F85\u6267\u884C\u547D\u4EE4\uFF1A\`${args.command}\``,
-                "",
-                "\u8BF7\u5148\u5411\u7528\u6237\u660E\u786E\u5C55\u793A\u4E0A\u8FF0\u76EE\u6807\u4E3B\u673A\u4E0E\u5F85\u6267\u884C\u547D\u4EE4\uFF1B\u5728\u83B7\u5F97\u7528\u6237\u660E\u786E\u540C\u610F\u540E\uFF0C\u518D\u643A\u5E26 `confirmMutating: true` \u91CD\u65B0\u8C03\u7528 `fleet_exec`\u3002"
-              ].join("\n")
+              text: tr(
+                locale,
+                [
+                  "\u26A0\uFE0F [User Confirmation Required for Mutating Operation]",
+                  `- Safety tier: \`MUTATING_CONFIRM\``,
+                  `- Reason: ${verdict.reason}`,
+                  `- Target hosts (${hostIds.length}): ${hostIds.map((id) => `\`${id}\``).join(", ")}`,
+                  `- Command: \`${args.command}\``,
+                  "",
+                  "Present the exact target hosts and command to the user first, and only re-call `fleet_exec` with `confirmMutating: true` after explicit user approval."
+                ].join("\n"),
+                [
+                  "\u26A0\uFE0F [\u9700\u8981\u7528\u6237\u786E\u8BA4\u53D8\u66F4\u64CD\u4F5C]",
+                  `- \u98CE\u9669\u5206\u7EA7\uFF1A\`MUTATING_CONFIRM\``,
+                  `- \u89E6\u53D1\u539F\u56E0\uFF1A${verdict.reason}`,
+                  `- \u5F71\u54CD\u4E3B\u673A\uFF08\u5171 ${hostIds.length} \u53F0\uFF09\uFF1A${hostIds.map((id) => `\`${id}\``).join(", ")}`,
+                  `- \u5F85\u6267\u884C\u547D\u4EE4\uFF1A\`${args.command}\``,
+                  "",
+                  "\u8BF7\u5148\u5411\u7528\u6237\u660E\u786E\u5C55\u793A\u4E0A\u8FF0\u76EE\u6807\u4E3B\u673A\u4E0E\u5F85\u6267\u884C\u547D\u4EE4\uFF1B\u5728\u83B7\u5F97\u7528\u6237\u660E\u786E\u540C\u610F\u540E\uFF0C\u518D\u643A\u5E26 `confirmMutating: true` \u91CD\u65B0\u8C03\u7528 `fleet_exec`\u3002"
+                ].join("\n")
+              )
             }
           ]
         };
@@ -30757,7 +31089,7 @@ ${out}
 \`\`\`text
 ${err}
 \`\`\``);
-      if (!out && !err) parts.push("*(\u65E0\u8F93\u51FA)*");
+      if (!out && !err) parts.push(tr(locale, "*(no output)*", "*(\u65E0\u8F93\u51FA)*"));
       return parts.join("\n");
     });
     return {
@@ -30765,8 +31097,13 @@ ${err}
       content: [
         {
           type: "text",
-          text: `### \u591A\u673A\u547D\u4EE4\u6267\u884C\u7ED3\u679C\uFF08\`${verdict.tier}\`\uFF0C\u8017\u65F6 ${Date.now() - started}ms\uFF09
-\u547D\u4EE4\uFF1A\`${args.command}\`
+          text: `${tr(
+            locale,
+            `### Multi-Host Execution Result (\`${verdict.tier}\`, ${Date.now() - started}ms)
+Command: \`${args.command}\``,
+            `### \u591A\u673A\u547D\u4EE4\u6267\u884C\u7ED3\u679C\uFF08\`${verdict.tier}\`\uFF0C\u8017\u65F6 ${Date.now() - started}ms\uFF09
+\u547D\u4EE4\uFF1A\`${args.command}\``
+          )}
 
 ${blocks.join("\n\n")}`
         }
@@ -30786,11 +31123,21 @@ server.registerTool(
     }
   },
   async (args) => {
+    const locale = inventory.getLocale();
     const hosts = inventory.resolveTargets({ targets: args.targets });
     if (hosts.length === 0) {
       return {
         isError: true,
-        content: [{ type: "text", text: `\u672A\u5339\u914D\u5230\u4E3B\u673A\uFF1A${args.targets.join(", ")}` }]
+        content: [
+          {
+            type: "text",
+            text: tr(
+              locale,
+              `No hosts matched: ${args.targets.join(", ")}`,
+              `\u672A\u5339\u914D\u5230\u4E3B\u673A\uFF1A${args.targets.join(", ")}`
+            )
+          }
+        ]
       };
     }
     const started = Date.now();
@@ -30814,7 +31161,7 @@ server.registerTool(
       (r2) => r2.ok ? `#### \`${r2.hostId}\` \u2014 \`${args.remotePath}\`
 \`\`\`text
 ${r2.stdout}
-\`\`\`` : `#### \`${r2.hostId}\` \u2014 \u{1F534} \u8BFB\u53D6\u5931\u8D25
+\`\`\`` : `#### \`${r2.hostId}\` \u2014 \u{1F534} ${tr(locale, "Read failed", "\u8BFB\u53D6\u5931\u8D25")}
 \`\`\`text
 ${r2.stderr || `exit ${r2.exitCode}`}
 \`\`\``
@@ -30830,21 +31177,35 @@ server.registerTool(
     title: "Transfer or Write Files Over SFTP/SCP",
     description: "Download files from remote Linux hosts, or upload/write configuration files across multiple Linux servers with automatic .fleetops.bak backups, read-only host lock checks, and critical system path protection.",
     inputSchema: {
-      operation: external_exports.enum(["download", "upload", "write_text"]).describe("File transfer mode: 'download' (remote -> local), 'upload' (local file -> remote), or 'write_text' (inline string -> remote file)."),
+      operation: external_exports.enum(["download", "upload", "write_text"]).describe(
+        "File transfer mode: 'download' (remote -> local), 'upload' (local file -> remote), or 'write_text' (inline string -> remote file)."
+      ),
       targets: external_exports.array(external_exports.string()).min(1).describe("Target host IDs or 'tag:<role>' selectors."),
       remotePath: external_exports.string().min(1).describe("Remote file path."),
-      localPath: external_exports.string().optional().describe("Local file path (required for 'upload' and 'download'; when downloading from multiple hosts, each host saves into <localPath>/<hostId>_<basename>)."),
+      localPath: external_exports.string().optional().describe(
+        "Local file path (required for 'upload' and 'download'; when downloading from multiple hosts, each host saves into <localPath>/<hostId>_<basename>)."
+      ),
       textContent: external_exports.string().optional().describe("UTF-8 text content when operation is 'write_text'."),
       createBackup: external_exports.boolean().optional().describe("Create <remotePath>.fleetops.bak before overwriting when using 'write_text' (default true)."),
       confirmMutating: external_exports.boolean().optional().describe("Required true after user approval for 'upload' and 'write_text' operations.")
     }
   },
   async (args) => {
+    const locale = inventory.getLocale();
     const hosts = inventory.resolveTargets({ targets: args.targets });
     if (hosts.length === 0) {
       return {
         isError: true,
-        content: [{ type: "text", text: `\u672A\u5339\u914D\u5230\u4E3B\u673A\uFF1A${args.targets.join(", ")}` }]
+        content: [
+          {
+            type: "text",
+            text: tr(
+              locale,
+              `No hosts matched: ${args.targets.join(", ")}`,
+              `\u672A\u5339\u914D\u5230\u4E3B\u673A\uFF1A${args.targets.join(", ")}`
+            )
+          }
+        ]
       };
     }
     const hostIds = hosts.map((h2) => h2.id);
@@ -30852,7 +31213,16 @@ server.registerTool(
       if (!args.localPath) {
         return {
           isError: true,
-          content: [{ type: "text", text: "\u6267\u884C download \u64CD\u4F5C\u65F6\u5FC5\u987B\u63D0\u4F9B localPath\u3002" }]
+          content: [
+            {
+              type: "text",
+              text: tr(
+                locale,
+                "`localPath` is required when `operation` is `download`.",
+                "\u6267\u884C download \u64CD\u4F5C\u65F6\u5FC5\u987B\u63D0\u4F9B localPath\u3002"
+              )
+            }
+          ]
         };
       }
       const started2 = Date.now();
@@ -30874,13 +31244,13 @@ server.registerTool(
           {
             type: "text",
             text: results2.map(
-              (r2) => r2.ok ? `- \u{1F7E2} \`${r2.hostId}\`: \u5DF2\u4E0B\u8F7D \`${args.remotePath}\` (${r2.durationMs}ms)` : `- \u{1F534} \`${r2.hostId}\`: \u4E0B\u8F7D\u5931\u8D25 \u2014 ${r2.stderr.trim()}`
+              (r2) => r2.ok ? `- \u{1F7E2} \`${r2.hostId}\`: ${tr(locale, "Downloaded", "\u5DF2\u4E0B\u8F7D")} \`${args.remotePath}\` (${r2.durationMs}ms)` : `- \u{1F534} \`${r2.hostId}\`: ${tr(locale, "Download failed", "\u4E0B\u8F7D\u5931\u8D25")} \u2014 ${r2.stderr.trim()}`
             ).join("\n")
           }
         ]
       };
     }
-    const pathVerdict = classifyRemoteWritePath(args.remotePath);
+    const pathVerdict = classifyRemoteWritePath(args.remotePath, locale);
     if (pathVerdict.tier === "CRITICAL_BLOCKED") {
       audit.record({
         action: args.operation === "upload" ? "sftp_upload" : "sftp_write",
@@ -30892,11 +31262,16 @@ server.registerTool(
       });
       return {
         isError: true,
-        content: [{ type: "text", text: `\u{1F6D1} [SFTP \u9AD8\u5371\u8DEF\u5F84\u62E6\u622A] ${pathVerdict.reason}` }]
+        content: [
+          {
+            type: "text",
+            text: `\u{1F6D1} [${tr(locale, "SFTP Critical Path Blocked", "SFTP \u9AD8\u5371\u8DEF\u5F84\u62E6\u622A")}] ${pathVerdict.reason}`
+          }
+        ]
       };
     }
     if (inventory.getGlobalReadOnly() || hosts.some((h2) => h2.readOnly)) {
-      const locked = inventory.getGlobalReadOnly() ? ["\u5168\u5C40\u53EA\u8BFB"] : hosts.filter((h2) => h2.readOnly).map((h2) => h2.id);
+      const locked = inventory.getGlobalReadOnly() ? [tr(locale, "Global Read-Only", "\u5168\u5C40\u53EA\u8BFB")] : hosts.filter((h2) => h2.readOnly).map((h2) => h2.id);
       audit.record({
         action: args.operation === "upload" ? "sftp_upload" : "sftp_write",
         targets: hostIds,
@@ -30910,7 +31285,11 @@ server.registerTool(
         content: [
           {
             type: "text",
-            text: `\u{1F512} [\u53EA\u8BFB\u4FDD\u62A4\u62E6\u622A] \u76EE\u6807\u5904\u4E8E\u53EA\u8BFB\u9501\u5B9A\u72B6\u6001\uFF08${locked.join(", ")}\uFF09\uFF0C\u5DF2\u963B\u6B62\u5199\u5165\u8FDC\u7AEF\u8DEF\u5F84 \`${args.remotePath}\`\u3002`
+            text: tr(
+              locale,
+              `\u{1F512} [Read-Only Lock Blocked] Target is locked (${locked.join(", ")}); blocked writing to \`${args.remotePath}\`.`,
+              `\u{1F512} [\u53EA\u8BFB\u4FDD\u62A4\u62E6\u622A] \u76EE\u6807\u5904\u4E8E\u53EA\u8BFB\u9501\u5B9A\u72B6\u6001\uFF08${locked.join(", ")}\uFF09\uFF0C\u5DF2\u963B\u6B62\u5199\u5165\u8FDC\u7AEF\u8DEF\u5F84 \`${args.remotePath}\`\u3002`
+            )
           }
         ]
       };
@@ -30928,12 +31307,21 @@ server.registerTool(
         content: [
           {
             type: "text",
-            text: `\u26A0\uFE0F [\u9700\u8981\u7528\u6237\u786E\u8BA4\u8FDC\u7A0B\u6587\u4EF6\u5199\u5165]
+            text: tr(
+              locale,
+              `\u26A0\uFE0F [User Confirmation Required for Remote File Write]
+- Operation: \`${args.operation}\`
+- Remote path: \`${args.remotePath}\`
+- Target hosts: ${hostIds.map((id) => `\`${id}\``).join(", ")}
+
+Ask the user for confirmation first, then re-call with \`confirmMutating: true\`.`,
+              `\u26A0\uFE0F [\u9700\u8981\u7528\u6237\u786E\u8BA4\u8FDC\u7A0B\u6587\u4EF6\u5199\u5165]
 - \u64CD\u4F5C\uFF1A\`${args.operation}\`
 - \u8FDC\u7AEF\u8DEF\u5F84\uFF1A\`${args.remotePath}\`
 - \u76EE\u6807\u4E3B\u673A\uFF1A${hostIds.map((id) => `\`${id}\``).join(", ")}
 
 \u8BF7\u5148\u5F81\u5F97\u7528\u6237\u540C\u610F\uFF0C\u968F\u540E\u643A\u5E26 \`confirmMutating: true\` \u91CD\u65B0\u8C03\u7528\u3002`
+            )
           }
         ]
       };
@@ -30943,7 +31331,16 @@ server.registerTool(
       if (!args.localPath || !fs4.existsSync(args.localPath)) {
         return {
           isError: true,
-          content: [{ type: "text", text: `\u672C\u5730\u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${args.localPath ?? "(\u672A\u63D0\u4F9B)"}` }]
+          content: [
+            {
+              type: "text",
+              text: tr(
+                locale,
+                `Local file does not exist: ${args.localPath ?? "(not provided)"}`,
+                `\u672C\u5730\u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${args.localPath ?? "(\u672A\u63D0\u4F9B)"}`
+              )
+            }
+          ]
         };
       }
       const results2 = await runAcrossHosts(
@@ -30964,7 +31361,7 @@ server.registerTool(
           {
             type: "text",
             text: results2.map(
-              (r2) => r2.ok ? `- \u{1F7E2} \`${r2.hostId}\`: \u5DF2\u4E0A\u4F20\u81F3 \`${args.remotePath}\` (${r2.durationMs}ms)` : `- \u{1F534} \`${r2.hostId}\`: \u4E0A\u4F20\u5931\u8D25 \u2014 ${r2.stderr.trim()}`
+              (r2) => r2.ok ? `- \u{1F7E2} \`${r2.hostId}\`: ${tr(locale, "Uploaded to", "\u5DF2\u4E0A\u4F20\u81F3")} \`${args.remotePath}\` (${r2.durationMs}ms)` : `- \u{1F534} \`${r2.hostId}\`: ${tr(locale, "Upload failed", "\u4E0A\u4F20\u5931\u8D25")} \u2014 ${r2.stderr.trim()}`
             ).join("\n")
           }
         ]
@@ -30973,7 +31370,16 @@ server.registerTool(
     if (typeof args.textContent !== "string") {
       return {
         isError: true,
-        content: [{ type: "text", text: "\u6267\u884C write_text \u65F6\u5FC5\u987B\u63D0\u4F9B textContent \u5B57\u7B26\u4E32\u3002" }]
+        content: [
+          {
+            type: "text",
+            text: tr(
+              locale,
+              "`textContent` string is required when `operation` is `write_text`.",
+              "\u6267\u884C write_text \u65F6\u5FC5\u987B\u63D0\u4F9B textContent \u5B57\u7B26\u4E32\u3002"
+            )
+          }
+        ]
       };
     }
     const results = await runAcrossHosts(
@@ -30994,7 +31400,7 @@ server.registerTool(
         {
           type: "text",
           text: results.map(
-            (r2) => r2.ok ? `- \u{1F7E2} \`${r2.hostId}\`: \u5DF2\u5199\u5165 \`${args.remotePath}\`${args.createBackup !== false ? "\uFF08\u5DF2\u5907\u4EFD .fleetops.bak\uFF09" : ""}` : `- \u{1F534} \`${r2.hostId}\`: \u5199\u5165\u5931\u8D25 \u2014 ${r2.stderr.trim()}`
+            (r2) => r2.ok ? `- \u{1F7E2} \`${r2.hostId}\`: ${tr(locale, "Wrote", "\u5DF2\u5199\u5165")} \`${args.remotePath}\`${args.createBackup !== false ? tr(locale, " (backed up .fleetops.bak)", "\uFF08\u5DF2\u5907\u4EFD .fleetops.bak\uFF09") : ""}` : `- \u{1F534} \`${r2.hostId}\`: ${tr(locale, "Write failed", "\u5199\u5165\u5931\u8D25")} \u2014 ${r2.stderr.trim()}`
           ).join("\n")
         }
       ]
@@ -31012,12 +31418,13 @@ server.registerTool(
     }
   },
   async (args) => {
+    const locale = inventory.getLocale();
     const entries = audit.queryRecent(args.limit ?? 30, args.hostId);
     return {
       content: [
         {
           type: "text",
-          text: entries.length === 0 ? "\u5F53\u524D\u6682\u65E0\u5BA1\u8BA1\u65E5\u5FD7\u8BB0\u5F55\u3002" : `\u5BA1\u8BA1\u65E5\u5FD7\u6587\u4EF6\uFF1A\`${audit.getLogPath()}\`
+          text: entries.length === 0 ? tr(locale, "No audit log entries recorded yet.", "\u5F53\u524D\u6682\u65E0\u5BA1\u8BA1\u65E5\u5FD7\u8BB0\u5F55\u3002") : `${tr(locale, "Audit log file:", "\u5BA1\u8BA1\u65E5\u5FD7\u6587\u4EF6\uFF1A")} \`${audit.getLogPath()}\`
 
 \`\`\`json
 ${JSON.stringify(entries, null, 2)}
@@ -31032,7 +31439,9 @@ async function main() {
   await server.connect(transport);
 }
 main().catch((err) => {
-  process.stderr.write(`Fleet Ops MCP server error: ${err instanceof Error ? err.stack : String(err)}
-`);
+  process.stderr.write(
+    `Fleet Ops MCP server error: ${err instanceof Error ? err.stack : String(err)}
+`
+  );
   process.exit(1);
 });

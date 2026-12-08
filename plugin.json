@@ -14,8 +14,8 @@
     "url": "https://github.com/Echo668899/fleet-ops"
   },
   "suggestedPrompts": [
-    "打开 Fleet Ops 仪表盘并巡检所有远程 Linux 服务器的健康状态",
-    "对比所有 web 与 db 节点的 CPU 负载、内存、磁盘使用率和运行时间",
-    "排查远程服务器上异常退出的 systemd 服务与 Docker 容器日志"
+    "Open the Fleet Ops dashboard and check health across all remote Linux servers",
+    "Compare CPU load, memory, disk usage, and uptime across my web and db hosts",
+    "Inspect failed systemd services, container restarts, and recent error logs"
   ]
 }

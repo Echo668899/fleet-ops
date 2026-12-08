@@ -221,7 +221,7 @@ console.log("EXEC_OK on " + host + ": " + cmd);
     assert.ok(!roReadExec.isError);
     assert.ok(roReadExec.content[0].text.includes("EXEC_OK on 10.10.3.31"));
 
-    // 5. Mutating command is blocked on read-only locked db-prod-01 even with confirmMutating=true
+    // 5. Mutating command is blocked on read-only locked db-prod-01 even with confirmMutating=true (English default)
     const roBlockExec = await client.callTool({
       name: "fleet_exec",
       arguments: {
@@ -231,7 +231,7 @@ console.log("EXEC_OK on " + host + ": " + cmd);
       }
     });
     assert.equal(roBlockExec.isError, true);
-    assert.ok(roBlockExec.content[0].text.includes("只读保护拦截"));
+    assert.ok(roBlockExec.content[0].text.includes("Host Read-Only Lock Blocked"));
 
     // 6. Mutating command on unlocked host requires confirmMutating first, then succeeds
     const askFirst = await client.callTool({
@@ -241,7 +241,7 @@ console.log("EXEC_OK on " + host + ": " + cmd);
         command: "systemctl reload nginx"
       }
     });
-    assert.ok(askFirst.content[0].text.includes("需要用户确认变更操作"));
+    assert.ok(askFirst.content[0].text.includes("User Confirmation Required for Mutating Operation"));
 
     const confirmedExec = await client.callTool({
       name: "fleet_exec",
@@ -264,15 +264,34 @@ console.log("EXEC_OK on " + host + ": " + cmd);
       }
     });
     assert.equal(critBlock.isError, true);
-    assert.ok(critBlock.content[0].text.includes("安全护栏硬拦截"));
+    assert.ok(critBlock.content[0].text.includes("Safety Guardrail Hard Block"));
 
-    // 8. Dashboard entrypoint empty `{}` invocation returns structuredContent
+    // 8. Dashboard entrypoint empty `{}` invocation returns English default locale & supports switching locale
     const dashEmpty = await client.callTool({
       name: "fleet_dashboard",
       arguments: {}
     });
+    assert.equal(dashEmpty.structuredContent.locale, "en");
     assert.equal(dashEmpty.structuredContent.hosts.length, 3);
     assert.ok(dashEmpty.structuredContent.recentAudit.length >= 5);
+
+    const switchedZh = await client.callTool({
+      name: "fleet_app_action",
+      arguments: { action: "set_locale", locale: "zh-CN" }
+    });
+    assert.equal(switchedZh.structuredContent.locale, "zh-CN");
+
+    const askZh = await client.callTool({
+      name: "fleet_exec",
+      arguments: { targets: ["web-ubuntu-01"], command: "systemctl reload nginx" }
+    });
+    assert.ok(askZh.content[0].text.includes("需要用户确认变更操作"));
+
+    const switchedBackEn = await client.callTool({
+      name: "fleet_app_action",
+      arguments: { action: "set_locale", locale: "en" }
+    });
+    assert.equal(switchedBackEn.structuredContent.locale, "en");
   } finally {
     await client.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });

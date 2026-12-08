@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Fleet Ops — 多服务器状态与运维护栏控制台</title>
+  <title>Fleet Ops — Agentless Multi-Host Linux Dashboard</title>
   <!-- __INLINE_CSS__ -->
 </head>
 <body>
@@ -15,58 +15,63 @@
         </div>
         <div>
           <div class="brand-title">Fleet Ops</div>
-          <div class="brand-sub" id="subtitle-text">零侵入 OpenSSH 多机运维与安全护栏</div>
+          <div class="brand-sub" id="subtitle-text">Agentless OpenSSH Multi-Host Operations &amp; Safety Guardrails</div>
         </div>
       </div>
 
       <div class="topbar-actions">
-        <label class="ro-switch" title="开启后将拦截所有远程主机上的写操作与状态变更命令">
+        <select id="lang-select" class="lang-select" aria-label="Language">
+          <option value="en" selected>🌐 EN · English</option>
+          <option value="zh-CN">🌐 中文 · 简体中文</option>
+          <option value="ja">🌐 JA · 日本語</option>
+        </select>
+        <label class="ro-switch" id="ro-switch-label" title="When enabled, blocks all write operations and state-changing commands across every host">
           <input type="checkbox" id="global-ro-toggle" />
-          <span class="ro-pill" id="global-ro-label">🔓 分级护栏</span>
+          <span class="ro-pill" id="global-ro-label">🔓 Tiered Guardrails</span>
         </label>
-        <button type="button" class="btn btn-secondary" id="add-host-btn">+ 添加主机</button>
-        <button type="button" class="btn btn-primary" id="probe-all-btn">⚡ 并发巡检</button>
+        <button type="button" class="btn btn-secondary" id="add-host-btn">+ Add Host</button>
+        <button type="button" class="btn btn-primary" id="probe-all-btn">⚡ Probe Fleet</button>
       </div>
     </header>
 
-    <section class="summary-grid" aria-label="集群概览指标">
+    <section class="summary-grid" aria-label="Fleet Summary Metrics">
       <div class="stat-card">
-        <span class="stat-label">纳管主机</span>
+        <span class="stat-label" id="lbl-stat-total">Managed Hosts</span>
         <strong class="stat-value" id="stat-total">0</strong>
       </div>
       <div class="stat-card">
-        <span class="stat-label">在线 / 离线</span>
+        <span class="stat-label" id="lbl-stat-online">Online / Offline</span>
         <strong class="stat-value"><span class="txt-ok" id="stat-online">0</span> / <span class="txt-err" id="stat-offline">0</span></strong>
       </div>
       <div class="stat-card">
-        <span class="stat-label">只读保护节点</span>
+        <span class="stat-label" id="lbl-stat-readonly">Read-Only Nodes</span>
         <strong class="stat-value" id="stat-readonly">0</strong>
       </div>
       <div class="stat-card">
-        <span class="stat-label">安全审计记录</span>
+        <span class="stat-label" id="lbl-stat-audit">Audit Entries</span>
         <strong class="stat-value" id="stat-audit">0</strong>
       </div>
     </section>
 
     <div class="toolbar">
-      <nav class="tabs" aria-label="视图切换">
-        <button type="button" class="tab-btn active" data-tab="hosts" id="tab-hosts">服务器集群</button>
-        <button type="button" class="tab-btn" data-tab="audit" id="tab-audit">安全审计日志</button>
+      <nav class="tabs" aria-label="View Switcher">
+        <button type="button" class="tab-btn active" data-tab="hosts" id="tab-hosts">Server Fleet</button>
+        <button type="button" class="tab-btn" data-tab="audit" id="tab-audit">Safety Audit Log</button>
       </nav>
 
       <div class="filters" id="host-filters">
         <div class="tag-pills" id="tag-pills"></div>
-        <input type="search" id="search-input" class="search-input" placeholder="搜索主机 ID / IP / 系统..." aria-label="搜索主机" />
+        <input type="search" id="search-input" class="search-input" placeholder="Search host ID, IP, OS, tag..." aria-label="Search hosts" />
       </div>
     </div>
 
     <div class="selection-bar" id="selection-bar" hidden>
-      <span id="selection-count">已选 0 台主机</span>
+      <span id="selection-count">0 hosts selected</span>
       <div class="selection-actions">
-        <button type="button" class="btn btn-sm btn-secondary" id="probe-selected-btn">巡检选中</button>
-        <button type="button" class="btn btn-sm btn-secondary" id="attach-context-btn" hidden>📌 附加到对话上下文</button>
-        <button type="button" class="btn btn-sm btn-primary" id="compare-chat-btn" hidden>🤖 让 AI 对比排障</button>
-        <button type="button" class="btn btn-sm btn-ghost" id="clear-selection-btn">取消选择</button>
+        <button type="button" class="btn btn-sm btn-secondary" id="probe-selected-btn">Probe Selected</button>
+        <button type="button" class="btn btn-sm btn-secondary" id="attach-context-btn" hidden>📌 Attach to Chat Context</button>
+        <button type="button" class="btn btn-sm btn-primary" id="compare-chat-btn" hidden>🤖 Compare &amp; Troubleshoot</button>
+        <button type="button" class="btn btn-sm btn-ghost" id="clear-selection-btn">Clear</button>
       </div>
     </div>
 
@@ -82,60 +87,60 @@
   <dialog id="host-modal" closedby="any" aria-labelledby="host-modal-title">
     <div id="host-form" class="modal-body">
       <div class="modal-header">
-        <h1 id="host-modal-title">添加 / 编辑远程主机</h1>
-        <button type="button" id="close-modal-x-btn" class="icon-close" aria-label="关闭弹窗">✕</button>
+        <h1 id="host-modal-title">Add Remote Linux Host</h1>
+        <button type="button" id="close-modal-x-btn" class="icon-close" aria-label="Close dialog">✕</button>
       </div>
 
       <div id="modal-error" class="error-box" hidden></div>
 
       <div class="form-grid">
         <label class="field">
-          <span>主机标识 (Alias / ID) *</span>
-          <input type="text" id="f-id" required pattern="[A-Za-z0-9._-]+" placeholder="如 web-prod-01（可与 ~/.ssh/config 同名）" autofocus />
+          <span id="lbl-f-id">Host Alias / ID *</span>
+          <input type="text" id="f-id" required pattern="[A-Za-z0-9._-]+" placeholder="e.g. web-prod-01 (can match ~/.ssh/config)" autofocus />
         </label>
         <label class="field">
-          <span>主机地址 (IP / 域名)</span>
-          <input type="text" id="f-hostname" placeholder="如 10.0.1.12（留空则沿用 ~/.ssh/config）" />
+          <span id="lbl-f-hostname">Hostname / IP Address</span>
+          <input type="text" id="f-hostname" placeholder="e.g. 10.0.1.12 (leave blank to inherit ~/.ssh/config)" />
         </label>
         <label class="field">
-          <span>SSH 用户名</span>
-          <input type="text" id="f-user" placeholder="如 root / ubuntu / alpine" />
+          <span id="lbl-f-user">SSH Username</span>
+          <input type="text" id="f-user" placeholder="e.g. root / ubuntu / alpine" />
         </label>
         <label class="field">
-          <span>SSH 端口</span>
+          <span id="lbl-f-port">SSH Port</span>
           <input type="number" id="f-port" min="1" max="65535" placeholder="22" />
         </label>
         <label class="field">
-          <span>角色标签（逗号分隔）</span>
-          <input type="text" id="f-tags" placeholder="如 web, prod, nginx" />
+          <span id="lbl-f-tags">Role Tags (comma-separated)</span>
+          <input type="text" id="f-tags" placeholder="e.g. web, prod, nginx" />
         </label>
         <label class="field">
-          <span>所属分组</span>
-          <input type="text" id="f-group" placeholder="如 production" />
+          <span id="lbl-f-group">Logical Group</span>
+          <input type="text" id="f-group" placeholder="e.g. production" />
         </label>
         <label class="field">
-          <span>跳板机 (ProxyJump)</span>
-          <input type="text" id="f-jump" placeholder="可选，如 bastion-host" />
+          <span id="lbl-f-jump">Bastion / ProxyJump</span>
+          <input type="text" id="f-jump" placeholder="Optional, e.g. bastion-host" />
         </label>
         <label class="field">
-          <span>私钥路径 (IdentityFile)</span>
-          <input type="text" id="f-key" placeholder="可选，如 ~/.ssh/id_ed25519" />
+          <span id="lbl-f-key">Private Key (IdentityFile)</span>
+          <input type="text" id="f-key" placeholder="Optional, e.g. ~/.ssh/id_ed25519" />
         </label>
         <label class="field field-full">
-          <span>备注说明</span>
-          <input type="text" id="f-notes" placeholder="如 主站 Nginx 接入层 / Alpine 轻量节点" />
+          <span id="lbl-f-notes">Operational Notes</span>
+          <input type="text" id="f-notes" placeholder="e.g. Primary Nginx ingress / Alpine edge node" />
         </label>
         <label class="field-checkbox field-full">
           <input type="checkbox" id="f-readonly" />
-          <span>🔒 为该主机开启<strong>严格只读保护</strong>（仅允许巡检与日志读取，禁止任何写操作）</span>
+          <span id="lbl-f-readonly">🔒 Enable <strong>Strict Read-Only Lock</strong> for this host (allows health probes &amp; log reads only; blocks all writes)</span>
         </label>
       </div>
 
       <div class="modal-footer">
-        <button type="button" class="btn btn-danger" id="delete-host-btn" hidden>移除配置</button>
+        <button type="button" class="btn btn-danger" id="delete-host-btn" hidden>Remove Host</button>
         <div class="modal-footer-right">
-          <button type="button" id="cancel-host-btn" class="btn btn-secondary">取消</button>
-          <button type="button" id="save-host-btn" class="btn btn-primary">保存主机</button>
+          <button type="button" id="cancel-host-btn" class="btn btn-secondary">Cancel</button>
+          <button type="button" id="save-host-btn" class="btn btn-primary">Save Host</button>
         </div>
       </div>
     </div>
