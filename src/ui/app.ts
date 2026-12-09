@@ -1051,9 +1051,10 @@ function renderSnippetsView() {
     outWrap.innerHTML = `
       <div class="editor-card">
         <div class="editor-head">
-          <strong>⚡ ${escapeHtml(out.title)} (<code>${escapeHtml(out.command)}</code>)</strong>
+          <strong>⚡ ${escapeHtml(out.title)}</strong>
           <button type="button" class="btn btn-sm btn-ghost" id="snip-clear-out-btn">✕</button>
         </div>
+        <div class="audit-cmd">${escapeHtml(out.command)}</div>
         ${out.results
           .map(
             (r) => `
@@ -1078,12 +1079,12 @@ function renderSnippetsView() {
       <article class="host-card">
         <div class="card-head">
           <div>
-            <div class="host-id">${escapeHtml(s.title)}</div>
-            <div class="host-addr">${escapeHtml(s.description)}</div>
+            <div class="snippet-title">${escapeHtml(s.title)}</div>
+            <div class="snippet-desc">${escapeHtml(s.description)}</div>
           </div>
           <span class="chip">${escapeHtml(s.category)}</span>
         </div>
-        <div class="audit-cmd">${escapeHtml(s.command)}</div>
+        <div class="audit-cmd snippet-cmd">${escapeHtml(s.command)}</div>
         <div class="card-foot">
           <span class="chip ${s.safetyTier === "SAFE_READ" ? "" : "chip-ro"}">${escapeHtml(s.safetyTier)}</span>
           <div class="card-actions">

@@ -105,6 +105,8 @@ body {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 .ro-switch {
@@ -204,6 +206,8 @@ body {
 
 .field-grow {
   flex: 1 1 220px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 .panel-bar-btns {
@@ -222,6 +226,9 @@ body {
   flex-direction: column;
   gap: 8px;
   margin-bottom: 10px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
 }
 
 .editor-card[hidden],
@@ -236,6 +243,12 @@ pre[hidden] {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+  min-inline-size: 0;
+}
+
+.editor-head > strong {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .code-textarea {
@@ -268,6 +281,9 @@ pre[hidden] {
   flex-direction: column;
   gap: 9px;
   margin-bottom: 12px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
 }
 
 .nl-gen-row {
@@ -275,11 +291,13 @@ pre[hidden] {
   align-items: flex-end;
   gap: 10px;
   flex-wrap: wrap;
+  min-inline-size: 0;
 }
 
 .nl-gen-title {
   font-weight: 700;
   color: var(--fo-text);
+  overflow-wrap: anywhere;
 }
 
 .nl-examples-row {
@@ -287,6 +305,7 @@ pre[hidden] {
   align-items: center;
   gap: 7px;
   flex-wrap: wrap;
+  min-inline-size: 0;
 }
 
 .nl-modal-box {
@@ -297,16 +316,19 @@ pre[hidden] {
   display: flex;
   flex-direction: column;
   gap: 7px;
+  min-inline-size: 0;
 }
 
 .nl-modal-input-row {
   display: flex;
   gap: 7px;
   align-items: center;
+  min-inline-size: 0;
 }
 
 .nl-modal-input-row input {
-  flex: 1 1 auto;
+  flex: 1 1 0%;
+  min-inline-size: 0;
 }
 
 .nl-gen-hint {
@@ -358,6 +380,11 @@ a.btn {
   gap: 8px;
 }
 
+#files-table-wrap {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
 .mini-table {
   width: 100%;
   border-collapse: collapse;
@@ -370,6 +397,8 @@ a.btn {
   padding: 6px 8px;
   border-bottom: 1px solid var(--fo-border);
   vertical-align: middle;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .mini-table th {
@@ -590,7 +619,7 @@ button[hidden] {
 
 .hosts-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 10px;
 }
 
@@ -602,6 +631,9 @@ button[hidden] {
   display: flex;
   flex-direction: column;
   gap: 9px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
 }
 
 .host-card.selected {
@@ -613,13 +645,29 @@ button[hidden] {
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
+  min-inline-size: 0;
+}
+
+.card-head > :first-child {
+  min-inline-size: 0;
+  flex: 1 1 0%;
+}
+
+.card-head > .chip,
+.card-head > .status-badge {
+  flex-shrink: 0;
 }
 
 .card-title-row {
   display: flex;
   align-items: center;
   gap: 7px;
-  min-width: 0;
+  min-inline-size: 0;
+}
+
+.card-title-row > div {
+  min-inline-size: 0;
+  flex: 1 1 0%;
 }
 
 .host-id {
@@ -630,10 +678,29 @@ button[hidden] {
   white-space: nowrap;
 }
 
+.snippet-title {
+  font-weight: 700;
+  font-size: 13.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.snippet-desc {
+  font-size: 12px;
+  color: var(--fo-muted);
+  line-height: 1.4;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .host-addr {
   font-size: 11.5px;
   color: var(--fo-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .status-badge {
@@ -774,6 +841,9 @@ button[hidden] {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
 }
 
 .audit-top {
@@ -783,15 +853,27 @@ button[hidden] {
   gap: 8px;
   flex-wrap: wrap;
   font-size: 11.5px;
+  min-inline-size: 0;
 }
 
 .audit-cmd {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
   background: var(--fo-surface-alt);
-  padding: 4px 7px;
-  border-radius: 5px;
-  word-break: break-all;
+  padding: 6px 8px;
+  border-radius: 6px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.snippet-cmd {
+  max-height: 86px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  margin-top: auto;
 }
 
 /* Native <dialog> styles adhering to Modern Web Guidance */
@@ -861,9 +943,12 @@ dialog[open] .modal-body {
   gap: 4px;
   font-size: 11.5px;
   color: var(--fo-muted);
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
-.field input {
+.field input,
+.field select {
   background: var(--fo-bg);
   border: 1px solid var(--fo-border);
   color: var(--fo-text);
@@ -871,6 +956,9 @@ dialog[open] .modal-body {
   padding: 6px 9px;
   font-size: 12.5px;
   font-family: inherit;
+  width: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 .field-full {
