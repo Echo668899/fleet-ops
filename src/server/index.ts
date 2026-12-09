@@ -16,8 +16,30 @@ import { normalizeLocale, type SupportedLocale } from "../shared/i18n.js";
 import { redactSecrets } from "../shared/redact.js";
 import { classifyCommand, classifyRemoteWritePath } from "../shared/safety.js";
 import { AuditLogger } from "./audit.js";
+import { listHostCronAndTimers, mutateUserCronEntry } from "./cron-manager.js";
+import {
+  analyzeHostDiskUsage,
+  cleanHostDiskCategories,
+  type CleanupCategoryId
+} from "./disk-cleaner.js";
+import {
+  listRemoteDirectory,
+  previewRemoteFileEditDiff,
+  readRemoteFileForEdit,
+  saveRemoteEditedFile
+} from "./files.js";
+import {
+  generateExportableFleetReport,
+  inspectHostFirewall
+} from "./firewall-report.js";
 import { MetricsHistoryManager } from "./history.js";
-import { inspectHostDeep } from "./inspector.js";
+import {
+  controlTargetLifecycle,
+  fetchTargetLogs,
+  inspectHostDeep,
+  type LifecycleOperation,
+  type LifecycleTargetType
+} from "./inspector.js";
 import { InventoryManager, type FleetHost } from "./inventory.js";
 import {
   killRemoteBackgroundJob,
@@ -25,7 +47,20 @@ import {
   queryRemoteBackgroundJob,
   startRemoteBackgroundJob
 } from "./jobs.js";
-import { runSecurityAuditOnHost } from "./security-audit.js";
+import {
+  diagnoseHostSshConnection,
+  generateFleetOpsSshKey,
+  inspectLocalSshSetup
+} from "./onboarding.js";
+import { runSecurityAuditOnHost, type HostSecurityAuditReport } from "./security-audit.js";
+import { SnippetManager } from "./snippets.js";
+import {
+  discoverDomainsFromHost,
+  normalizeDomainInput,
+  probeSslEndpoint,
+  SslRadarManager,
+  type SslProbeResult
+} from "./ssl-radar.js";
 import {
   atomicDeployRemoteFile,
   execOnHost,
@@ -70,7 +105,10 @@ const inventory = new InventoryManager(dataDir, sshConfigPath);
 const audit = new AuditLogger(dataDir);
 const history = new MetricsHistoryManager(dataDir);
 const tunnelMgr = new TunnelManager();
+const snippetMgr = new SnippetManager(dataDir);
+const sslMgr = new SslRadarManager(dataDir);
 const telemetryCache = new Map<string, HostTelemetry>();
+const sslResultsCache = new Map<string, SslProbeResult>();
 
 const DASHBOARD_URI = "ui://fleet-ops/dashboard.html";
 
@@ -122,6 +160,9 @@ function buildDashboardPayload(hosts: FleetHost[], extra?: Record<string, unknow
     telemetry,
     history: history.getAllSeries(hosts.map((h) => h.id)),
     tunnels,
+    snippets: snippetMgr.listSnippets(),
+    sslEndpoints: sslMgr.listEndpoints(),
+    sslResults: Object.fromEntries(sslResultsCache),
     recentAudit: audit.queryRecent(35),
     summary: {
       totalHosts: hosts.length,
@@ -244,7 +285,7 @@ function checkWriteAllowed(hosts: FleetHost[], locale: SupportedLocale): { ok: b
 
 const server = new McpServer({
   name: "fleet-ops",
-  version: "1.1.0"
+  version: "1.2.0"
 });
 
 // 1. Register MCP App UI HTML Resource
@@ -398,9 +439,69 @@ registerAppTool(
         "create_tunnel",
         "close_tunnel",
         "inspect_host",
-        "security_audit"
+        "security_audit",
+        "file_list",
+        "file_read",
+        "file_diff",
+        "file_save",
+        "snippet_save",
+        "snippet_delete",
+        "snippet_run",
+        "disk_analyze",
+        "disk_clean",
+        "ssl_discover",
+        "ssl_add",
+        "ssl_remove",
+        "ssl_probe",
+        "target_logs",
+        "target_control",
+        "ssh_doctor_local",
+        "ssh_doctor_keygen",
+        "ssh_doctor_diagnose",
+        "cron_list",
+        "cron_upsert",
+        "cron_remove",
+        "firewall_inspect",
+        "export_report"
       ]),
       targets: z.array(z.string()).optional(),
+      remotePath: z.string().optional(),
+      content: z.string().optional(),
+      snippet: z
+        .object({
+          id: z.string().optional(),
+          title: z.string(),
+          description: z.string().optional(),
+          command: z.string(),
+          category: z.enum(["system", "network", "docker", "logs", "custom"]).optional(),
+          defaultTag: z.string().optional()
+        })
+        .optional(),
+      snippetId: z.string().optional(),
+      diskCategories: z
+        .array(z.enum(["docker_unused", "journal_logs", "pkg_cache", "rotated_logs"]))
+        .optional(),
+      domains: z.array(z.string()).optional(),
+      targetType: z.enum(["container", "service"]).optional(),
+      targetName: z.string().optional(),
+      lifecycleOp: z.enum(["restart", "start", "stop", "reload"]).optional(),
+      tailLines: z.number().int().optional(),
+      cronJob: z
+        .object({
+          idTag: z.string(),
+          schedule: z.string().optional(),
+          command: z.string().optional()
+        })
+        .optional(),
+      reportFormat: z.enum(["markdown", "html"]).optional(),
+      sampleTarget: z
+        .object({
+          alias: z.string().optional(),
+          hostname: z.string().optional(),
+          user: z.string().optional(),
+          port: z.number().int().optional()
+        })
+        .optional(),
       host: z
         .object({
           id: z.string(),
@@ -582,6 +683,389 @@ registerAppTool(
           durationMs: Date.now() - started
         });
       }
+    } else if (args.action === "file_list" && args.hostId) {
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (host) {
+        const listing = await listRemoteDirectory(host, args.remotePath || "/etc");
+        extra.fileListing = listing;
+        audit.record({
+          action: "file_explorer",
+          targets: [host.id],
+          detail: `List directory ${listing.dirPath}`,
+          safetyTier: "SAFE_READ",
+          status: listing.ok ? "executed" : "failed"
+        });
+      }
+    } else if (args.action === "file_read" && args.hostId && args.remotePath) {
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (host) {
+        const payloadFile = await readRemoteFileForEdit(host, args.remotePath, false);
+        extra.fileRead = payloadFile;
+        audit.record({
+          action: "file_explorer",
+          targets: [host.id],
+          detail: `Open file ${payloadFile.filePath}`,
+          safetyTier: "SAFE_READ",
+          status: payloadFile.ok ? "executed" : "failed"
+        });
+      }
+    } else if (
+      args.action === "file_diff" &&
+      args.hostId &&
+      args.remotePath &&
+      typeof args.content === "string"
+    ) {
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (host) {
+        extra.fileDiff = await previewRemoteFileEditDiff(
+          host,
+          args.remotePath,
+          args.content,
+          inventory.getRedactSecrets()
+        );
+      }
+    } else if (
+      args.action === "file_save" &&
+      args.hostId &&
+      args.remotePath &&
+      typeof args.content === "string"
+    ) {
+      const locale = inventory.getLocale();
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (!host) throw new Error(`Host "${args.hostId}" not found.`);
+      const pathVerdict = classifyRemoteWritePath(args.remotePath, locale);
+      if (pathVerdict.tier === "CRITICAL_BLOCKED") {
+        audit.record({
+          action: "file_explorer",
+          targets: [host.id],
+          detail: `Blocked file write ${args.remotePath}`,
+          safetyTier: "CRITICAL_BLOCKED",
+          status: "blocked",
+          reason: pathVerdict.reason
+        });
+        throw new Error(pathVerdict.reason);
+      }
+      const writeCheck = checkWriteAllowed([host], locale);
+      if (!writeCheck.ok) {
+        throw new Error(writeCheck.errorText);
+      }
+      const saveRes = await saveRemoteEditedFile(host, args.remotePath, args.content);
+      audit.record({
+        action: "file_explorer",
+        targets: [host.id],
+        detail: `Saved file ${args.remotePath} (with .fleetops.bak)`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: saveRes.ok ? "executed" : "failed"
+      });
+      if (!saveRes.ok) {
+        throw new Error(saveRes.stderr || `Failed to save ${args.remotePath}`);
+      }
+      extra.fileSaved = { hostId: host.id, filePath: args.remotePath };
+    } else if (args.action === "snippet_save" && args.snippet) {
+      const saved = snippetMgr.saveCustomSnippet(args.snippet);
+      audit.record({
+        action: "policy_change",
+        targets: ["*"],
+        detail: `Saved custom snippet "${saved.title}" (${saved.id})`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+    } else if (args.action === "snippet_delete" && args.snippetId) {
+      snippetMgr.deleteCustomSnippet(args.snippetId);
+      audit.record({
+        action: "policy_change",
+        targets: ["*"],
+        detail: `Deleted custom snippet ${args.snippetId}`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+    } else if (args.action === "snippet_run" && args.snippetId) {
+      const locale = inventory.getLocale();
+      const snip = snippetMgr.getSnippet(args.snippetId);
+      if (!snip) throw new Error(`Snippet "${args.snippetId}" not found.`);
+      const verdict = classifyCommand(snip.command, locale);
+      if (verdict.tier === "CRITICAL_BLOCKED") {
+        throw new Error(verdict.reason);
+      }
+      const matched = inventory.resolveTargets({ targets: args.targets });
+      if (verdict.tier === "MUTATING_CONFIRM") {
+        const writeCheck = checkWriteAllowed(matched, locale);
+        if (!writeCheck.ok) throw new Error(writeCheck.errorText);
+      }
+      const started = Date.now();
+      const runs = await runAcrossHosts(matched, 6, (h) =>
+        execOnHost(h, snip.command, { timeoutMs: 25_000 })
+      );
+      extra.snippetRunResult = {
+        snippetId: snip.id,
+        title: snip.title,
+        command: snip.command,
+        results: runs.map((r) => ({
+          hostId: r.hostId,
+          ok: r.ok,
+          exitCode: r.exitCode,
+          durationMs: r.durationMs,
+          output: scrub(((r.stdout || "") + (r.stderr ? `\n${r.stderr}` : "")).trim())
+        }))
+      };
+      audit.record({
+        action: "snippet_run",
+        targets: matched.map((h) => h.id),
+        detail: `Snippet "${snip.title}": ${scrub(snip.command)}`,
+        safetyTier: verdict.tier,
+        status: "executed",
+        durationMs: Date.now() - started
+      });
+    } else if (args.action === "disk_analyze" && args.hostId) {
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (host) {
+        const analysis = await analyzeHostDiskUsage(host);
+        extra.diskAnalysis = analysis;
+        audit.record({
+          action: "disk_cleanup",
+          targets: [host.id],
+          detail: `Disk reclaimable scan (est ${analysis.totalEstimatedReclaimableMb} MB)`,
+          safetyTier: "SAFE_READ",
+          status: analysis.ok ? "executed" : "failed"
+        });
+      }
+    } else if (
+      args.action === "disk_clean" &&
+      args.hostId &&
+      args.diskCategories &&
+      args.diskCategories.length > 0
+    ) {
+      const locale = inventory.getLocale();
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (!host) throw new Error(`Host "${args.hostId}" not found.`);
+      const writeCheck = checkWriteAllowed([host], locale);
+      if (!writeCheck.ok) throw new Error(writeCheck.errorText);
+      const cleanRes = await cleanHostDiskCategories(
+        host,
+        args.diskCategories as CleanupCategoryId[]
+      );
+      extra.diskCleanupResult = cleanRes;
+      extra.diskAnalysis = await analyzeHostDiskUsage(host);
+      audit.record({
+        action: "disk_cleanup",
+        targets: [host.id],
+        detail: `Cleaned [${cleanRes.categoriesCleaned.join(", ")}] -> freed ${cleanRes.freedMb} MB`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: cleanRes.ok ? "executed" : "failed"
+      });
+    } else if (args.action === "ssl_discover") {
+      const targets = args.hostId
+        ? inventory.listHosts().filter((h) => h.id === args.hostId)
+        : inventory.listHosts();
+      const discoveredAll: string[] = [];
+      for (const h of targets.slice(0, 8)) {
+        const d = await discoverDomainsFromHost(h);
+        if (d.ok && d.domains.length > 0) {
+          sslMgr.addEndpoints(
+            d.domains.map((dom) => ({
+              domainOrUrl: dom,
+              viaHostId: h.id,
+              source: "discovered" as const
+            }))
+          );
+          discoveredAll.push(...d.domains);
+        }
+      }
+      extra.sslDiscovered = Array.from(new Set(discoveredAll));
+      audit.record({
+        action: "ssl_radar",
+        targets: targets.map((h) => h.id),
+        detail: `Auto-discovered ${discoveredAll.length} domain(s) from web configs`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+    } else if (args.action === "ssl_add" && args.domains) {
+      sslMgr.addEndpoints(
+        args.domains.map((d) => ({
+          domainOrUrl: d,
+          viaHostId: args.hostId,
+          source: "manual" as const
+        }))
+      );
+    } else if (args.action === "ssl_remove" && args.domains) {
+      for (const d of args.domains) sslMgr.removeEndpoint(d);
+      for (const d of args.domains) sslResultsCache.delete(d);
+    } else if (args.action === "ssl_probe") {
+      const endpoints = sslMgr.listEndpoints();
+      const hostsMap = new Map(inventory.listHosts().map((h) => [h.id, h]));
+      const fallbackHost = inventory.listHosts()[0];
+      for (const ep of endpoints) {
+        const via = ep.viaHostId ? hostsMap.get(ep.viaHostId) : undefined;
+        const r = await probeSslEndpoint(
+          { domain: ep.domain, port: ep.port, path: ep.path },
+          { viaHost: via, fallbackHost }
+        );
+        sslResultsCache.set(ep.id, r);
+      }
+      audit.record({
+        action: "ssl_radar",
+        targets: endpoints.map((e) => e.domain),
+        detail: `Probed ${endpoints.length} SSL endpoint(s)`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+    } else if (
+      args.action === "target_logs" &&
+      args.hostId &&
+      args.targetType &&
+      args.targetName
+    ) {
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (host) {
+        extra.targetLogs = await fetchTargetLogs(
+          host,
+          args.targetType as LifecycleTargetType,
+          args.targetName,
+          args.tailLines ?? 120,
+          inventory.getRedactSecrets()
+        );
+      }
+    } else if (
+      args.action === "target_control" &&
+      args.hostId &&
+      args.targetType &&
+      args.targetName &&
+      args.lifecycleOp
+    ) {
+      const locale = inventory.getLocale();
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (!host) throw new Error(`Host "${args.hostId}" not found.`);
+      const writeCheck = checkWriteAllowed([host], locale);
+      if (!writeCheck.ok) throw new Error(writeCheck.errorText);
+      const ctrlRes = await controlTargetLifecycle(
+        host,
+        args.targetType as LifecycleTargetType,
+        args.targetName,
+        args.lifecycleOp as LifecycleOperation
+      );
+      audit.record({
+        action: "lifecycle_control",
+        targets: [host.id],
+        detail: `${args.lifecycleOp} ${args.targetType} ${args.targetName}`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: ctrlRes.ok ? "executed" : "failed",
+        reason: ctrlRes.error
+      });
+      if (!ctrlRes.ok) throw new Error(ctrlRes.error || "Operation failed");
+      extra.targetControlResult = ctrlRes;
+      extra.hostInspection = await inspectHostDeep(host);
+    } else if (args.action === "ssh_doctor_local") {
+      extra.sshDoctorLocal = await inspectLocalSshSetup(args.sampleTarget);
+    } else if (args.action === "ssh_doctor_keygen") {
+      extra.sshDoctorKeygen = await generateFleetOpsSshKey();
+      extra.sshDoctorLocal = await inspectLocalSshSetup(args.sampleTarget);
+      audit.record({
+        action: "ssh_doctor",
+        targets: ["local"],
+        detail: "Ensured local Ed25519 Fleet Ops SSH keypair",
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+    } else if (args.action === "ssh_doctor_diagnose" && args.hostId) {
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (host) {
+        const diag = await diagnoseHostSshConnection(host);
+        extra.sshDoctorDiagnosis = diag;
+        audit.record({
+          action: "ssh_doctor",
+          targets: [host.id],
+          detail: `SSH connection doctor: ${diag.category}`,
+          safetyTier: "SAFE_READ",
+          status: diag.ok ? "executed" : "failed"
+        });
+      }
+    } else if (args.action === "cron_list" && args.hostId) {
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (host) {
+        extra.cronReport = await listHostCronAndTimers(host, inventory.getLocale());
+      }
+    } else if (args.action === "cron_upsert" && args.hostId && args.cronJob) {
+      const locale = inventory.getLocale();
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (!host) throw new Error(`Host "${args.hostId}" not found.`);
+      const writeCheck = checkWriteAllowed([host], locale);
+      if (!writeCheck.ok) throw new Error(writeCheck.errorText);
+      const mut = await mutateUserCronEntry(host, {
+        mode: "apply",
+        op: "upsert",
+        idTag: args.cronJob.idTag,
+        schedule: args.cronJob.schedule || "0 * * * *",
+        command: args.cronJob.command || ""
+      });
+      if (!mut.ok) throw new Error(mut.error || "Failed to update crontab");
+      audit.record({
+        action: "cron_manage",
+        targets: [host.id],
+        detail: `Upserted cron [${args.cronJob.idTag}]: ${args.cronJob.schedule} ${scrub(args.cronJob.command || "")}`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: "executed"
+      });
+      extra.cronReport = await listHostCronAndTimers(host, locale);
+    } else if (args.action === "cron_remove" && args.hostId && args.cronJob?.idTag) {
+      const locale = inventory.getLocale();
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (!host) throw new Error(`Host "${args.hostId}" not found.`);
+      const writeCheck = checkWriteAllowed([host], locale);
+      if (!writeCheck.ok) throw new Error(writeCheck.errorText);
+      const mut = await mutateUserCronEntry(host, {
+        mode: "apply",
+        op: "remove",
+        idTag: args.cronJob.idTag
+      });
+      if (!mut.ok) throw new Error(mut.error || "Failed to remove cron entry");
+      audit.record({
+        action: "cron_manage",
+        targets: [host.id],
+        detail: `Removed managed cron [${args.cronJob.idTag}]`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: "executed"
+      });
+      extra.cronReport = await listHostCronAndTimers(host, locale);
+    } else if (args.action === "firewall_inspect" && args.hostId) {
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (host) {
+        const fw = await inspectHostFirewall(host);
+        extra.firewallReport = fw;
+        audit.record({
+          action: "firewall_inspect",
+          targets: [host.id],
+          detail: `Inspected firewall (${fw.engine}, ${fw.rules.length} rules, ${fw.riskyRuleCount} risky)`,
+          safetyTier: "SAFE_READ",
+          status: fw.ok ? "executed" : "failed"
+        });
+      }
+    } else if (args.action === "export_report") {
+      const all = inventory.listHosts();
+      const missing = all.filter((h) => !telemetryCache.has(h.id));
+      if (missing.length > 0 && missing.length <= 8) {
+        const probed = await runAcrossHosts(missing, 6, (h) =>
+          probeHostTelemetry(h, { timeoutMs: 10_000, connectTimeoutSec: 5 })
+        );
+        for (const p of probed) telemetryCache.set(p.hostId, p);
+      }
+      const format = args.reportFormat ?? "markdown";
+      const exported = generateExportableFleetReport({
+        hosts: all,
+        telemetry: all
+          .map((h) => telemetryCache.get(h.id))
+          .filter((v): v is HostTelemetry => Boolean(v)),
+        sslResults: Array.from(sslResultsCache.values()),
+        format,
+        locale: inventory.getLocale()
+      });
+      extra.exportedReport = exported;
+      audit.record({
+        action: "report_export",
+        targets: all.map((h) => h.id),
+        detail: `Exported ${format} Fleet Health & Security Report`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
     }
 
     const allHosts = inventory.listHosts();
@@ -2279,6 +2763,1229 @@ server.registerTool(
             entries.length === 0
               ? tr(locale, "No audit log entries recorded yet.", "当前暂无审计日志记录。")
               : `${tr(locale, "Audit log file:", "审计日志文件：")} \`${audit.getLogPath()}\`\n\n\`\`\`json\n${JSON.stringify(entries, null, 2)}\n\`\`\``
+        }
+      ]
+    };
+  }
+);
+
+// 18. G1: Visual SFTP File Explorer & Online Diff Editor
+server.registerTool(
+  "fleet_files",
+  {
+    title: "Browse & Safely Edit Remote Files with Unified Diff Backup",
+    description:
+      "Browse remote Linux directories (list files, permissions, owners, sizes), open text configuration files (<=128 KiB, binary-safe), preview a Unified Diff of proposed edits, or save changes atomically with an automatic .fleetops.bak backup.",
+    inputSchema: {
+      action: z
+        .enum(["list", "read", "diff", "write"])
+        .describe("Directory/file explorer operation."),
+      hostId: z.string().describe("Target remote host ID."),
+      remotePath: z.string().describe("Absolute remote directory or file path."),
+      content: z
+        .string()
+        .optional()
+        .describe("New file text content (required for 'diff' and 'write')."),
+      confirmMutating: z
+        .boolean()
+        .optional()
+        .describe("Set true only after user explicitly confirms saving edits for 'write'.")
+    }
+  },
+  async (args) => {
+    const locale = inventory.getLocale();
+    const host = inventory.listHosts().find((h) => h.id === args.hostId);
+    if (!host) {
+      return { isError: true, content: [{ type: "text", text: `Host "${args.hostId}" not found.` }] };
+    }
+
+    if (args.action === "list") {
+      const listing = await listRemoteDirectory(host, args.remotePath);
+      audit.record({
+        action: "file_explorer",
+        targets: [host.id],
+        detail: `List directory ${listing.dirPath}`,
+        safetyTier: "SAFE_READ",
+        status: listing.ok ? "executed" : "failed"
+      });
+      if (!listing.ok) {
+        return { isError: true, content: [{ type: "text", text: `🔴 ${scrub(listing.error ?? "Failed")}` }] };
+      }
+      const rows = listing.entries.map(
+        (e) =>
+          `| ${e.type === "dir" ? "📁" : e.type === "link" ? "🔗" : "📄"} \`${e.name}\` | \`${e.permissions}\` | \`${e.owner}\` | ${e.sizeBytes} B | ${e.mtime} |`
+      );
+      return {
+        content: [
+          {
+            type: "text",
+            text: [
+              `### Remote Directory \`${host.id}:${listing.dirPath}\` (${listing.entries.length} entries)`,
+              "",
+              "| Name | Permissions | Owner | Size | Modified |",
+              "| :--- | :--- | :--- | :--- | :--- |",
+              ...(rows.length > 0 ? rows : ["| *(empty directory)* | - | - | - | - |"])
+            ].join("\n")
+          }
+        ]
+      };
+    }
+
+    if (args.action === "read") {
+      const readRes = await readRemoteFileForEdit(host, args.remotePath, inventory.getRedactSecrets());
+      audit.record({
+        action: "file_explorer",
+        targets: [host.id],
+        detail: `Read file ${readRes.filePath}`,
+        safetyTier: "SAFE_READ",
+        status: readRes.ok ? "executed" : "failed"
+      });
+      if (!readRes.ok) {
+        return { isError: true, content: [{ type: "text", text: `🔴 ${readRes.error}` }] };
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: `### \`${host.id}:${readRes.filePath}\` (${readRes.sizeBytes} bytes${readRes.backupExists ? ", .fleetops.bak available" : ""})\n\n\`\`\`\n${readRes.content ?? ""}\n\`\`\``
+          }
+        ]
+      };
+    }
+
+    if (typeof args.content !== "string") {
+      return {
+        isError: true,
+        content: [{ type: "text", text: "`content` string is required for `diff` and `write`." }]
+      };
+    }
+
+    const preview = await previewRemoteFileEditDiff(
+      host,
+      args.remotePath,
+      args.content,
+      inventory.getRedactSecrets()
+    );
+
+    if (args.action === "diff") {
+      return {
+        content: [
+          {
+            type: "text",
+            text: preview.identical
+              ? `No changes detected against \`${host.id}:${preview.filePath}\`.`
+              : `### Unified Diff Preview: \`${host.id}:${preview.filePath}\` (+${preview.added} / -${preview.removed})\n\n\`\`\`diff\n${preview.diff}\n\`\`\``
+          }
+        ]
+      };
+    }
+
+    // action === "write"
+    const pathVerdict = classifyRemoteWritePath(preview.filePath, locale);
+    if (pathVerdict.tier === "CRITICAL_BLOCKED") {
+      audit.record({
+        action: "file_explorer",
+        targets: [host.id],
+        detail: `Blocked write to ${preview.filePath}`,
+        safetyTier: "CRITICAL_BLOCKED",
+        status: "blocked",
+        reason: pathVerdict.reason
+      });
+      return {
+        isError: true,
+        content: [{ type: "text", text: `🛑 [Fleet Ops Guardrail Blocked] ${pathVerdict.reason}` }]
+      };
+    }
+
+    const writeCheck = checkWriteAllowed([host], locale);
+    if (!writeCheck.ok) {
+      return { isError: true, content: [{ type: "text", text: writeCheck.errorText! }] };
+    }
+
+    if (!args.confirmMutating) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `⚠️ [User Confirmation Required for File Save]\n- Target: \`${host.id}:${preview.filePath}\`\n- Backup: \`${preview.filePath}.fleetops.bak\`\n- Changes: +${preview.added} / -${preview.removed} lines\n\n\`\`\`diff\n${preview.diff}\n\`\`\`\n\nShow this diff to the user and re-call with \`confirmMutating: true\` once approved.`
+          }
+        ]
+      };
+    }
+
+    const saved = await saveRemoteEditedFile(host, preview.filePath, args.content);
+    audit.record({
+      action: "file_explorer",
+      targets: [host.id],
+      detail: `Saved ${preview.filePath} (+${preview.added}/-${preview.removed}, .fleetops.bak created)`,
+      safetyTier: "MUTATING_CONFIRM",
+      status: saved.ok ? "executed" : "failed"
+    });
+    if (!saved.ok) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `🔴 Failed to write \`${preview.filePath}\`: ${scrub(saved.stderr)}` }]
+      };
+    }
+    return {
+      content: [
+        {
+          type: "text",
+          text: `🟢 Saved \`${host.id}:${preview.filePath}\` (+${preview.added} / -${preview.removed} lines; previous version backed up to \`${preview.filePath}.fleetops.bak\`).`
+        }
+      ]
+    };
+  }
+);
+
+// 19. G2: Command Snippets & Multi-Host Playbooks
+server.registerTool(
+  "fleet_snippets",
+  {
+    title: "Manage & Run Multi-Host Command Snippets / Playbooks",
+    description:
+      "List curated built-in & custom Linux/Docker/Nginx/Systemd operational command snippets, save or delete custom reusable snippets, or execute a snippet concurrently across selected hosts or role tags.",
+    inputSchema: {
+      action: z.enum(["list", "save", "delete", "run"]).describe("Snippet operation."),
+      snippetId: z.string().optional().describe("Snippet ID (required for 'delete' and 'run')."),
+      title: z.string().optional().describe("Snippet title (required for 'save')."),
+      description: z.string().optional().describe("Short description for 'save'."),
+      command: z.string().optional().describe("Shell command string (required for 'save')."),
+      category: z
+        .enum(["system", "network", "docker", "logs", "custom"])
+        .optional()
+        .describe("Category for 'save'."),
+      defaultTag: z.string().optional().describe("Optional default role tag (e.g., web, db)."),
+      targets: z
+        .array(z.string())
+        .optional()
+        .describe("Target host IDs or tag:<role> selectors for 'run'."),
+      confirmMutating: z
+        .boolean()
+        .optional()
+        .describe("Required true after user approval if running a state-changing custom snippet.")
+    }
+  },
+  async (args) => {
+    const locale = inventory.getLocale();
+
+    if (args.action === "list") {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(snippetMgr.listSnippets(), null, 2)
+          }
+        ]
+      };
+    }
+
+    if (args.action === "save") {
+      if (!args.title || !args.command) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "`title` and `command` are required for `save`." }]
+        };
+      }
+      try {
+        const saved = snippetMgr.saveCustomSnippet({
+          id: args.snippetId,
+          title: args.title,
+          description: args.description,
+          command: args.command,
+          category: args.category,
+          defaultTag: args.defaultTag
+        });
+        return {
+          content: [
+            {
+              type: "text",
+              text: `🟢 Saved snippet \`${saved.id}\` (**${saved.title}**, tier: \`${saved.safetyTier}\`).`
+            }
+          ]
+        };
+      } catch (err) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: `🔴 ${err instanceof Error ? err.message : String(err)}` }]
+        };
+      }
+    }
+
+    if (args.action === "delete") {
+      if (!args.snippetId) {
+        return { isError: true, content: [{ type: "text", text: "`snippetId` is required." }] };
+      }
+      const ok = snippetMgr.deleteCustomSnippet(args.snippetId);
+      return {
+        content: [
+          {
+            type: "text",
+            text: ok
+              ? `Deleted custom snippet \`${args.snippetId}\`.`
+              : `Custom snippet \`${args.snippetId}\` was not found (built-in snippets cannot be deleted).`
+          }
+        ]
+      };
+    }
+
+    // action === "run"
+    if (!args.snippetId) {
+      return { isError: true, content: [{ type: "text", text: "`snippetId` is required for `run`." }] };
+    }
+    const snip = snippetMgr.getSnippet(args.snippetId);
+    if (!snip) {
+      return { isError: true, content: [{ type: "text", text: `Snippet "${args.snippetId}" not found.` }] };
+    }
+
+    const hosts = inventory.resolveTargets({
+      targets: args.targets,
+      tag: !args.targets && snip.defaultTag ? snip.defaultTag : undefined
+    });
+    if (hosts.length === 0) {
+      return { isError: true, content: [{ type: "text", text: "No target hosts matched." }] };
+    }
+
+    const verdict = classifyCommand(snip.command, locale);
+    if (verdict.tier === "CRITICAL_BLOCKED") {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `🛑 [Blocked] ${verdict.reason}` }]
+      };
+    }
+    if (verdict.tier === "MUTATING_CONFIRM") {
+      const writeCheck = checkWriteAllowed(hosts, locale);
+      if (!writeCheck.ok) {
+        return { isError: true, content: [{ type: "text", text: writeCheck.errorText! }] };
+      }
+      if (!args.confirmMutating) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `⚠️ [Confirmation Required] Snippet **${snip.title}** executes mutating command \`${snip.command}\` on ${hosts.map((h) => `\`${h.id}\``).join(", ")}. Obtain user approval and re-call with \`confirmMutating: true\`.`
+            }
+          ]
+        };
+      }
+    }
+
+    const started = Date.now();
+    const results = await runAcrossHosts(hosts, 6, (h) =>
+      execOnHost(h, snip.command, { timeoutMs: 25_000 })
+    );
+    audit.record({
+      action: "snippet_run",
+      targets: hosts.map((h) => h.id),
+      detail: `Snippet "${snip.title}" (${snip.id})`,
+      safetyTier: verdict.tier,
+      status: "executed",
+      durationMs: Date.now() - started
+    });
+
+    const blocks = results.map(
+      (r) =>
+        `#### \`${r.hostId}\` — ${r.ok ? "🟢 OK" : `🔴 Exit ${r.exitCode}`} (${r.durationMs}ms)\n\`\`\`\n${scrub(((r.stdout || "") + (r.stderr ? `\n${r.stderr}` : "")).trim()) || "(no output)"}\n\`\`\``
+    );
+
+    return {
+      content: [
+        {
+          type: "text",
+          text: `### Snippet Result: **${snip.title}** (\`${snip.id}\`)\n\n${blocks.join("\n\n")}`
+        }
+      ]
+    };
+  }
+);
+
+// 20. G3: Disk Space Analyzer & Safe Cleanup Wizard
+server.registerTool(
+  "fleet_disk_cleanup",
+  {
+    title: "Analyze Reclaimable Disk Space & Run Safe Cleanup Wizard",
+    description:
+      "Perform a 100% read-only scan of root disk/inode utilization, largest /var directories, and estimated reclaimable disk space across 4 safe categories (docker_unused, journal_logs, pkg_cache, rotated_logs), or execute whitelisted cleanup with exact MB freed measurement.",
+    inputSchema: {
+      action: z.enum(["analyze", "clean"]).describe("'analyze' (read-only) or 'clean' (requires confirmMutating)."),
+      hostId: z.string().describe("Target remote host ID."),
+      categories: z
+        .array(z.enum(["docker_unused", "journal_logs", "pkg_cache", "rotated_logs"]))
+        .optional()
+        .describe("Categories to clean when action='clean' (docker volumes are never pruned)."),
+      confirmMutating: z
+        .boolean()
+        .optional()
+        .describe("Set true only after user explicitly approves cleaning the selected categories.")
+    }
+  },
+  async (args) => {
+    const locale = inventory.getLocale();
+    const host = inventory.listHosts().find((h) => h.id === args.hostId);
+    if (!host) {
+      return { isError: true, content: [{ type: "text", text: `Host "${args.hostId}" not found.` }] };
+    }
+
+    if (args.action === "analyze") {
+      const started = Date.now();
+      const rep = await analyzeHostDiskUsage(host);
+      audit.record({
+        action: "disk_cleanup",
+        targets: [host.id],
+        detail: `Disk analysis (est reclaimable: ${rep.totalEstimatedReclaimableMb} MB)`,
+        safetyTier: "SAFE_READ",
+        status: rep.ok ? "executed" : "failed",
+        durationMs: Date.now() - started
+      });
+      if (!rep.ok) {
+        return { isError: true, content: [{ type: "text", text: `🔴 ${scrub(rep.error ?? "Failed")}` }] };
+      }
+
+      const catLines = rep.categories.map(
+        (c) =>
+          `- **\`${c.id}\`** (${c.label}): **~${c.reclaimableMb} MB** — ${c.detail}`
+      );
+      const dirLines = rep.topVarDirs.map((d) => `- \`${d.path}\`: **${d.sizeMb} MB**`);
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: [
+              `### Disk Space Analysis: \`${host.id}\``,
+              `- **Root Filesystem \`/\`**: **${rep.rootUsedGb} / ${rep.rootTotalGb} GB (${rep.rootPercent}%)** (${rep.rootAvailGb} GB free, Inodes: ${rep.inodePercent}%)`,
+              `- **Estimated Safely Reclaimable**: **~${rep.totalEstimatedReclaimableMb} MB**`,
+              "",
+              "#### Safe Cleanup Categories",
+              ...catLines,
+              "",
+              "#### Largest `/var` Directories",
+              ...(dirLines.length > 0 ? dirLines : ["- *(unavailable)*"])
+            ].join("\n")
+          }
+        ]
+      };
+    }
+
+    // action === "clean"
+    const cats = (args.categories ?? []) as CleanupCategoryId[];
+    if (cats.length === 0) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: "Provide at least one category in `categories` for `clean`." }]
+      };
+    }
+
+    const writeCheck = checkWriteAllowed([host], locale);
+    if (!writeCheck.ok) {
+      return { isError: true, content: [{ type: "text", text: writeCheck.errorText! }] };
+    }
+
+    if (!args.confirmMutating) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `⚠️ [User Confirmation Required for Disk Cleanup]\n- Host: \`${host.id}\`\n- Categories: \`${cats.join(", ")}\` *(Docker volumes are strictly preserved)*\n\nAsk the user to confirm, then re-call with \`confirmMutating: true\`.`
+          }
+        ]
+      };
+    }
+
+    const started = Date.now();
+    const cleaned = await cleanHostDiskCategories(host, cats);
+    audit.record({
+      action: "disk_cleanup",
+      targets: [host.id],
+      detail: `Cleaned [${cleaned.categoriesCleaned.join(", ")}] -> freed ${cleaned.freedMb} MB`,
+      safetyTier: "MUTATING_CONFIRM",
+      status: cleaned.ok ? "executed" : "failed",
+      durationMs: Date.now() - started
+    });
+
+    return {
+      content: [
+        {
+          type: "text",
+          text: [
+            `### Disk Cleanup Complete on \`${host.id}\``,
+            `- **Categories Cleaned**: \`${cleaned.categoriesCleaned.join(", ")}\``,
+            `- **Measured Space Freed**: **${cleaned.freedMb} MB** (Used before: ${cleaned.beforeUsedMb} MB → after: ${cleaned.afterUsedMb} MB)`,
+            ...cleaned.logs.map(
+              (l) => `- \`${l.category}\`: ${l.ok ? "🟢 OK" : "🔴 Error"} ${l.output ? `— \`${scrub(l.output).split("\n")[0]}\`` : ""}`
+            )
+          ].join("\n")
+        }
+      ]
+    };
+  }
+);
+
+// 21. G4: HTTPS / SSL Certificate Expiry Radar & HTTP Endpoint Probe
+server.registerTool(
+  "fleet_ssl_radar",
+  {
+    title: "HTTPS / SSL Certificate Expiry Radar & Domain Discovery",
+    description:
+      "Auto-discover hosted domains from remote Nginx/OpenResty/1Panel/Caddy server configs, manage monitored HTTPS endpoints, and probe HTTP status, latency, TLS certificate issuer, expiration date, and days remaining (<14d warning, <7d critical).",
+    inputSchema: {
+      action: z
+        .enum(["list", "add", "remove", "discover_from_host", "probe"])
+        .describe("SSL Radar operation."),
+      domains: z
+        .array(z.string())
+        .optional()
+        .describe("Domain names or HTTPS URLs (for 'add', 'remove', or ad-hoc 'probe')."),
+      hostId: z
+        .string()
+        .optional()
+        .describe("Host ID to discover Nginx/Caddy domains from (for 'discover_from_host') or probe via."),
+      autoAddDiscovered: z
+        .boolean()
+        .optional()
+        .describe("Automatically add discovered domains to the persistent radar list (default true).")
+    }
+  },
+  async (args) => {
+    const hosts = inventory.listHosts();
+    const hostsMap = new Map(hosts.map((h) => [h.id, h]));
+
+    if (args.action === "list") {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                endpoints: sslMgr.listEndpoints(),
+                latestResults: Object.fromEntries(sslResultsCache)
+              },
+              null,
+              2
+            )
+          }
+        ]
+      };
+    }
+
+    if (args.action === "add") {
+      if (!args.domains || args.domains.length === 0) {
+        return { isError: true, content: [{ type: "text", text: "`domains` array is required." }] };
+      }
+      const added = sslMgr.addEndpoints(
+        args.domains.map((d) => ({
+          domainOrUrl: d,
+          viaHostId: args.hostId,
+          source: "manual" as const
+        }))
+      );
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Added ${added.length} HTTPS endpoint(s): ${added.map((a) => `\`${a.id}\``).join(", ") || "none valid"}.`
+          }
+        ]
+      };
+    }
+
+    if (args.action === "remove") {
+      for (const d of args.domains ?? []) {
+        sslMgr.removeEndpoint(d);
+      }
+      return { content: [{ type: "text", text: `Removed specified domain(s) from SSL Radar.` }] };
+    }
+
+    if (args.action === "discover_from_host") {
+      const targetHosts = args.hostId
+        ? hosts.filter((h) => h.id === args.hostId)
+        : hosts.slice(0, 8);
+      if (targetHosts.length === 0) {
+        return { isError: true, content: [{ type: "text", text: "No matching host found." }] };
+      }
+      const lines: string[] = ["### Discovered Web Domains"];
+      for (const h of targetHosts) {
+        const disc = await discoverDomainsFromHost(h);
+        if (!disc.ok) {
+          lines.push(`- \`${h.id}\`: 🔴 ${scrub(disc.error ?? "Failed")}`);
+          continue;
+        }
+        if (args.autoAddDiscovered !== false && disc.domains.length > 0) {
+          sslMgr.addEndpoints(
+            disc.domains.map((dom) => ({
+              domainOrUrl: dom,
+              viaHostId: h.id,
+              source: "discovered" as const
+            }))
+          );
+        }
+        lines.push(
+          `- \`${h.id}\`: ${disc.domains.length > 0 ? disc.domains.map((d) => `\`${d}\``).join(", ") : "*(no FQDNs found in Nginx/Caddy configs)*"}`
+        );
+      }
+      audit.record({
+        action: "ssl_radar",
+        targets: targetHosts.map((h) => h.id),
+        detail: "Auto-discovered web server domains",
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+      return { content: [{ type: "text", text: lines.join("\n") }] };
+    }
+
+    // action === "probe"
+    const viaOverride = args.hostId ? hostsMap.get(args.hostId) : undefined;
+    const fallbackHost = viaOverride ?? hosts[0];
+
+    const targetsToProbe: Array<{
+      domain: string;
+      port: number;
+      path: string;
+      viaHost?: FleetHost;
+    }> = [];
+
+    if (args.domains && args.domains.length > 0) {
+      for (const raw of args.domains) {
+        const parsed = normalizeDomainInput(raw);
+        if (parsed) {
+          targetsToProbe.push({ ...parsed, viaHost: viaOverride });
+        }
+      }
+    } else {
+      for (const ep of sslMgr.listEndpoints()) {
+        targetsToProbe.push({
+          domain: ep.domain,
+          port: ep.port,
+          path: ep.path,
+          viaHost: viaOverride ?? (ep.viaHostId ? hostsMap.get(ep.viaHostId) : undefined)
+        });
+      }
+    }
+
+    if (targetsToProbe.length === 0) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: "No domains configured yet. Pass `domains: ['example.com']` or run `action: 'discover_from_host'` first."
+          }
+        ]
+      };
+    }
+
+    const results: SslProbeResult[] = [];
+    for (const item of targetsToProbe) {
+      const r = await probeSslEndpoint(
+        { domain: item.domain, port: item.port, path: item.path },
+        { viaHost: item.viaHost, fallbackHost }
+      );
+      sslResultsCache.set(r.id, r);
+      results.push(r);
+    }
+
+    audit.record({
+      action: "ssl_radar",
+      targets: results.map((r) => r.domain),
+      detail: `Probed ${results.length} HTTPS/SSL endpoint(s)`,
+      safetyTier: "SAFE_READ",
+      status: "executed"
+    });
+
+    const rows = results.map((r) => {
+      const badge =
+        r.level === "healthy"
+          ? "🟢 Healthy"
+          : r.level === "warning"
+            ? "🟡 Expiring (<14d)"
+            : r.level === "critical"
+              ? "🔴 Critical (<7d)"
+              : "🔴 Error";
+      return `| \`${r.domain}:${r.port}\` | ${badge} | ${r.httpStatus ?? "-"} | ${r.latencyMs}ms | **${r.daysRemaining !== null ? `${r.daysRemaining}d` : "-"}** | ${r.validTo ? r.validTo.slice(0, 10) : "-"} | ${r.issuer ? r.issuer.replace(/\|/g, "/") : r.error ?? "-"} |`;
+    });
+
+    return {
+      content: [
+        {
+          type: "text",
+          text: [
+            "### HTTPS / SSL Certificate Expiry Radar",
+            "",
+            "| Endpoint | Status | HTTP | Latency | Days Left | Valid Until | Issuer / Note |",
+            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+            ...rows
+          ].join("\n")
+        }
+      ]
+    };
+  }
+);
+
+// 22. G5: Interactive Container & Service Lifecycle Control + Live Log Viewer
+server.registerTool(
+  "fleet_container_service_action",
+  {
+    title: "Fetch Container / Service Logs or Guarded Lifecycle Control",
+    description:
+      "Read recent timestamped Docker/Podman container or systemd/OpenRC service logs (with automatic secret redaction), or perform guarded start / stop / restart / reload lifecycle actions (requires confirmMutating: true; blocks stopping sshd).",
+    inputSchema: {
+      action: z
+        .enum(["logs", "restart", "start", "stop", "reload"])
+        .describe("'logs' (read-only) or lifecycle operation."),
+      hostId: z.string().describe("Target remote host ID."),
+      targetType: z.enum(["container", "service"]).describe("Target unit type."),
+      targetName: z.string().describe("Container name or service unit name (e.g., nginx, postiz)."),
+      tailLines: z
+        .number()
+        .int()
+        .min(20)
+        .max(500)
+        .optional()
+        .describe("Number of log lines to fetch for 'logs' (default 120)."),
+      confirmMutating: z
+        .boolean()
+        .optional()
+        .describe("Required true after explicit user confirmation for start/stop/restart/reload.")
+    }
+  },
+  async (args) => {
+    const locale = inventory.getLocale();
+    const host = inventory.listHosts().find((h) => h.id === args.hostId);
+    if (!host) {
+      return { isError: true, content: [{ type: "text", text: `Host "${args.hostId}" not found.` }] };
+    }
+
+    if (args.action === "logs") {
+      const logRes = await fetchTargetLogs(
+        host,
+        args.targetType,
+        args.targetName,
+        args.tailLines ?? 120,
+        inventory.getRedactSecrets()
+      );
+      audit.record({
+        action: "host_inspect",
+        targets: [host.id],
+        detail: `Read ${args.targetType} logs: ${args.targetName} (${logRes.tailLines} lines)`,
+        safetyTier: "SAFE_READ",
+        status: logRes.ok ? "executed" : "failed"
+      });
+      if (!logRes.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: `🔴 ${scrub(logRes.error ?? "Failed to read logs")}` }]
+        };
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: `### Logs: \`${host.id}\` · ${args.targetType} \`${args.targetName}\` (last ${logRes.tailLines} lines)\n\n\`\`\`\n${logRes.logs || "(empty log output)"}\n\`\`\``
+          }
+        ]
+      };
+    }
+
+    // Lifecycle operation
+    if (
+      args.targetType === "service" &&
+      args.action === "stop" &&
+      /^(ssh|sshd|networking|systemd-networkd|networkmanager)(\.service)?$/i.test(
+        args.targetName.trim()
+      )
+    ) {
+      audit.record({
+        action: "lifecycle_control",
+        targets: [host.id],
+        detail: `Blocked stop ${args.targetName}`,
+        safetyTier: "CRITICAL_BLOCKED",
+        status: "blocked",
+        reason: "Protected SSH/network access service"
+      });
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text: `🛑 [Fleet Ops Guardrail Blocked] Refusing to stop critical remote access service \`${args.targetName}\`.`
+          }
+        ]
+      };
+    }
+
+    const writeCheck = checkWriteAllowed([host], locale);
+    if (!writeCheck.ok) {
+      return { isError: true, content: [{ type: "text", text: writeCheck.errorText! }] };
+    }
+
+    if (!args.confirmMutating) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `⚠️ [User Confirmation Required]\n- Host: \`${host.id}\`\n- Action: **${args.action.toUpperCase()}** ${args.targetType} \`${args.targetName}\`\n\nAsk the user for confirmation, then re-call with \`confirmMutating: true\`.`
+          }
+        ]
+      };
+    }
+
+    const res = await controlTargetLifecycle(
+      host,
+      args.targetType,
+      args.targetName,
+      args.action as LifecycleOperation
+    );
+    audit.record({
+      action: "lifecycle_control",
+      targets: [host.id],
+      detail: `${args.action} ${args.targetType} ${args.targetName}`,
+      safetyTier: "MUTATING_CONFIRM",
+      status: res.ok ? "executed" : "failed",
+      reason: res.error
+    });
+
+    if (!res.ok) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `🔴 Failed to ${args.action} \`${args.targetName}\`: ${scrub(res.error ?? "")}` }]
+      };
+    }
+    return {
+      content: [
+        {
+          type: "text",
+          text: `🟢 Executed **${args.action}** on ${args.targetType} \`${args.targetName}\` (\`${host.id}\`).\n${res.output ? `\n\`\`\`\n${res.output}\n\`\`\`` : ""}`
+        }
+      ]
+    };
+  }
+);
+
+// 23. G6: 1-Click SSH Key Onboarding & Connection Doctor
+server.registerTool(
+  "fleet_ssh_doctor",
+  {
+    title: "SSH Key Onboarding & Connection Failure Doctor",
+    description:
+      "Inspect local ~/.ssh public keys and file permissions (never reads private keys), generate a dedicated non-passphrase Ed25519 keypair (~/.ssh/id_ed25519_fleetops) without overwriting existing keys, build copy-ready ssh-copy-id / ~/.ssh/config snippets, or diagnose verbose SSH connection failures for a host.",
+    inputSchema: {
+      action: z
+        .enum(["inspect_local", "generate_key", "diagnose_host"])
+        .describe("SSH Doctor operation."),
+      hostId: z
+        .string()
+        .optional()
+        .describe("Host ID to diagnose when action='diagnose_host'."),
+      sampleHostname: z
+        .string()
+        .optional()
+        .describe("Optional server IP/hostname to generate copy-ready ssh-copy-id & ~/.ssh/config commands."),
+      sampleUser: z.string().optional().describe("Optional SSH username (default root)."),
+      samplePort: z.number().int().min(1).max(65535).optional().describe("Optional SSH port (default 22)."),
+      keyComment: z.string().optional().describe("Optional key comment for 'generate_key'.")
+    }
+  },
+  async (args) => {
+    if (args.action === "inspect_local") {
+      const rep = await inspectLocalSshSetup(
+        args.sampleHostname
+          ? {
+              hostname: args.sampleHostname,
+              user: args.sampleUser,
+              port: args.samplePort
+            }
+          : undefined
+      );
+      return {
+        content: [{ type: "text", text: JSON.stringify(rep, null, 2) }]
+      };
+    }
+
+    if (args.action === "generate_key") {
+      const gen = await generateFleetOpsSshKey(args.keyComment);
+      audit.record({
+        action: "ssh_doctor",
+        targets: ["local"],
+        detail: `SSH key check/gen (${gen.keyName}, created=${gen.created})`,
+        safetyTier: "SAFE_READ",
+        status: gen.ok ? "executed" : "failed"
+      });
+      if (!gen.ok) {
+        return { isError: true, content: [{ type: "text", text: `🔴 ${gen.error}` }] };
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: [
+              gen.created
+                ? `🟢 Created new Ed25519 SSH keypair at \`${gen.privateKeyPath}\`.`
+                : `ℹ️ Existing Fleet Ops Ed25519 keypair preserved at \`${gen.privateKeyPath}\`.`,
+              `- **Public Key (\`${gen.publicKeyPath}\`)**:`,
+              `\`\`\`\n${gen.publicKeyText}\n\`\`\``
+            ].join("\n")
+          }
+        ]
+      };
+    }
+
+    // diagnose_host
+    if (!args.hostId) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: "`hostId` is required for `diagnose_host`." }]
+      };
+    }
+    const host = inventory.listHosts().find((h) => h.id === args.hostId);
+    if (!host) {
+      return { isError: true, content: [{ type: "text", text: `Host "${args.hostId}" not found.` }] };
+    }
+    const diag = await diagnoseHostSshConnection(host);
+    audit.record({
+      action: "ssh_doctor",
+      targets: [host.id],
+      detail: `Diagnosed SSH connection -> ${diag.category}`,
+      safetyTier: "SAFE_READ",
+      status: diag.ok ? "executed" : "failed"
+    });
+
+    return {
+      content: [
+        {
+          type: "text",
+          text: [
+            `### SSH Connection Diagnosis: \`${host.id}\` (\`${diag.hostname}:${diag.port}\`)`,
+            `- **Verdict**: ${diag.ok ? "🟢 **Connected & Authenticated**" : `🔴 **${diag.category}**`}`,
+            `- **Summary**: ${diag.summary}`,
+            ...(diag.suggestedFixes.length > 0
+              ? ["", "#### Recommended Remediation", ...diag.suggestedFixes.map((f) => `- ${f}`)]
+              : []),
+            "",
+            "#### Verbose Handshake Excerpt",
+            `\`\`\`\n${scrub(diag.diagnosticExcerpt)}\n\`\`\``
+          ].join("\n")
+        }
+      ]
+    };
+  }
+);
+
+// 24. G7: Visual Crontab & Systemd Timers Manager
+server.registerTool(
+  "fleet_cron_manager",
+  {
+    title: "Inspect & Safely Manage Crontab Jobs and Systemd Timers",
+    description:
+      "List user crontab jobs, /etc/crontab + /etc/cron.d/* system jobs, and active systemd timers with human-readable schedule translations, or preview/upsert/remove managed user crontab entries (# [fleetops:<idTag>]) with Unified Diff and automatic ~/.fleetops-crontab.bak backup.",
+    inputSchema: {
+      action: z
+        .enum(["list", "preview_upsert", "upsert", "remove"])
+        .describe("Cron manager operation."),
+      hostId: z.string().describe("Target remote host ID."),
+      idTag: z
+        .string()
+        .optional()
+        .describe("Managed job identifier (2-48 alphanumeric/hyphen/underscore chars, e.g. 'nightly-db-backup')."),
+      schedule: z
+        .string()
+        .optional()
+        .describe("5-field cron expression (e.g. '0 3 * * *') or @daily/@hourly macro."),
+      command: z.string().optional().describe("Single-line cron command for 'preview_upsert' or 'upsert'."),
+      confirmMutating: z
+        .boolean()
+        .optional()
+        .describe("Required true after user confirms the Unified Diff for 'upsert' or 'remove'.")
+    }
+  },
+  async (args) => {
+    const locale = inventory.getLocale();
+    const host = inventory.listHosts().find((h) => h.id === args.hostId);
+    if (!host) {
+      return { isError: true, content: [{ type: "text", text: `Host "${args.hostId}" not found.` }] };
+    }
+
+    if (args.action === "list") {
+      const rep = await listHostCronAndTimers(host, locale);
+      audit.record({
+        action: "cron_manage",
+        targets: [host.id],
+        detail: `Listed cron & systemd timers (${rep.userCronJobs.length} user, ${rep.systemCronJobs.length} system, ${rep.systemdTimers.length} timers)`,
+        safetyTier: "SAFE_READ",
+        status: rep.ok ? "executed" : "failed"
+      });
+      if (!rep.ok) {
+        return { isError: true, content: [{ type: "text", text: `🔴 ${scrub(rep.error ?? "Failed")}` }] };
+      }
+
+      const lines: string[] = [`### Scheduled Tasks & Timers on \`${host.id}\``];
+      lines.push(`\n#### User Crontab (${rep.userCronJobs.length})`);
+      if (rep.userCronJobs.length === 0) {
+        lines.push("*(No user crontab entries)*");
+      } else {
+        for (const j of rep.userCronJobs) {
+          lines.push(
+            `- \`${j.schedule}\` (${j.humanSchedule})${j.managedTag ? ` **[tag: ${j.managedTag}]**` : ""} → \`${scrub(j.command)}\``
+          );
+        }
+      }
+
+      lines.push(`\n#### System Cron \`/etc/crontab\` & \`/etc/cron.d/*\` (${rep.systemCronJobs.length})`);
+      if (rep.systemCronJobs.length === 0) {
+        lines.push("*(No system cron entries)*");
+      } else {
+        for (const j of rep.systemCronJobs.slice(0, 25)) {
+          lines.push(
+            `- \`${j.schedule}\` (${j.humanSchedule}) as \`${j.runAsUser ?? "root"}\` in \`${j.sourceFile}\` → \`${scrub(j.command)}\``
+          );
+        }
+      }
+
+      lines.push(`\n#### Active Systemd Timers (${rep.systemdTimers.length})`);
+      if (rep.systemdTimers.length === 0) {
+        lines.push("*(No systemd timers listed)*");
+      } else {
+        for (const tmr of rep.systemdTimers.slice(0, 20)) {
+          lines.push(`- \`${tmr.unit}\` → activates \`${tmr.activates}\` (Next: ${tmr.nextRun})`);
+        }
+      }
+
+      return { content: [{ type: "text", text: lines.join("\n") }] };
+    }
+
+    if (!args.idTag) {
+      return { isError: true, content: [{ type: "text", text: "`idTag` is required." }] };
+    }
+
+    if (args.action === "preview_upsert") {
+      if (!args.schedule || !args.command) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "`schedule` and `command` are required." }]
+        };
+      }
+      const prev = await mutateUserCronEntry(host, {
+        mode: "preview",
+        op: "upsert",
+        idTag: args.idTag,
+        schedule: args.schedule,
+        command: args.command
+      });
+      if (!prev.ok) {
+        return { isError: true, content: [{ type: "text", text: `🔴 ${prev.error}` }] };
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: `### Crontab Diff Preview (\`${host.id}\`, schedule: ${prev.humanSchedule})\n\n\`\`\`diff\n${scrub(prev.diff ?? "")}\n\`\`\``
+          }
+        ]
+      };
+    }
+
+    const writeCheck = checkWriteAllowed([host], locale);
+    if (!writeCheck.ok) {
+      return { isError: true, content: [{ type: "text", text: writeCheck.errorText! }] };
+    }
+
+    if (args.action === "upsert") {
+      if (!args.schedule || !args.command) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "`schedule` and `command` are required for `upsert`." }]
+        };
+      }
+      const prev = await mutateUserCronEntry(host, {
+        mode: args.confirmMutating ? "apply" : "preview",
+        op: "upsert",
+        idTag: args.idTag,
+        schedule: args.schedule,
+        command: args.command
+      });
+      if (!prev.ok) {
+        return { isError: true, content: [{ type: "text", text: `🔴 ${prev.error}` }] };
+      }
+      if (!args.confirmMutating) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `⚠️ [User Confirmation Required for Crontab Update]\n- Host: \`${host.id}\`\n- Tag: \`${args.idTag}\`\n- Schedule: \`${args.schedule}\` (${prev.humanSchedule})\n\n\`\`\`diff\n${scrub(prev.diff ?? "")}\n\`\`\`\n\nPresent this diff to the user and re-call with \`confirmMutating: true\` once approved.`
+            }
+          ]
+        };
+      }
+      audit.record({
+        action: "cron_manage",
+        targets: [host.id],
+        detail: `Upserted cron [${args.idTag}]: ${args.schedule} ${scrub(args.command)}`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: "executed"
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `🟢 Updated managed cron job \`${args.idTag}\` on \`${host.id}\` (${prev.humanSchedule}; previous crontab backed up to \`~/.fleetops-crontab.bak\`).`
+          }
+        ]
+      };
+    }
+
+    // remove
+    const rem = await mutateUserCronEntry(host, {
+      mode: args.confirmMutating ? "apply" : "preview",
+      op: "remove",
+      idTag: args.idTag
+    });
+    if (!rem.ok) {
+      return { isError: true, content: [{ type: "text", text: `🔴 ${rem.error}` }] };
+    }
+    if (!args.confirmMutating) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `⚠️ [User Confirmation Required to Remove Cron Job \`${args.idTag}\`]\n\n\`\`\`diff\n${scrub(rem.diff ?? "")}\n\`\`\`\n\nRe-call with \`confirmMutating: true\` after user approval.`
+          }
+        ]
+      };
+    }
+    audit.record({
+      action: "cron_manage",
+      targets: [host.id],
+      detail: `Removed managed cron [${args.idTag}]`,
+      safetyTier: "MUTATING_CONFIRM",
+      status: "executed"
+    });
+    return {
+      content: [
+        {
+          type: "text",
+          text: `🟢 Removed managed cron job \`${args.idTag}\` from \`${host.id}\` (backup saved at \`~/.fleetops-crontab.bak\`).`
+        }
+      ]
+    };
+  }
+);
+
+// 25. G8: Visual Firewall Rules Viewer & Exportable Fleet Health/Security Report
+server.registerTool(
+  "fleet_firewall_and_report",
+  {
+    title: "Inspect Host Firewall Rules & Export Fleet Health/Security Report",
+    description:
+      "Parse active host firewall rules (ufw, firewalld, iptables, nftables) with automatic risk alerts on publicly exposed database/VNC/Docker ports, or generate a shareable Markdown/HTML Fleet Health & Security Report across all servers.",
+    inputSchema: {
+      action: z
+        .enum(["inspect_firewall", "export_report"])
+        .describe("'inspect_firewall' for a single host or 'export_report' across the fleet."),
+      hostId: z
+        .string()
+        .optional()
+        .describe("Target host ID (required for 'inspect_firewall')."),
+      targets: z
+        .array(z.string())
+        .optional()
+        .describe("Optional host IDs or tag:<role> selectors for 'export_report'."),
+      format: z
+        .enum(["markdown", "html"])
+        .optional()
+        .describe("Export report format (default 'markdown')."),
+      probeFresh: z
+        .boolean()
+        .optional()
+        .describe("Actively probe live telemetry and security baseline before generating report (default true).")
+    }
+  },
+  async (args) => {
+    if (args.action === "inspect_firewall") {
+      if (!args.hostId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "`hostId` is required for `inspect_firewall`." }]
+        };
+      }
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (!host) {
+        return { isError: true, content: [{ type: "text", text: `Host "${args.hostId}" not found.` }] };
+      }
+      const fw = await inspectHostFirewall(host);
+      audit.record({
+        action: "firewall_inspect",
+        targets: [host.id],
+        detail: `Firewall inspection (${fw.engine}, active=${fw.active}, risky=${fw.riskyRuleCount})`,
+        safetyTier: "SAFE_READ",
+        status: fw.ok ? "executed" : "failed"
+      });
+      if (!fw.ok) {
+        return { isError: true, content: [{ type: "text", text: `🔴 ${scrub(fw.error ?? "Failed")}` }] };
+      }
+      const rows = fw.rules.map(
+        (r) =>
+          `| ${r.num ?? "-"} | \`${r.target}\` | **${r.action}** (${r.direction}) | \`${r.source}\` | ${r.risky ? `🔴 **RISK**: ${r.riskReason}` : "🟢 OK"} |`
+      );
+      return {
+        content: [
+          {
+            type: "text",
+            text: [
+              `### Host Firewall Inspection: \`${host.id}\``,
+              `- **Engine**: \`${fw.engine}\` · **Active**: **${fw.active ? "YES" : "NO"}** · **Default Incoming Policy**: \`${fw.defaultIncomingPolicy}\``,
+              `- **Wildcard Exposure Risks**: **${fw.riskyRuleCount}**`,
+              "",
+              "| # | Target / Port | Action | Source | Risk Assessment |",
+              "| :--- | :--- | :--- | :--- | :--- |",
+              ...(rows.length > 0 ? rows : ["| - | *(no parsed rules)* | - | - | - |"])
+            ].join("\n")
+          }
+        ]
+      };
+    }
+
+    // export_report
+    const hosts = inventory.resolveTargets({ targets: args.targets });
+    if (hosts.length === 0) {
+      return { isError: true, content: [{ type: "text", text: "No hosts matched for report export." }] };
+    }
+
+    let securityReports: HostSecurityAuditReport[] = [];
+    if (args.probeFresh !== false) {
+      const probed = await runAcrossHosts(hosts, 6, (h) =>
+        probeHostTelemetry(h, { timeoutMs: 10_000, connectTimeoutSec: 5 })
+      );
+      for (const p of probed) telemetryCache.set(p.hostId, p);
+      history.recordBatch(probed);
+      securityReports = await runAcrossHosts(hosts, 6, (h) => runSecurityAuditOnHost(h));
+    }
+
+    const format = args.format ?? "markdown";
+    const report = generateExportableFleetReport({
+      hosts,
+      telemetry: hosts
+        .map((h) => telemetryCache.get(h.id))
+        .filter((v): v is HostTelemetry => Boolean(v)),
+      securityReports,
+      sslResults: Array.from(sslResultsCache.values()),
+      format,
+      locale: inventory.getLocale()
+    });
+
+    audit.record({
+      action: "report_export",
+      targets: hosts.map((h) => h.id),
+      detail: `Generated ${format} Fleet Health & Security Report (${hosts.length} hosts)`,
+      safetyTier: "SAFE_READ",
+      status: "executed"
+    });
+
+    return {
+      content: [
+        {
+          type: "text",
+          text:
+            format === "markdown"
+              ? report.content
+              : `Generated HTML report (\`${report.filename}\`):\n\n\`\`\`html\n${report.content}\n\`\`\``
         }
       ]
     };

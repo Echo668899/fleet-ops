@@ -27,9 +27,17 @@
    - **Transactional Atomic Deploy (`fleet_atomic_deploy`)**: Stages config edits, backs up `.fleetops.bak`, runs validation (`nginx -t`, `sshd -t`, `docker compose config`), automatically rolls back on validation/reload failure, and enforces canary-first multi-host rollouts.
    - **Host-Level `PreToolUse` Hook (`hooks.json`) + Persistent Audit Log (`audit.jsonl`)**.
 
-4. **Interactive Multi-Language MCP App Dashboard + Tunnels + Jobs + Security Baseline**
-   - **MCP App UI (`ui://fleet-ops/dashboard.html`)**: Live CPU/RAM/Disk progress bars with **SVG Sparkline trends**, **Host Deep Inspector Drawer** (Docker/Podman containers, `systemd`/`OpenRC` services, listening ports, and 0–100 **Linux Security Baseline Audit**), **Managed SSH Tunnels Tab** (`127.0.0.1` port forwarding), Read-Only & Secret-Redaction toggles, and instant language switching (**English** default, **简体中文**, **日本語**).
-   - **Persistent Background Jobs (`fleet_bg_job`)**: Run and monitor long-running tasks via `tmux` or POSIX `nohup`.
+4. **Interactive Multi-Language MCP App Dashboard + Full Visual DevOps Suite (`v1.2.0`)**
+   - **MCP App UI (`ui://fleet-ops/dashboard.html`)**: Live CPU/RAM/Disk progress bars with **SVG Sparkline trends**, Read-Only & Secret-Redaction toggles, and instant language switching (**English** default, **简体中文**, **日本語**).
+   - **Visual SFTP File Explorer & Online Diff Editor (`fleet_files`)**: Browse remote directories, open/edit text configs (`<=128 KiB`), preview `diff -u` changes, and save with automatic `.fleetops.bak` backups.
+   - **Command Snippets & Multi-Host Playbooks (`fleet_snippets`)**: 8 curated built-in Linux/Docker/Nginx/Systemd playbooks plus persistent custom snippets with one-click multi-host execution.
+   - **Disk Space Analyzer & Safe Cleanup Wizard (`fleet_disk_cleanup`)**: Read-only scan of reclaimable Docker cache, systemd journals, OS package caches, rotated logs, and largest `/var` directories, plus guarded cleanup measuring exact MB freed (Docker volumes are strictly preserved).
+   - **HTTPS / SSL Certificate Expiry Radar (`fleet_ssl_radar`)**: Auto-discover hosted domains from remote Nginx/OpenResty/1Panel/Caddy configs and probe HTTP status, latency, TLS issuer, and days remaining (`<14d` warning, `<7d` critical).
+   - **Interactive Container & Service Controls + Live Log Viewer (`fleet_container_service_action`)**: Docker Compose project stack badges, in-panel live container/`journalctl` log viewer with keyword filtering, and guarded `start`/`stop`/`restart` actions (hard-blocking `sshd` stop).
+   - **1-Click SSH Key Onboarding & Connection Doctor (`fleet_ssh_doctor`)**: Local `~/.ssh` public-key & permission check, non-destructive Ed25519 key generation, copy-ready `ssh-copy-id` / `~/.ssh/config` snippets, and verbose `ssh -v` failure root-cause classification.
+   - **Visual Crontab & Systemd Timers Manager (`fleet_cron_manager`)**: Aggregates user crontab, `/etc/crontab`, `/etc/cron.d/*`, and `systemctl list-timers` with human-readable schedule translations and safe `.bak` updates.
+   - **Visual Firewall Rules Viewer & Exportable Fleet Report (`fleet_firewall_and_report`)**: Parses `ufw` / `firewalld` / `iptables` / `nftables` rules with wildcard exposure alerts (`0.0.0.0` on DB/VNC/Docker ports) and exports one-click Markdown / standalone HTML Fleet Health & Security Reports.
+   - **Managed SSH Tunnels (`fleet_tunnel`) & Persistent Background Jobs (`fleet_bg_job`)**.
    - **Bundled Skills**: `fleet-health-audit`, `service-troubleshooter`, `log-forensics`, and `security-hardening`.
    - **Bundled Subagent**: `fleet-operator` for large parallel multi-host audits without cluttering main chat context.
 

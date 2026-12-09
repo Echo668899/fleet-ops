@@ -14,7 +14,7 @@
           <span class="led"></span>
         </div>
         <div>
-          <div class="brand-title">Fleet Ops</div>
+          <div class="brand-title">Fleet Ops <span class="ver-tag">v1.2</span></div>
           <div class="brand-sub" id="subtitle-text">Agentless OpenSSH Multi-Host Operations &amp; Safety Guardrails</div>
         </div>
       </div>
@@ -33,6 +33,8 @@
           <input type="checkbox" id="global-ro-toggle" />
           <span class="ro-pill" id="global-ro-label">🔓 Tiered Guardrails</span>
         </label>
+        <button type="button" class="btn btn-secondary" id="ssh-doctor-btn">🔑 SSH Doctor</button>
+        <button type="button" class="btn btn-secondary" id="export-report-btn">📊 Report</button>
         <button type="button" class="btn btn-secondary" id="add-host-btn">+ Add Host</button>
         <button type="button" class="btn btn-primary" id="probe-all-btn">⚡ Probe Fleet</button>
       </div>
@@ -64,6 +66,9 @@
     <div class="toolbar">
       <nav class="tabs" aria-label="View Switcher">
         <button type="button" class="tab-btn active" data-tab="hosts" id="tab-hosts">Server Fleet</button>
+        <button type="button" class="tab-btn" data-tab="files" id="tab-files">📁 Files</button>
+        <button type="button" class="tab-btn" data-tab="snippets" id="tab-snippets">⚡ Snippets</button>
+        <button type="button" class="tab-btn" data-tab="ssl" id="tab-ssl">🔐 SSL Radar</button>
         <button type="button" class="tab-btn" data-tab="tunnels" id="tab-tunnels">SSH Tunnels</button>
         <button type="button" class="tab-btn" data-tab="audit" id="tab-audit">Safety Audit Log</button>
       </nav>
@@ -84,10 +89,79 @@
       </div>
     </div>
 
+    <!-- Tab 1: Server Fleet -->
     <main id="view-hosts" class="view-section">
       <div id="hosts-grid" class="hosts-grid"></div>
     </main>
 
+    <!-- Tab 2: G1 Visual SFTP File Explorer & Diff Editor -->
+    <section id="view-files" class="view-section" hidden>
+      <div class="panel-bar">
+        <label class="field">
+          <span id="lbl-files-host">Host</span>
+          <select id="files-host-select" class="lang-select"></select>
+        </label>
+        <label class="field field-grow">
+          <span id="lbl-files-path">Remote Directory Path</span>
+          <input type="text" id="files-path-input" value="/etc" placeholder="/etc/nginx" />
+        </label>
+        <div class="panel-bar-btns">
+          <button type="button" class="btn btn-secondary" id="files-up-btn">⬆ Up</button>
+          <button type="button" class="btn btn-primary" id="files-browse-btn">Browse</button>
+        </div>
+      </div>
+      <div id="files-error" class="error-box" hidden></div>
+      <div id="files-editor-card" class="editor-card" hidden>
+        <div class="editor-head">
+          <strong id="files-editor-title">/etc/hosts</strong>
+          <div class="card-actions">
+            <button type="button" class="btn btn-sm btn-secondary" id="files-diff-btn">Preview Diff</button>
+            <button type="button" class="btn btn-sm btn-primary" id="files-save-btn">💾 Save (.fleetops.bak)</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="files-close-editor-btn">Close Editor</button>
+          </div>
+        </div>
+        <textarea id="files-editor-textarea" class="code-textarea" rows="12" spellcheck="false"></textarea>
+        <pre id="files-diff-preview" class="code-block" hidden></pre>
+      </div>
+      <div id="files-table-wrap"></div>
+    </section>
+
+    <!-- Tab 3: G2 Command Snippets & Playbooks -->
+    <section id="view-snippets" class="view-section" hidden>
+      <div class="panel-bar">
+        <label class="field field-grow">
+          <span id="lbl-snip-target">Target Scope</span>
+          <select id="snip-target-select" class="lang-select"></select>
+        </label>
+        <div class="panel-bar-btns">
+          <button type="button" class="btn btn-primary" id="snip-new-btn">+ Save Custom Snippet</button>
+        </div>
+      </div>
+      <div id="snip-output-wrap" hidden></div>
+      <div id="snippets-grid" class="hosts-grid"></div>
+    </section>
+
+    <!-- Tab 4: G4 HTTPS / SSL Certificate Expiry Radar -->
+    <section id="view-ssl" class="view-section" hidden>
+      <div class="panel-bar">
+        <label class="field field-grow">
+          <span>HTTPS Domain / Endpoint</span>
+          <input type="text" id="ssl-domain-input" placeholder="e.g. www.example.com or https://api.example.com:8443" />
+        </label>
+        <label class="field">
+          <span>Probe Via Host (Optional)</span>
+          <select id="ssl-host-select" class="lang-select"></select>
+        </label>
+        <div class="panel-bar-btns">
+          <button type="button" class="btn btn-secondary" id="ssl-add-btn">+ Add Domain</button>
+          <button type="button" class="btn btn-secondary" id="ssl-discover-btn">🔍 Auto-Discover from Nginx/Caddy</button>
+          <button type="button" class="btn btn-primary" id="ssl-probe-btn">⚡ Check Certificates</button>
+        </div>
+      </div>
+      <div id="ssl-list" class="hosts-grid"></div>
+    </section>
+
+    <!-- Tab 5: F4 SSH Tunnels -->
     <section id="view-tunnels" class="view-section" hidden>
       <div class="tunnel-creator">
         <label class="field">
@@ -118,6 +192,7 @@
       <div id="tunnels-list" class="audit-list"></div>
     </section>
 
+    <!-- Tab 6: Safety Audit Log -->
     <section id="view-audit" class="view-section" hidden>
       <div id="audit-list" class="audit-list"></div>
     </section>
@@ -186,7 +261,7 @@
     </div>
   </dialog>
 
-  <!-- F7 + F10 Host Deep Inspector Modal -->
+  <!-- Deep Host Inspector Modal (F7 + F10 + G3 + G5 + G7 + G8) -->
   <dialog id="inspect-modal" class="inspect-dialog" closedby="any" aria-labelledby="inspect-modal-title">
     <div class="modal-body">
       <div class="modal-header">
@@ -194,14 +269,150 @@
         <button type="button" id="close-inspect-btn" class="icon-close" aria-label="Close dialog">✕</button>
       </div>
 
-      <nav class="tabs" aria-label="Inspector Tabs">
+      <nav class="tabs tabs-wrap" aria-label="Inspector Tabs">
         <button type="button" class="tab-btn active" id="itab-containers">🐳 Containers</button>
         <button type="button" class="tab-btn" id="itab-services">⚙️ Services</button>
         <button type="button" class="tab-btn" id="itab-ports">🔌 Ports</button>
-        <button type="button" class="tab-btn" id="itab-security">🛡️ Security Baseline</button>
+        <button type="button" class="tab-btn" id="itab-firewall">🧱 Firewall</button>
+        <button type="button" class="tab-btn" id="itab-cron">⏰ Cron &amp; Timers</button>
+        <button type="button" class="tab-btn" id="itab-disk">🧹 Disk Cleanup</button>
+        <button type="button" class="tab-btn" id="itab-security">🛡️ Security</button>
       </nav>
 
+      <div id="inspect-error" class="error-box" hidden></div>
       <div id="inspect-content" class="inspect-content"></div>
+    </div>
+  </dialog>
+
+  <!-- G5 In-Panel Live Log Viewer Modal -->
+  <dialog id="logs-modal" class="inspect-dialog" closedby="any" aria-labelledby="logs-modal-title">
+    <div class="modal-body">
+      <div class="modal-header">
+        <h1 id="logs-modal-title">Live Log Viewer</h1>
+        <button type="button" id="close-logs-btn" class="icon-close" aria-label="Close dialog">✕</button>
+      </div>
+      <div class="panel-bar">
+        <input type="search" id="logs-filter-input" class="search-input field-grow" placeholder="Filter log lines (e.g. error, warn, 500)..." />
+        <button type="button" class="btn btn-sm btn-secondary" id="logs-refresh-btn">↻ Refresh</button>
+      </div>
+      <pre id="logs-viewer-pre" class="code-block logs-pre"></pre>
+    </div>
+  </dialog>
+
+  <!-- G2 Custom Snippet Modal -->
+  <dialog id="snippet-modal" closedby="any" aria-labelledby="snippet-modal-title">
+    <div class="modal-body">
+      <div class="modal-header">
+        <h1 id="snippet-modal-title">Save Custom Command Snippet</h1>
+        <button type="button" id="close-snippet-btn" class="icon-close" aria-label="Close dialog">✕</button>
+      </div>
+      <div id="snippet-modal-error" class="error-box" hidden></div>
+      <div class="form-grid">
+        <label class="field field-full">
+          <span>Title *</span>
+          <input type="text" id="sn-title" placeholder="e.g. Check Redis Memory & Connected Clients" />
+        </label>
+        <label class="field">
+          <span>Category</span>
+          <select id="sn-category" class="lang-select">
+            <option value="custom">Custom</option>
+            <option value="system">System</option>
+            <option value="docker">Docker</option>
+            <option value="network">Network</option>
+            <option value="logs">Logs</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Default Tag (Optional)</span>
+          <input type="text" id="sn-tag" placeholder="e.g. web, db" />
+        </label>
+        <label class="field field-full">
+          <span>Description</span>
+          <input type="text" id="sn-desc" placeholder="Short description of what this command checks" />
+        </label>
+        <label class="field field-full">
+          <span>Shell Command *</span>
+          <textarea id="sn-cmd" class="code-textarea" rows="4" placeholder="redis-cli info memory && redis-cli info clients"></textarea>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <div class="modal-footer-right">
+          <button type="button" id="cancel-snippet-btn" class="btn btn-secondary">Cancel</button>
+          <button type="button" id="save-snippet-btn" class="btn btn-primary">Save</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- G6 SSH Key Onboarding & Connection Doctor Modal -->
+  <dialog id="doctor-modal" class="inspect-dialog" closedby="any" aria-labelledby="doctor-modal-title">
+    <div class="modal-body">
+      <div class="modal-header">
+        <h1 id="doctor-modal-title">SSH Key Onboarding &amp; Connection Doctor</h1>
+        <button type="button" id="close-doctor-btn" class="icon-close" aria-label="Close dialog">✕</button>
+      </div>
+      <div class="panel-bar">
+        <label class="field field-grow">
+          <span>Target Server (for ssh-copy-id snippet)</span>
+          <input type="text" id="doc-sample-host" placeholder="e.g. 203.0.113.10" />
+        </label>
+        <label class="field">
+          <span>User</span>
+          <input type="text" id="doc-sample-user" value="root" placeholder="root" />
+        </label>
+        <div class="panel-bar-btns">
+          <button type="button" class="btn btn-secondary" id="doc-refresh-btn">🔍 Build Onboarding Commands</button>
+          <button type="button" class="btn btn-primary" id="doc-keygen-btn">🔑 Generate Dedicated Ed25519 Key</button>
+        </div>
+      </div>
+      <div class="panel-bar">
+        <label class="field field-grow">
+          <span>Diagnose Existing Host Connection (ssh -v)</span>
+          <select id="doc-host-select" class="lang-select"></select>
+        </label>
+        <div class="panel-bar-btns">
+          <button type="button" class="btn btn-primary" id="doc-diagnose-btn">🩺 Diagnose Host Connection</button>
+        </div>
+      </div>
+      <div id="doctor-content" class="inspect-content"></div>
+    </div>
+  </dialog>
+
+  <!-- G8 Exportable Fleet Health & Security Report Modal -->
+  <dialog id="report-modal" class="inspect-dialog" closedby="any" aria-labelledby="report-modal-title">
+    <div class="modal-body">
+      <div class="modal-header">
+        <h1 id="report-modal-title">Exportable Fleet Health &amp; Security Report</h1>
+        <button type="button" id="close-report-btn" class="icon-close" aria-label="Close dialog">✕</button>
+      </div>
+      <div class="panel-bar">
+        <select id="report-format-select" class="lang-select">
+          <option value="markdown" selected>Markdown (.md)</option>
+          <option value="html">Standalone HTML (.html)</option>
+        </select>
+        <button type="button" class="btn btn-secondary" id="report-generate-btn">↻ Regenerate</button>
+        <button type="button" class="btn btn-secondary" id="report-copy-btn">📋 Copy Report</button>
+        <a id="report-download-link" class="btn btn-primary" download="fleet-ops-report.md" href="#">⬇ Download</a>
+      </div>
+      <textarea id="report-preview-area" class="code-textarea" rows="16" readonly></textarea>
+    </div>
+  </dialog>
+
+  <!-- Reusable Guarded Action Confirmation Modal (Sandboxed-Iframe Safe) -->
+  <dialog id="confirm-modal" closedby="any" aria-labelledby="confirm-modal-title">
+    <div class="modal-body">
+      <div class="modal-header">
+        <h1 id="confirm-modal-title">Confirm Remote State Change</h1>
+        <button type="button" id="close-confirm-x-btn" class="icon-close" aria-label="Close dialog">✕</button>
+      </div>
+      <div id="confirm-modal-desc" class="host-addr"></div>
+      <pre id="confirm-modal-preview" class="code-block" hidden></pre>
+      <div class="modal-footer">
+        <div class="modal-footer-right">
+          <button type="button" id="confirm-cancel-btn" class="btn btn-secondary">Cancel</button>
+          <button type="button" id="confirm-accept-btn" class="btn btn-primary">Confirm &amp; Execute</button>
+        </div>
+      </div>
     </div>
   </dialog>
 

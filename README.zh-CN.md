@@ -25,9 +25,17 @@
    - **宿主层 `PreToolUse` 安全钩子（`hooks.json`）**：即使模型尝试通过终端裸调 `ssh`/`scp`，宿主钩子也会在执行前进行拦截或弹窗确认。
    - **全量审计日志**：所有探针、命令、文件传输与拦截记录均写入 `${PLUGIN_DATA}/audit.jsonl`。
 
-4. **交互式多语言仪表盘（MCP App）+ 隧道 + 容器洞察 + 安全体检**
-   - **多语言可视化仪表盘（默认英文 `English`，顶栏一键切换 `简体中文` / `日本語`）**：内置 CPU/内存 **SVG 历史趋势折线微图（Sparkline）**、**SSH 端口转发隧道管理器**（安全绑定 `127.0.0.1`）、**主机详情抽屉**（Docker/Podman 容器实时资源、系统服务、监听端口、一键 **0–100 分 Linux 安全基线体检**）以及 **敏感凭据自动脱敏开关**。
-   - **高级运维工具**：OpenSSH `ControlMaster` 多路复用加速、防失控熔断器、跨机配置漂移对比（`fleet_diff`）、写入前 `diff -u` 变更预览与一键 `.fleetops.bak` 回滚、事务式金丝雀配置热更新（`fleet_atomic_deploy`）以及 `tmux`/`nohup` 远端后台长任务托管（`fleet_bg_job`）。
+4. **交互式多语言仪表盘（MCP App）与全栈可视化运维套件（`v1.2.0`）**
+   - **多语言可视化仪表盘（默认英文 `English`，顶栏一键切换 `简体中文` / `日本語`）**：内置 CPU/内存 **SVG 历史趋势折线微图（Sparkline）**、全局/单机只读保护开关及 **敏感凭据自动脱敏开关**。
+   - **可视化 SFTP 文件管理器与在线 Diff 编辑器（`fleet_files`）**：目录浏览、配置文件在线编辑、`diff -u` 变更预览与自动 `.fleetops.bak` 备份保存。
+   - **快捷指令库与多机剧本（`fleet_snippets`）**：内置 8 条高频 Linux/Docker/Nginx/Systemd 诊断指令，支持自定义持久化保存与按标签批量并发执行。
+   - **磁盘空间分析与安全清理向导（`fleet_disk_cleanup`）**：只读扫描可释放的 Docker 悬空镜像/构建缓存（严禁触碰数据卷）、Systemd 日志、包管理缓存、归档日志及 `/var` 大目录排行，支持受控清理并精确统计释放 MB 数。
+   - **HTTPS / SSL 证书到期雷达（`fleet_ssl_radar`）**：自动从远端 Nginx / OpenResty / 1Panel / Caddy 提取域名，探测 HTTPS 状态码、延迟、颁发机构与剩余天数预警（`<14天` 黄警、`<7天` 红警）。
+   - **容器与系统服务交互控制 + 面板实时日志查看器（`fleet_container_service_action`）**：自动识别 Docker Compose 项目分组标签，面板内直接查看并检索容器/`journalctl` 日志，支持带二次确认的启动/停止/重启（硬拦截停用 `sshd`）。
+   - **SSH 免密引导与连接诊断医生（`fleet_ssh_doctor`）**：检查本地 `~/.ssh` 公钥与权限（绝不读取私钥内容），一键生成专用 Ed25519 密钥与 `ssh-copy-id` 命令，并基于 `ssh -v` 自动诊断连接失败根因。
+   - **可视化定时任务管理器（`fleet_cron_manager`）**：聚合用户 `crontab`、`/etc/cron.d/*` 与 `systemd timers`，将 Cron 表达式翻译为自然语言，并支持带 `.bak` 备份的受管任务增删改。
+   - **可视化防火墙规则透视与一键健康安全巡检报告导出（`fleet_firewall_and_report`）**：结构化解析 `ufw` / `firewalld` / `iptables` / `nftables` 并高亮公网高危裸露端口，一键导出可分享的 Markdown / HTML 集群体检报告。
+   - **高级运维底座**：OpenSSH `ControlMaster` 多路复用加速、防失控熔断器、SSH 本地端口转发隧道（`fleet_tunnel`）、跨机配置漂移对比（`fleet_diff`）、事务式金丝雀配置热更新（`fleet_atomic_deploy`）及 `tmux`/`nohup` 远端后台长任务托管（`fleet_bg_job`）。
    - **内置排障技能**：`fleet-health-audit`、`service-troubleshooter`、`log-forensics`、`security-hardening`。
    - **内置子智能体**：`fleet-operator`。
 

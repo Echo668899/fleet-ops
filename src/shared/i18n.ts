@@ -1,4 +1,5 @@
 export type SupportedLocale = "en" | "zh-CN" | "ja";
+export type Locale = SupportedLocale;
 
 export const DEFAULT_LOCALE: SupportedLocale = "en";
 
@@ -21,6 +22,8 @@ export interface UiDictionary {
   redactOnLabel: string;
   redactOffLabel: string;
   redactSwitchTitle: string;
+  sshDoctorBtn: string;
+  exportReportBtn: string;
   addHostBtn: string;
   probeAllBtn: string;
   probingBtn: string;
@@ -30,9 +33,35 @@ export interface UiDictionary {
   statTunnels: string;
   statAudit: string;
   tabHosts: string;
+  tabFiles: string;
+  tabSnippets: string;
+  tabSsl: string;
   tabTunnels: string;
   tabAudit: string;
   btnInspect: string;
+  // Files tab (G1)
+  filesHostLabel: string;
+  filesPathLabel: string;
+  filesBrowseBtn: string;
+  filesUpBtn: string;
+  filesPreviewDiffBtn: string;
+  filesSaveBtn: string;
+  filesCloseEditorBtn: string;
+  filesEmptyHint: string;
+  // Snippets tab (G2)
+  snippetsNewBtn: string;
+  snippetsTargetLabel: string;
+  snippetsAllHosts: string;
+  snippetsRunBtn: string;
+  snippetsDeleteBtn: string;
+  snippetsModalTitle: string;
+  // SSL Radar tab (G4)
+  sslDomainPlaceholder: string;
+  sslAddBtn: string;
+  sslDiscoverBtn: string;
+  sslProbeAllBtn: string;
+  sslEmptyHint: string;
+  // Tunnels tab (F4)
   tunnelHostLabel: string;
   tunnelLocalPort: string;
   tunnelRemoteHost: string;
@@ -41,16 +70,38 @@ export interface UiDictionary {
   tunnelCreateBtn: string;
   tunnelCloseBtn: string;
   emptyTunnels: string;
+  // Deep Inspector + G3/G5/G7/G8
   inspectTitle: (id: string) => string;
   inspectLoading: string;
   inspectTabContainers: string;
   inspectTabServices: string;
   inspectTabPorts: string;
+  inspectTabFirewall: string;
+  inspectTabCron: string;
+  inspectTabDisk: string;
   inspectTabSecurity: string;
   inspectRunSecurityBtn: string;
   inspectScoreLabel: string;
+  btnViewLogs: string;
+  btnRestart: string;
+  btnStart: string;
+  btnStop: string;
   btnAiContainerLogs: string;
   promptContainerLogs: (hostId: string, container: string) => string;
+  // Disk Cleanup (G3)
+  diskAnalyzeBtn: string;
+  diskCleanSelectedBtn: string;
+  // Cron Manager (G7)
+  cronRefreshBtn: string;
+  cronAddUpdateBtn: string;
+  // SSH Doctor & Report (G6 & G8)
+  doctorModalTitle: string;
+  doctorGenKeyBtn: string;
+  doctorDiagnoseBtn: string;
+  reportModalTitle: string;
+  reportCopyBtn: string;
+  reportDownloadBtn: string;
+  // Fleet Grid
   tagAll: string;
   searchPlaceholder: string;
   selectedCount: (n: number) => string;
@@ -109,6 +160,7 @@ export interface UiDictionary {
   fieldReadOnlyHtml: string;
   btnDeleteHost: string;
   btnCancel: string;
+  btnConfirm: string;
   btnSaveHost: string;
   errInvalidHostId: string;
   errInvalidPort: string;
@@ -128,6 +180,8 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     redactOnLabel: "🛡️ Redact ON",
     redactOffLabel: "🛡️ Redact OFF",
     redactSwitchTitle: "Automatically masks API keys, tokens, private keys, and passwords before sending output to AI",
+    sshDoctorBtn: "🔑 SSH Doctor",
+    exportReportBtn: "📊 Report",
     addHostBtn: "+ Add Host",
     probeAllBtn: "⚡ Probe Fleet",
     probingBtn: "⏳ Probing...",
@@ -137,9 +191,31 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     statTunnels: "Active Tunnels",
     statAudit: "Audit Entries",
     tabHosts: "Server Fleet",
+    tabFiles: "📁 Files",
+    tabSnippets: "⚡ Snippets",
+    tabSsl: "🔐 SSL Radar",
     tabTunnels: "SSH Tunnels",
     tabAudit: "Safety Audit Log",
     btnInspect: "🔎 Inspect",
+    filesHostLabel: "Host",
+    filesPathLabel: "Remote Directory Path",
+    filesBrowseBtn: "Browse",
+    filesUpBtn: "⬆ Up",
+    filesPreviewDiffBtn: "Preview Diff",
+    filesSaveBtn: "💾 Save (.fleetops.bak)",
+    filesCloseEditorBtn: "Close Editor",
+    filesEmptyHint: "Select a host and click Browse to explore remote directories and edit config files safely with Unified Diff preview.",
+    snippetsNewBtn: "+ Save Custom Snippet",
+    snippetsTargetLabel: "Target Scope",
+    snippetsAllHosts: "All Hosts",
+    snippetsRunBtn: "▶ Run",
+    snippetsDeleteBtn: "Delete",
+    snippetsModalTitle: "Save Custom Command Snippet",
+    sslDomainPlaceholder: "e.g. www.example.com or https://api.example.com:8443",
+    sslAddBtn: "+ Add Domain",
+    sslDiscoverBtn: "🔍 Auto-Discover from Nginx/Caddy",
+    sslProbeAllBtn: "⚡ Check Certificates",
+    sslEmptyHint: "Auto-discover domains from your remote web servers or add domains above to track HTTPS status and SSL certificate expiry.",
     tunnelHostLabel: "Target Host",
     tunnelLocalPort: "Local Port (127.0.0.1)",
     tunnelRemoteHost: "Remote Bind Host",
@@ -149,16 +225,33 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     tunnelCloseBtn: "Close",
     emptyTunnels: "No active SSH port-forwarding tunnels. Forward internal remote databases or dashboards safely to 127.0.0.1 above.",
     inspectTitle: (id) => `Host Deep Inspector: ${id}`,
-    inspectLoading: "Querying live containers, services, and sockets over SSH...",
+    inspectLoading: "Querying live host data over agentless SSH...",
     inspectTabContainers: "🐳 Containers",
     inspectTabServices: "⚙️ Services",
     inspectTabPorts: "🔌 Ports",
-    inspectTabSecurity: "🛡️ Security Baseline",
+    inspectTabFirewall: "🧱 Firewall",
+    inspectTabCron: "⏰ Cron & Timers",
+    inspectTabDisk: "🧹 Disk Cleanup",
+    inspectTabSecurity: "🛡️ Security",
     inspectRunSecurityBtn: "🛡️ Run Read-Only Security Scan",
     inspectScoreLabel: "Security Score",
-    btnAiContainerLogs: "AI Logs",
+    btnViewLogs: "📄 Logs",
+    btnRestart: "↻ Restart",
+    btnStart: "▶ Start",
+    btnStop: "⏹ Stop",
+    btnAiContainerLogs: "AI Diagnose",
     promptContainerLogs: (hostId, container) =>
       `Please inspect recent logs and container state for container "${container}" on remote Linux host ${hostId} and diagnose any warnings or errors.`,
+    diskAnalyzeBtn: "🔍 Scan Reclaimable Disk Space",
+    diskCleanSelectedBtn: "🧹 Clean Selected Categories",
+    cronRefreshBtn: "↻ Refresh",
+    cronAddUpdateBtn: "+ Save Managed Cron Job",
+    doctorModalTitle: "SSH Key Onboarding & Connection Doctor",
+    doctorGenKeyBtn: "🔑 Generate Dedicated Ed25519 Key",
+    doctorDiagnoseBtn: "🩺 Diagnose Host Connection",
+    reportModalTitle: "Exportable Fleet Health & Security Report",
+    reportCopyBtn: "📋 Copy Report",
+    reportDownloadBtn: "⬇ Download",
     tagAll: "All",
     searchPlaceholder: "Search host ID, IP, OS, tag...",
     selectedCount: (n) => `${n} host${n === 1 ? "" : "s"} selected`,
@@ -169,7 +262,7 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     attachedContextNotice: (n) => `Attached ${n} host(s) telemetry snapshot to your next chat message`,
     emptyFleetTitle: "No Remote Linux Servers Found Yet",
     emptyFleetDescHtml:
-      "Fleet Ops automatically discovers host aliases from <code>~/.ssh/config</code>. You can also click <strong>+ Add Host</strong> above to register server IPs, role tags (<code>web</code>, <code>db</code>, <code>gateway</code>), and read-only policies.",
+      "Fleet Ops automatically discovers host aliases from <code>~/.ssh/config</code>. You can also click <strong>+ Add Host</strong> or <strong>🔑 SSH Doctor</strong> above to onboard servers in seconds.",
     noMatchingHosts: "No hosts match the current filter.",
     statusIdle: "Not Probed",
     statusProbing: "⏳ Probing...",
@@ -219,6 +312,7 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
       "🔒 Enable <strong>Strict Read-Only Lock</strong> for this host (allows health probes & log reads only; blocks all writes)",
     btnDeleteHost: "Remove Host",
     btnCancel: "Cancel",
+    btnConfirm: "Confirm & Execute",
     btnSaveHost: "Save Host",
     errInvalidHostId:
       "Please enter a valid Host ID (letters, numbers, dots, underscores, and hyphens only).",
@@ -239,6 +333,8 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     redactOnLabel: "🛡️ 凭据脱敏开启",
     redactOffLabel: "🛡️ 凭据脱敏关闭",
     redactSwitchTitle: "在命令与文件输出进入大模型上下文前自动掩码 API Key、私钥与数据库密码",
+    sshDoctorBtn: "🔑 连接医生",
+    exportReportBtn: "📊 巡检报告",
     addHostBtn: "+ 添加主机",
     probeAllBtn: "⚡ 并发巡检",
     probingBtn: "⏳ 巡检中...",
@@ -248,9 +344,31 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     statTunnels: "活跃 SSH 隧道",
     statAudit: "安全审计记录",
     tabHosts: "服务器集群",
+    tabFiles: "📁 文件管理",
+    tabSnippets: "⚡ 快捷指令",
+    tabSsl: "🔐 证书雷达",
     tabTunnels: "SSH 端口隧道",
     tabAudit: "安全审计日志",
     btnInspect: "🔎 详情",
+    filesHostLabel: "目标主机",
+    filesPathLabel: "远程目录路径",
+    filesBrowseBtn: "浏览目录",
+    filesUpBtn: "⬆ 上级",
+    filesPreviewDiffBtn: "预览 Diff 差异",
+    filesSaveBtn: "💾 保存并自动备份",
+    filesCloseEditorBtn: "关闭编辑器",
+    filesEmptyHint: "选择主机并点击“浏览目录”，即可可视化查看远端文件、在线编辑配置并预览 Unified Diff 后安全保存。",
+    snippetsNewBtn: "+ 新建快捷指令",
+    snippetsTargetLabel: "执行范围",
+    snippetsAllHosts: "全部主机",
+    snippetsRunBtn: "▶ 一键执行",
+    snippetsDeleteBtn: "删除",
+    snippetsModalTitle: "保存自定义运维快捷指令",
+    sslDomainPlaceholder: "输入域名或 URL，如 www.example.com",
+    sslAddBtn: "+ 添加域名",
+    sslDiscoverBtn: "🔍 从 Nginx/Caddy 自动发现",
+    sslProbeAllBtn: "⚡ 立即检测证书",
+    sslEmptyHint: "支持从远程服务器 Nginx / 1Panel / Caddy 自动扫描站点域名，或手动添加域名监控 HTTPS 状态与证书剩余天数。",
     tunnelHostLabel: "目标主机",
     tunnelLocalPort: "本机端口 (127.0.0.1)",
     tunnelRemoteHost: "远端目标地址",
@@ -260,16 +378,33 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     tunnelCloseBtn: "关闭",
     emptyTunnels: "当前暂无活跃的 SSH 端口转发隧道。可在上方将远端内网数据库或面板安全映射至本机 127.0.0.1。",
     inspectTitle: (id) => `主机深度洞察：${id}`,
-    inspectLoading: "正在通过无侵入 SSH 采集容器、服务与监听端口...",
+    inspectLoading: "正在通过无侵入 SSH 采集主机数据...",
     inspectTabContainers: "🐳 容器",
     inspectTabServices: "⚙️ 系统服务",
     inspectTabPorts: "🔌 监听端口",
-    inspectTabSecurity: "🛡️ 安全基线体检",
+    inspectTabFirewall: "🧱 防火墙",
+    inspectTabCron: "⏰ 定时任务",
+    inspectTabDisk: "🧹 磁盘清理",
+    inspectTabSecurity: "🛡️ 安全基线",
     inspectRunSecurityBtn: "🛡️ 执行只读安全基线扫描",
     inspectScoreLabel: "安全基线得分",
-    btnAiContainerLogs: "AI 看日志",
+    btnViewLogs: "📄 日志",
+    btnRestart: "↻ 重启",
+    btnStart: "▶ 启动",
+    btnStop: "⏹ 停止",
+    btnAiContainerLogs: "AI 诊断",
     promptContainerLogs: (hostId, container) =>
       `请帮我查看并分析远程服务器 ${hostId} 上容器 "${container}" 的运行状态与近期日志，排查是否存在报错或重启隐患。`,
+    diskAnalyzeBtn: "🔍 扫描可安全释放空间",
+    diskCleanSelectedBtn: "🧹 清理勾选项",
+    cronRefreshBtn: "↻ 刷新",
+    cronAddUpdateBtn: "+ 保存受管定时任务",
+    doctorModalTitle: "SSH 免密引导与连接诊断医生",
+    doctorGenKeyBtn: "🔑 一键生成专用 Ed25519 密钥",
+    doctorDiagnoseBtn: "🩺 诊断主机连接故障",
+    reportModalTitle: "导出集群健康与安全巡检报告",
+    reportCopyBtn: "📋 复制内容",
+    reportDownloadBtn: "⬇ 下载文件",
     tagAll: "全部",
     searchPlaceholder: "搜索主机 ID / IP / 系统 / 标签...",
     selectedCount: (n) => `已选 ${n} 台主机`,
@@ -280,7 +415,7 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     attachedContextNotice: (n) => `已将 ${n} 台主机上下文附加到下一条对话消息`,
     emptyFleetTitle: "尚未发现远程 Linux 服务器",
     emptyFleetDescHtml:
-      "Fleet Ops 会自动读取本机 <code>~/.ssh/config</code> 中的主机别名；你也可以点击右上角 <strong>+ 添加主机</strong> 录入服务器 IP、角色标签（<code>web</code>/<code>db</code>/<code>gateway</code>）与只读策略。",
+      "Fleet Ops 会自动读取本机 <code>~/.ssh/config</code> 中的主机别名；你也可以点击右上角 <strong>+ 添加主机</strong> 或 <strong>🔑 连接医生</strong> 快速完成免密接入。",
     noMatchingHosts: "没有匹配当前筛选条件的主机。",
     statusIdle: "待巡检",
     statusProbing: "⏳ 探测中...",
@@ -330,6 +465,7 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
       "🔒 为该主机开启<strong>严格只读保护</strong>（仅允许巡检与日志读取，禁止任何写操作）",
     btnDeleteHost: "移除配置",
     btnCancel: "取消",
+    btnConfirm: "确认执行",
     btnSaveHost: "保存主机",
     errInvalidHostId: "请输入有效的主机标识（仅支持字母、数字、点、下划线和连字符）。",
     errInvalidPort: "SSH 端口必须在 1 到 65535 之间。",
@@ -349,6 +485,8 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     redactOnLabel: "🛡️ 秘匿マスク ON",
     redactOffLabel: "🛡️ 秘匿マスク OFF",
     redactSwitchTitle: "APIキー・秘密鍵・パスワードをAIコンテキスト送信前に自動マスクします",
+    sshDoctorBtn: "🔑 SSH 診断",
+    exportReportBtn: "📊 レポート",
     addHostBtn: "+ ホスト追加",
     probeAllBtn: "⚡ 一括点検",
     probingBtn: "⏳ 点検中...",
@@ -358,9 +496,31 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     statTunnels: "有効トンネル数",
     statAudit: "監査ログ件数",
     tabHosts: "サーバー一覧",
+    tabFiles: "📁 ファイル",
+    tabSnippets: "⚡ スニペット",
+    tabSsl: "🔐 SSL 監視",
     tabTunnels: "SSH トンネル",
     tabAudit: "安全監査ログ",
     btnInspect: "🔎 詳細",
+    filesHostLabel: "対象ホスト",
+    filesPathLabel: "リモートパス",
+    filesBrowseBtn: "開く",
+    filesUpBtn: "⬆ 上へ",
+    filesPreviewDiffBtn: "Diff プレビュー",
+    filesSaveBtn: "💾 バックアップ保存",
+    filesCloseEditorBtn: "閉じる",
+    filesEmptyHint: "ホストを選択して「開く」をクリックすると、ディレクトリの閲覧と Unified Diff 付き安全な設定編集が行えます。",
+    snippetsNewBtn: "+ スニペット保存",
+    snippetsTargetLabel: "実行対象",
+    snippetsAllHosts: "すべてのホスト",
+    snippetsRunBtn: "▶ 実行",
+    snippetsDeleteBtn: "削除",
+    snippetsModalTitle: "カスタムスニペットを保存",
+    sslDomainPlaceholder: "例: www.example.com",
+    sslAddBtn: "+ ドメイン追加",
+    sslDiscoverBtn: "🔍 Nginx/Caddy から自動検出",
+    sslProbeAllBtn: "⚡ 証明書チェック",
+    sslEmptyHint: "Nginx / Caddy からドメインを自動検出するか、ドメインを追加して SSL 証明書の有効期限を監視します。",
     tunnelHostLabel: "対象ホスト",
     tunnelLocalPort: "ローカルポート (127.0.0.1)",
     tunnelRemoteHost: "リモート接続先",
@@ -370,16 +530,33 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     tunnelCloseBtn: "切断",
     emptyTunnels: "有効な SSH ポート転送トンネルはありません。上のフォームから内部 DB や管理画面を 127.0.0.1 に安全に転送できます。",
     inspectTitle: (id) => `ホスト詳細インスペクタ: ${id}`,
-    inspectLoading: "SSH 経由でコンテナ・サービス・待受ポートを取得中...",
+    inspectLoading: "SSH 経由でホスト情報を取得中...",
     inspectTabContainers: "🐳 コンテナ",
     inspectTabServices: "⚙️ サービス",
-    inspectTabPorts: "🔌 待受ポート",
-    inspectTabSecurity: "🛡️ セキュリティ診断",
+    inspectTabPorts: "🔌 ポート",
+    inspectTabFirewall: "🧱 ファイアウォール",
+    inspectTabCron: "⏰ Cron / タイマー",
+    inspectTabDisk: "🧹 ディスク整理",
+    inspectTabSecurity: "🛡️ セキュリティ",
     inspectRunSecurityBtn: "🛡️ 読み取り専用セキュリティ診断を実行",
     inspectScoreLabel: "セキュリティスコア",
-    btnAiContainerLogs: "AI ログ解析",
+    btnViewLogs: "📄 ログ",
+    btnRestart: "↻ 再起動",
+    btnStart: "▶ 起動",
+    btnStop: "⏹ 停止",
+    btnAiContainerLogs: "AI 診断",
     promptContainerLogs: (hostId, container) =>
       `リモート Linux ホスト ${hostId} のコンテナ "${container}" の稼働状態と直近ログを確認し、エラーや異常がないか診断してください。`,
+    diskAnalyzeBtn: "🔍 解放可能な容量をスキャン",
+    diskCleanSelectedBtn: "🧹 選択項目をクリーンアップ",
+    cronRefreshBtn: "↻ 更新",
+    cronAddUpdateBtn: "+ Cron ジョブを保存",
+    doctorModalTitle: "SSH 鍵オンボーディング & 接続診断",
+    doctorGenKeyBtn: "🔑 専用 Ed25519 鍵を生成",
+    doctorDiagnoseBtn: "🩺 ホスト接続を診断",
+    reportModalTitle: "健全性・セキュリティ監査レポート出力",
+    reportCopyBtn: "📋 コピー",
+    reportDownloadBtn: "⬇ ダウンロード",
     tagAll: "すべて",
     searchPlaceholder: "ホスト ID / IP / OS / タグを検索...",
     selectedCount: (n) => `${n} 台選択中`,
@@ -390,7 +567,7 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     attachedContextNotice: (n) => `${n} 台のホスト情報を次のメッセージに添付しました`,
     emptyFleetTitle: "リモート Linux サーバーがまだ登録されていません",
     emptyFleetDescHtml:
-      "<code>~/.ssh/config</code> のホスト設定を自動検出します。右上の <strong>+ ホスト追加</strong> から IP・タグ（<code>web</code>, <code>db</code> 等）・読み取り専用設定を登録することもできます。",
+      "<code>~/.ssh/config</code> のホスト設定を自動検出します。右上の <strong>+ ホスト追加</strong> または <strong>🔑 SSH 診断</strong> から簡単にセットアップできます。",
     noMatchingHosts: "条件に一致するホストがありません。",
     statusIdle: "未点検",
     statusProbing: "⏳ 点検中...",
@@ -440,6 +617,7 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
       "🔒 このホストに<strong>厳格な読み取り専用ロック</strong>を有効化（点検・ログ閲覧のみ許可）",
     btnDeleteHost: "設定を削除",
     btnCancel: "キャンセル",
+    btnConfirm: "確認して実行",
     btnSaveHost: "保存",
     errInvalidHostId: "有効なホスト ID を入力してください（英数字、ドット、アンダースコア、ハイフンのみ）。",
     errInvalidPort: "SSH ポートは 1〜65535 の範囲で指定してください。",

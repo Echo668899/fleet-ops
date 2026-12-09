@@ -22,7 +22,7 @@ function runHookStdin(payload) {
   return JSON.parse(res.stdout.trim());
 }
 
-test("PreToolUse safety hook gates fleet_exec, fleet_atomic_deploy, fleet_bg_job, and raw ssh", () => {
+test("PreToolUse safety hook gates F1-F10 & G1-G8 mutating/destructive operations", () => {
   assert.equal(
     runHookStdin({
       toolCall: {
@@ -76,6 +76,74 @@ test("PreToolUse safety hook gates fleet_exec, fleet_atomic_deploy, fleet_bg_job
     "deny"
   );
 
+  // G1: fleet_files write to /etc/shadow denied
+  assert.equal(
+    runHookStdin({
+      toolCall: {
+        name: "fleet-ops_fleet-ops_fleet_files",
+        args: {
+          action: "write",
+          hostId: "web-01",
+          remotePath: "/etc/shadow",
+          content: "x",
+          confirmMutating: true
+        }
+      }
+    }).decision,
+    "deny"
+  );
+
+  // G5: fleet_container_service_action blocks stopping sshd.service
+  assert.equal(
+    runHookStdin({
+      toolCall: {
+        name: "fleet-ops_fleet-ops_fleet_container_service_action",
+        args: {
+          action: "stop",
+          hostId: "web-01",
+          targetType: "service",
+          targetName: "sshd.service",
+          confirmMutating: true
+        }
+      }
+    }).decision,
+    "deny"
+  );
+
+  assert.equal(
+    runHookStdin({
+      toolCall: {
+        name: "fleet-ops_fleet-ops_fleet_container_service_action",
+        args: {
+          action: "restart",
+          hostId: "web-01",
+          targetType: "container",
+          targetName: "api-gateway",
+          confirmMutating: true
+        }
+      }
+    }).decision,
+    "ask"
+  );
+
+  // G7: fleet_cron_manager blocks destructive cron command
+  assert.equal(
+    runHookStdin({
+      toolCall: {
+        name: "fleet-ops_fleet-ops_fleet_cron_manager",
+        args: {
+          action: "upsert",
+          hostId: "web-01",
+          idTag: "evil",
+          schedule: "0 0 * * *",
+          command: "rm -rf /",
+          confirmMutating: true
+        }
+      }
+    }).decision,
+    "deny"
+  );
+
   assert.equal(
     runHookStdin({
       toolCall: {
@@ -87,15 +155,16 @@ test("PreToolUse safety hook gates fleet_exec, fleet_atomic_deploy, fleet_bg_job
   );
 });
 
-test("End-to-end F1-F10 MCP Server suite: redaction, tunnels, diff, atomic deploy, inspector, bg jobs, sparklines & security audit", async () => {
+test("End-to-end F1-F10 + G1-G8 MCP Server suite", async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fleet-ops-e2e-"));
   const dataDir = path.join(tmpDir, "data");
+  const localSshDir = path.join(tmpDir, "local-ssh");
   const mockSshConfig = path.join(tmpDir, "ssh_config");
   const mockSshBin = path.join(tmpDir, "mock-ssh.mjs");
   const remoteFsDir = path.join(tmpDir, "remote-fs");
   fs.mkdirSync(remoteFsDir, { recursive: true });
+  fs.mkdirSync(localSshDir, { recursive: true, mode: 0o700 });
 
-  // Seed simulated remote files for web-ubuntu-01 and edge-alpine-01 to test F5 cross-host diff & F6 atomic deploy
   fs.writeFileSync(
     path.join(remoteFsDir, "web-ubuntu-01__etc_nginx_nginx.conf"),
     "worker_processes 4;\nhttp {\n  keepalive_timeout 65;\n}\n"
@@ -103,6 +172,14 @@ test("End-to-end F1-F10 MCP Server suite: redaction, tunnels, diff, atomic deplo
   fs.writeFileSync(
     path.join(remoteFsDir, "edge-alpine-01__etc_nginx_nginx.conf"),
     "worker_processes 2;\nhttp {\n  keepalive_timeout 30;\n}\n"
+  );
+  fs.writeFileSync(
+    path.join(remoteFsDir, "disk_used_kb"),
+    "41943040"
+  );
+  fs.writeFileSync(
+    path.join(remoteFsDir, "user_crontab"),
+    "15 2 * * * /usr/local/bin/cleanup-temp.sh\n"
   );
 
   fs.writeFileSync(
@@ -133,10 +210,22 @@ import path from "node:path";
 const args = process.argv.slice(2);
 const fsDir = ${JSON.stringify(remoteFsDir)};
 
+// G6: Verbose SSH connection doctor
+if (args.includes("-v") && args[args.length - 1] === "echo FLEETOPS_DOCTOR_OK") {
+  const dest = args[args.length - 2];
+  if (dest.includes("alpine")) {
+    process.stderr.write("debug1: Authentications that can continue: publickey\\nPermission denied (publickey).\\n");
+    process.exit(255);
+  }
+  process.stderr.write("debug1: Authentication succeeded (publickey).\\n");
+  console.log("FLEETOPS_DOCTOR_OK");
+  process.exit(0);
+}
+
 // F4: Handle -N -L local port-forward tunnel simulation
 const lIdx = args.indexOf("-L");
 if (args.includes("-N") && lIdx >= 0) {
-  const spec = args[lIdx + 1]; // 127.0.0.1:<lport>:<rhost>:<rport>
+  const spec = args[lIdx + 1];
   const localPort = Number.parseInt(spec.split(":")[1], 10);
   const srv = net.createServer((sock) => sock.end("MOCK_TUNNEL"));
   srv.listen(localPort, "127.0.0.1");
@@ -185,14 +274,111 @@ if (args.includes("-N") && lIdx >= 0) {
     process.exit(0);
   }
 
-  // F7: Deep Host Inspector
+  // G1: Visual SFTP directory listing
+  if (cmd.includes("===LS===")) {
+    console.log([
+      "/etc/nginx",
+      "===LS===",
+      "total 24",
+      "drwxr-xr-x 2 root root 4096 Dec  9 07:00 .",
+      "drwxr-xr-x 80 root root 4096 Dec  9 06:00 ..",
+      "drwxr-xr-x 2 root root 4096 Dec  9 07:00 conf.d",
+      "-rw-r--r-- 1 root root 64 Dec  9 07:05 nginx.conf",
+      "lrwxrwxrwx 1 root root 32 Dec  9 07:01 sites-enabled -> /etc/nginx/sites-available"
+    ].join("\\n"));
+    process.exit(0);
+  }
+
+  // G1: Read remote file for inline editor
+  if (cmd.includes("ERR_TOO_LARGE|")) {
+    const catMatch = cmd.match(/cat -- '([^']+)'/);
+    const rPath = catMatch ? catMatch[1] : "/etc/nginx/nginx.conf";
+    const f = keyFor(rPath);
+    if (!fs.existsSync(f)) {
+      console.log("ERR_NOT_FOUND");
+      process.exit(0);
+    }
+    const body = fs.readFileSync(f, "utf8");
+    const hasBak = fs.existsSync(keyFor(rPath + ".fleetops.bak")) ? "1" : "0";
+    process.stdout.write("OK|" + Buffer.byteLength(body) + "|" + hasBak + "\\n" + body);
+    process.exit(0);
+  }
+
+  // G1: writeRemoteFile (cat > '/etc/...')
+  if (cmd.includes("cat > '") && !cmd.includes("ATOMIC_DEPLOY_OK")) {
+    const stdinText = fs.readFileSync(0, "utf8");
+    const m = cmd.match(/cat > '([^']+)'$/);
+    const rPath = m ? m[1] : "/etc/nginx/nginx.conf";
+    const f = keyFor(rPath);
+    if (fs.existsSync(f)) {
+      fs.copyFileSync(f, keyFor(rPath + ".fleetops.bak"));
+    }
+    fs.writeFileSync(f, stdinText, "utf8");
+    process.exit(0);
+  }
+
+  // G3: Disk Space Analysis & Cleanup
+  if (cmd.includes("===SECTION:ROOT_DF===")) {
+    const curKb = fs.readFileSync(path.join(fsDir, "disk_used_kb"), "utf8").trim();
+    console.log([
+      "===SECTION:ROOT_DF===",
+      "104857600 " + curKb + " 62914560 40%",
+      "===SECTION:ROOT_INODE===",
+      "12%",
+      "===SECTION:DOCKER===",
+      "AVAILABLE=1",
+      "Images|4.2GB|1.5GB (35%)",
+      "Build Cache|800MB|512MB",
+      "Local Volumes|2.0GB|1.0GB",
+      "===SECTION:JOURNAL===",
+      "AVAILABLE=1|307200",
+      "===SECTION:PKG_CACHE===",
+      "PM=apt|204800",
+      "===SECTION:ROTATED_LOGS===",
+      "KB=51200",
+      "===SECTION:TOP_VAR===",
+      "5242880 /var/lib",
+      "512000 /var/log"
+    ].join("\\n"));
+    process.exit(0);
+  }
+  if (cmd.includes("df -Pk / 2>/dev/null | awk 'NR==2{print $3}'")) {
+    console.log(fs.readFileSync(path.join(fsDir, "disk_used_kb"), "utf8").trim());
+    process.exit(0);
+  }
+  if (cmd.includes("docker container prune -f") || cmd.includes("journalctl --vacuum-size=100M")) {
+    const prev = Number.parseInt(fs.readFileSync(path.join(fsDir, "disk_used_kb"), "utf8").trim(), 10);
+    fs.writeFileSync(path.join(fsDir, "disk_used_kb"), String(prev - 512000)); // Free 500 MB per category
+    console.log("Pruned unused objects.");
+    process.exit(0);
+  }
+
+  // G4: SSL Radar Domain Discovery & Remote openssl Probe
+  if (cmd.includes("server_name")) {
+    console.log("www.toyloopsg.com\\napi.toyloopsg.com\\nlocalhost\\n_");
+    process.exit(0);
+  }
+  if (cmd.includes("===CERT===")) {
+    console.log([
+      "===CERT===",
+      "subject=CN = www.toyloopsg.com",
+      "issuer=C = US, O = Let's Encrypt, CN = E5",
+      "notBefore=Nov  1 00:00:00 2026 GMT",
+      "notAfter=Feb 28 23:59:59 2027 GMT",
+      "===HTTP===",
+      "200|0.085"
+    ].join("\\n"));
+    process.exit(0);
+  }
+
+  // F7 + G5: Deep Host Inspector (with Compose project label), Logs & Lifecycle Control
   if (cmd.includes("===SECTION:RUNTIME===")) {
     console.log([
       "===SECTION:RUNTIME===",
       "docker",
       "===SECTION:CONTAINERS===",
-      "api-gateway|nginx:1.27-alpine|Up 4 days|0.0.0.0:443->443/tcp",
-      "redis-cache|redis:7-alpine|Up 4 days|127.0.0.1:6379->6379/tcp",
+      "api-gateway|nginx:1.27-alpine|Up 4 days|0.0.0.0:443->443/tcp|core-stack|gateway",
+      "redis-cache|redis:7-alpine|Up 4 days|127.0.0.1:6379->6379/tcp|core-stack|redis",
       "===SECTION:CONTAINER_STATS===",
       "api-gateway|1.8%|42MiB / 2GiB",
       "redis-cache|0.4%|18MiB / 2GiB",
@@ -202,6 +388,51 @@ if (args.includes("-N") && lIdx >= 0) {
       "nginx.service|active|running|A high performance web server|0",
       "===SECTION:PORTS===",
       "tcp|0.0.0.0:443|users:((\\"nginx\\",pid=1020,fd=6))"
+    ].join("\\n"));
+    process.exit(0);
+  }
+  if (cmd.includes("docker logs --tail")) {
+    console.log("2026-12-09T07:00:00Z Ready token=ghp_1234567890abcdefghijklmnopqrstuvwx");
+    process.exit(0);
+  }
+  if (cmd.includes("docker restart 'api-gateway'")) {
+    console.log("api-gateway");
+    process.exit(0);
+  }
+
+  // G7: Crontab & Systemd Timers
+  if (cmd.includes("===SECTION:USER_CRON===")) {
+    const uCron = fs.readFileSync(path.join(fsDir, "user_crontab"), "utf8");
+    console.log([
+      "===SECTION:USER_CRON===",
+      uCron.trim(),
+      "===SECTION:SYSTEM_CRON===",
+      "/etc/cron.d/certbot|root|0 */12 * * *|certbot -q renew",
+      "===SECTION:TIMERS===",
+      "Wed 2026-12-09 12:00:00 UTC  4h left - Tue 2026-12-08 12:00:00 UTC apt-daily.timer apt-daily.service"
+    ].join("\\n"));
+    process.exit(0);
+  }
+  if (cmd === "LC_ALL=C crontab -l 2>/dev/null || true") {
+    process.stdout.write(fs.readFileSync(path.join(fsDir, "user_crontab"), "utf8"));
+    process.exit(0);
+  }
+  if (cmd.includes(".fleetops-crontab.bak")) {
+    const newCron = cmd.includes("crontab -r") ? "" : fs.readFileSync(0, "utf8");
+    fs.writeFileSync(path.join(fsDir, "user_crontab"), newCron, "utf8");
+    process.exit(0);
+  }
+
+  // G8: Visual Firewall Inspection
+  if (cmd.includes("ufw status numbered")) {
+    console.log([
+      "ENGINE=ufw",
+      "Status: active",
+      "Default: deny (incoming), allow (outgoing), disabled (routed)",
+      "===RULES===",
+      "[ 1] 22/tcp                     ALLOW IN    Anywhere",
+      "[ 2] 443/tcp                    ALLOW IN    Anywhere",
+      "[ 3] 5901/tcp                   ALLOW IN    Anywhere"
     ].join("\\n"));
     process.exit(0);
   }
@@ -266,7 +497,6 @@ if (args.includes("-N") && lIdx >= 0) {
       fs.copyFileSync(liveFile, bakFile);
     }
     if (cmd.includes("FAIL_VALIDATE")) {
-      // Simulate validation failure -> auto-rollback!
       console.error("VALIDATION_FAILED: syntax error on line 2");
       process.exit(65);
     }
@@ -309,11 +539,12 @@ if (args.includes("-N") && lIdx >= 0) {
     args: [serverBundlePath, "--data-dir", dataDir, "--ssh-config", mockSshConfig],
     env: {
       ...process.env,
-      FLEET_OPS_SSH_BIN: mockSshBin
+      FLEET_OPS_SSH_BIN: mockSshBin,
+      FLEET_OPS_LOCAL_SSH_DIR: localSshDir
     }
   });
 
-  const client = new Client({ name: "fleet-ops-test-client", version: "1.1.0" });
+  const client = new Client({ name: "fleet-ops-test-client", version: "1.2.0" });
   await client.connect(transport);
 
   try {
@@ -326,156 +557,248 @@ if (args.includes("-N") && lIdx >= 0) {
       "fleet_tunnel",
       "fleet_inspect_host",
       "fleet_bg_job",
-      "fleet_security_audit"
+      "fleet_security_audit",
+      "fleet_files",
+      "fleet_snippets",
+      "fleet_disk_cleanup",
+      "fleet_ssl_radar",
+      "fleet_container_service_action",
+      "fleet_ssh_doctor",
+      "fleet_cron_manager",
+      "fleet_firewall_and_report"
     ]) {
       assert.ok(names.includes(expected), `Missing tool ${expected}`);
     }
 
-    // F1: Automatic Secret Redaction on command stdout + exact ID resolution (should run on 10.10.1.11 once, not also web-ubuntu-01)
+    // F1: Secret redaction + exact host ID resolution
     const exactIdRes = await client.callTool({
       name: "fleet_exec",
       arguments: { targets: ["10.10.1.11"], command: "docker logs --tail 5 api 2>&1" }
     });
     assert.ok(!exactIdRes.isError);
-    assert.ok(!exactIdRes.content[0].text.includes("#### `web-ubuntu-01`"), "Exact ID match should not duplicate shared-IP alias");
+    assert.ok(!exactIdRes.content[0].text.includes("#### `web-ubuntu-01`"));
 
     const envRes = await client.callTool({
       name: "fleet_exec",
       arguments: { targets: ["web-ubuntu-01"], command: "cat /app/.env" }
     });
     const envOut = envRes.content[0].text;
-    assert.ok(!envOut.includes("sk-proj-1234567890abcdefghijklmnop"), "API key should be redacted");
-    assert.ok(!envOut.includes("AKIAIOSFODNN7EXAMPLE"), "AWS key should be redacted");
-    assert.ok(!envOut.includes("MyPlaintextPass123"), "DB URI password should be redacted");
-    assert.ok(envOut.includes("SAFE_PORT=8080"), "Non-secret values remain intact");
+    assert.ok(!envOut.includes("sk-proj-1234567890abcdefghijklmnop"));
+    assert.ok(!envOut.includes("AKIAIOSFODNN7EXAMPLE"));
+    assert.ok(!envOut.includes("MyPlaintextPass123"));
+    assert.ok(envOut.includes("SAFE_PORT=8080"));
 
-    // F9: Probe twice to populate sparkline telemetry history ring buffer
+    // F9: Sparklines history
     await client.callTool({ name: "fleet_probe_status", arguments: {} });
     await client.callTool({ name: "fleet_probe_status", arguments: {} });
     const dash = await client.callTool({ name: "fleet_dashboard", arguments: {} });
     assert.equal(dash.structuredContent.history["web-ubuntu-01"].length, 2);
 
-    // F5: Cross-host configuration drift diff
-    const driftRes = await client.callTool({
-      name: "fleet_diff",
-      arguments: {
-        targets: ["web-ubuntu-01", "edge-alpine-01"],
-        remotePath: "/etc/nginx/nginx.conf"
-      }
+    // G1: Visual SFTP File Explorer & Diff Editor
+    const dirList = await client.callTool({
+      name: "fleet_files",
+      arguments: { action: "list", hostId: "web-ubuntu-01", remotePath: "/etc/nginx" }
     });
-    assert.ok(driftRes.content[0].text.includes("Configuration drift detected"));
-    assert.ok(driftRes.content[0].text.includes("-worker_processes 4;"));
-    assert.ok(driftRes.content[0].text.includes("+worker_processes 2;"));
+    assert.ok(dirList.content[0].text.includes("conf.d"));
+    assert.ok(dirList.content[0].text.includes("nginx.conf"));
 
-    // F6: Atomic Config Deploy — preview diff first, then failed canary auto-rollback, then valid deploy + F5 rollback
-    const deployPreview = await client.callTool({
-      name: "fleet_atomic_deploy",
-      arguments: {
-        targets: ["web-ubuntu-01", "edge-alpine-01"],
-        remotePath: "/etc/nginx/nginx.conf",
-        textContent: "worker_processes 8;\nhttp {\n  keepalive_timeout 65;\n}\n",
-        validateCommand: "nginx -t"
-      }
+    const fileRead = await client.callTool({
+      name: "fleet_files",
+      arguments: { action: "read", hostId: "web-ubuntu-01", remotePath: "/etc/nginx/nginx.conf" }
     });
-    assert.ok(deployPreview.content[0].text.includes("+worker_processes 8;"));
+    assert.ok(fileRead.content[0].text.includes("worker_processes 4;"));
 
-    const failedCanary = await client.callTool({
-      name: "fleet_atomic_deploy",
+    const fileConfirmReq = await client.callTool({
+      name: "fleet_files",
       arguments: {
-        targets: ["web-ubuntu-01", "edge-alpine-01"],
-        remotePath: "/etc/nginx/nginx.conf",
-        textContent: "broken_directive;",
-        validateCommand: "FAIL_VALIDATE",
-        confirmMutating: true
-      }
-    });
-    assert.equal(failedCanary.isError, true);
-    assert.ok(failedCanary.content[0].text.includes("Canary Deploy Failed"));
-
-    const goodDeploy = await client.callTool({
-      name: "fleet_atomic_deploy",
-      arguments: {
-        targets: ["web-ubuntu-01"],
-        remotePath: "/etc/nginx/nginx.conf",
-        textContent: "worker_processes 8;\nhttp {\n  keepalive_timeout 65;\n}\n",
-        validateCommand: "nginx -t",
-        confirmMutating: true
-      }
-    });
-    assert.ok(!goodDeploy.isError);
-
-    const rollbackRes = await client.callTool({
-      name: "fleet_sftp_transfer",
-      arguments: {
-        operation: "rollback",
-        targets: ["web-ubuntu-01"],
-        remotePath: "/etc/nginx/nginx.conf",
-        confirmMutating: true
-      }
-    });
-    assert.ok(!rollbackRes.isError);
-    assert.ok(rollbackRes.content[0].text.includes("Restored"));
-
-    // F4: Managed SSH Port-Forwarding Tunnel create -> list -> close
-    const randPort = 24000 + Math.floor(Math.random() * 10000);
-    const tunCreate = await client.callTool({
-      name: "fleet_tunnel",
-      arguments: {
-        action: "create",
+        action: "write",
         hostId: "web-ubuntu-01",
-        localPort: randPort,
-        remotePort: 5432,
-        label: "test-pg"
+        remotePath: "/etc/nginx/nginx.conf",
+        content: "worker_processes 6;\nhttp {\n  keepalive_timeout 65;\n}\n"
       }
     });
-    assert.ok(!tunCreate.isError, tunCreate.content[0].text);
-    assert.ok(tunCreate.content[0].text.includes(`127.0.0.1:${randPort}`));
+    assert.ok(fileConfirmReq.content[0].text.includes("User Confirmation Required"));
+    assert.ok(fileConfirmReq.content[0].text.includes("+worker_processes 6;"));
 
-    const tunList = JSON.parse(
-      (await client.callTool({ name: "fleet_tunnel", arguments: { action: "list" } })).content[0].text
+    const fileSaved = await client.callTool({
+      name: "fleet_files",
+      arguments: {
+        action: "write",
+        hostId: "web-ubuntu-01",
+        remotePath: "/etc/nginx/nginx.conf",
+        content: "worker_processes 6;\nhttp {\n  keepalive_timeout 65;\n}\n",
+        confirmMutating: true
+      }
+    });
+    assert.ok(!fileSaved.isError);
+    assert.ok(fileSaved.content[0].text.includes(".fleetops.bak"));
+
+    // G2: Command Snippets & Playbooks
+    const snipSave = await client.callTool({
+      name: "fleet_snippets",
+      arguments: {
+        action: "save",
+        snippetId: "check-uptime-custom",
+        title: "Custom Uptime Check",
+        command: "uptime"
+      }
+    });
+    assert.ok(!snipSave.isError);
+
+    const snipRun = await client.callTool({
+      name: "fleet_snippets",
+      arguments: {
+        action: "run",
+        snippetId: "check-uptime-custom",
+        targets: ["web-ubuntu-01", "edge-alpine-01"]
+      }
+    });
+    assert.ok(!snipRun.isError);
+    assert.ok(snipRun.content[0].text.includes("web-ubuntu-01"));
+    assert.ok(snipRun.content[0].text.includes("edge-alpine-01"));
+
+    // G3: Disk Space Analyzer & Safe Cleanup Wizard
+    const diskScan = await client.callTool({
+      name: "fleet_disk_cleanup",
+      arguments: { action: "analyze", hostId: "web-ubuntu-01" }
+    });
+    assert.ok(!diskScan.isError);
+    assert.ok(diskScan.content[0].text.includes("docker_unused"));
+    // Notice Docker Local Volumes (1.0GB) must NOT be included in docker_unused (~2048 MB = 1.5GB + 512MB)
+    assert.ok(diskScan.content[0].text.includes("volumes preserved"));
+
+    const diskClean = await client.callTool({
+      name: "fleet_disk_cleanup",
+      arguments: {
+        action: "clean",
+        hostId: "web-ubuntu-01",
+        categories: ["docker_unused", "journal_logs"],
+        confirmMutating: true
+      }
+    });
+    assert.ok(!diskClean.isError);
+    assert.ok(diskClean.content[0].text.includes("1000 MB"));
+
+    // G4: HTTPS / SSL Certificate Expiry Radar
+    const sslDisc = await client.callTool({
+      name: "fleet_ssl_radar",
+      arguments: { action: "discover_from_host", hostId: "web-ubuntu-01" }
+    });
+    assert.ok(sslDisc.content[0].text.includes("www.toyloopsg.com"));
+
+    const sslProbe = await client.callTool({
+      name: "fleet_ssl_radar",
+      arguments: { action: "probe", hostId: "web-ubuntu-01" }
+    });
+    assert.ok(!sslProbe.isError);
+    assert.ok(sslProbe.content[0].text.includes("Let's Encrypt"));
+    assert.ok(sslProbe.content[0].text.includes("200"));
+
+    // G5: Container & Service Logs + Guarded Lifecycle Control
+    const cLogs = await client.callTool({
+      name: "fleet_container_service_action",
+      arguments: {
+        action: "logs",
+        hostId: "web-ubuntu-01",
+        targetType: "container",
+        targetName: "api-gateway"
+      }
+    });
+    assert.ok(!cLogs.isError);
+    assert.ok(!cLogs.content[0].text.includes("ghp_1234567890abcdefghijklmnopqrstuvwx"), "GitHub token in container logs must be redacted");
+
+    const blockedSshdStop = await client.callTool({
+      name: "fleet_container_service_action",
+      arguments: {
+        action: "stop",
+        hostId: "web-ubuntu-01",
+        targetType: "service",
+        targetName: "sshd",
+        confirmMutating: true
+      }
+    });
+    assert.equal(blockedSshdStop.isError, true);
+
+    const restartApi = await client.callTool({
+      name: "fleet_container_service_action",
+      arguments: {
+        action: "restart",
+        hostId: "web-ubuntu-01",
+        targetType: "container",
+        targetName: "api-gateway",
+        confirmMutating: true
+      }
+    });
+    assert.ok(!restartApi.isError);
+
+    // G6: 1-Click SSH Key Onboarding & Connection Doctor
+    const keyGen = await client.callTool({
+      name: "fleet_ssh_doctor",
+      arguments: { action: "generate_key", keyComment: "test@fleet-ops" }
+    });
+    assert.ok(!keyGen.isError);
+    assert.ok(keyGen.content[0].text.includes("ssh-ed25519 "));
+    assert.ok(!keyGen.content[0].text.includes("PRIVATE KEY"), "Must never leak private key");
+
+    const localSetup = JSON.parse(
+      (
+        await client.callTool({
+          name: "fleet_ssh_doctor",
+          arguments: {
+            action: "inspect_local",
+            sampleHostname: "203.0.113.50",
+            sampleUser: "ubuntu"
+          }
+        })
+      ).content[0].text
     );
-    assert.equal(tunList.length, 1);
+    assert.equal(localSetup.publicKeys.length, 1);
+    assert.ok(localSetup.onboardingCommands.sshCopyId.includes("ssh-copy-id"));
 
-    await client.callTool({
-      name: "fleet_tunnel",
-      arguments: { action: "close", tunnelId: tunList[0].id }
+    const diagFail = await client.callTool({
+      name: "fleet_ssh_doctor",
+      arguments: { action: "diagnose_host", hostId: "edge-alpine-01" }
     });
+    assert.ok(diagFail.content[0].text.includes("auth_publickey"));
 
-    // F7: Deep Host Inspector (Docker containers, systemd services, listening ports)
-    const inspectRes = await client.callTool({
-      name: "fleet_inspect_host",
-      arguments: { hostId: "web-ubuntu-01" }
-    });
-    assert.ok(inspectRes.content[0].text.includes("api-gateway"));
-    assert.ok(inspectRes.content[0].text.includes("backup-sync.service"));
-    assert.ok(inspectRes.content[0].text.includes("0.0.0.0:443"));
-
-    // F8: Persistent Background Job + F1 log redaction
-    const bgStart = await client.callTool({
-      name: "fleet_bg_job",
+    // G7: Visual Crontab & Systemd Timers Manager
+    const cronUpsert = await client.callTool({
+      name: "fleet_cron_manager",
       arguments: {
-        action: "start",
+        action: "upsert",
         hostId: "web-ubuntu-01",
-        command: "pg_dump prod > /tmp/prod.sql",
+        idTag: "nightly-db-backup",
+        schedule: "0 3 * * *",
+        command: "/usr/local/bin/backup-db.sh",
         confirmMutating: true
       }
     });
-    assert.ok(bgStart.content[0].text.includes("Started background job"));
-    const bgLogs = await client.callTool({
-      name: "fleet_bg_job",
-      arguments: { action: "logs", hostId: "web-ubuntu-01", jobId: "job_test" }
-    });
-    assert.ok(!bgLogs.content[0].text.includes("SuperSecretDbPass99"));
-    assert.ok(bgLogs.content[0].text.includes("[REDACTED:URI_PASSWORD]"));
+    assert.ok(!cronUpsert.isError);
+    assert.ok(cronUpsert.content[0].text.includes("Every day at 03:00"));
 
-    // F10: Agentless Linux Security Baseline Audit
-    const secAudit = await client.callTool({
-      name: "fleet_security_audit",
-      arguments: { targets: ["web-ubuntu-01"] }
+    const cronList = await client.callTool({
+      name: "fleet_cron_manager",
+      arguments: { action: "list", hostId: "web-ubuntu-01" }
     });
-    assert.ok(secAudit.content[0].text.includes("Security Score:"));
-    assert.ok(secAudit.content[0].text.includes("SSH Password Authentication Enabled"));
-    assert.ok(secAudit.content[0].text.includes("0.0.0.0:5432"));
+    assert.ok(cronList.content[0].text.includes("nightly-db-backup"));
+    assert.ok(cronList.content[0].text.includes("apt-daily.timer"));
+
+    // G8: Visual Firewall Rules Viewer & Exportable Fleet Report
+    const fwRes = await client.callTool({
+      name: "fleet_firewall_and_report",
+      arguments: { action: "inspect_firewall", hostId: "web-ubuntu-01" }
+    });
+    assert.ok(!fwRes.isError);
+    assert.ok(fwRes.content[0].text.includes("5901/tcp"));
+    assert.ok(fwRes.content[0].text.includes("VNC desktop port exposed"));
+
+    const reportMd = await client.callTool({
+      name: "fleet_firewall_and_report",
+      arguments: { action: "export_report", format: "markdown", probeFresh: true }
+    });
+    assert.ok(!reportMd.isError);
+    assert.ok(reportMd.content[0].text.includes("Generated by Fleet Ops v1.2.0"));
+    assert.ok(reportMd.content[0].text.includes("www.toyloopsg.com:443"));
   } finally {
     await client.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });

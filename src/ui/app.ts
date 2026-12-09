@@ -85,6 +85,43 @@ interface ManagedTunnel {
   lastError?: string;
 }
 
+interface CommandSnippet {
+  id: string;
+  title: string;
+  description: string;
+  command: string;
+  category: "system" | "network" | "docker" | "logs" | "custom";
+  defaultTag?: string;
+  builtIn: boolean;
+  safetyTier: "SAFE_READ" | "MUTATING_CONFIRM" | "CRITICAL_BLOCKED";
+}
+
+interface MonitoredSslEndpoint {
+  id: string;
+  domain: string;
+  port: number;
+  path: string;
+  viaHostId?: string;
+  source: "manual" | "discovered";
+}
+
+interface SslProbeResult {
+  id: string;
+  domain: string;
+  port: number;
+  path: string;
+  viaHostId?: string;
+  checkedAt: string;
+  ok: boolean;
+  httpStatus: number | null;
+  latencyMs: number;
+  issuer?: string;
+  validTo?: string;
+  daysRemaining: number | null;
+  level: "healthy" | "warning" | "critical" | "error";
+  error?: string;
+}
+
 interface AuditLogEntry {
   timestamp: string;
   action: string;
@@ -109,6 +146,7 @@ interface HostDeepInspection {
     ports: string;
     cpuPercent?: string;
     memUsage?: string;
+    composeProject?: string;
   }>;
   initSystem: string;
   services: Array<{
@@ -141,6 +179,88 @@ interface HostSecurityAuditReport {
   publicPorts: string[];
 }
 
+interface RemoteDirectoryListing {
+  hostId: string;
+  dirPath: string;
+  ok: boolean;
+  error?: string;
+  entries: Array<{
+    name: string;
+    path: string;
+    type: "dir" | "file" | "link" | "other";
+    sizeBytes: number;
+    permissions: string;
+    owner: string;
+    mtime: string;
+  }>;
+}
+
+interface HostDiskAnalysis {
+  hostId: string;
+  ok: boolean;
+  error?: string;
+  rootTotalGb: number;
+  rootUsedGb: number;
+  rootAvailGb: number;
+  rootPercent: number;
+  inodePercent: number;
+  totalEstimatedReclaimableMb: number;
+  categories: Array<{
+    id: "docker_unused" | "journal_logs" | "pkg_cache" | "rotated_logs";
+    label: string;
+    available: boolean;
+    reclaimableMb: number;
+    detail: string;
+    commandPreview: string;
+  }>;
+  topVarDirs: Array<{ path: string; sizeMb: number }>;
+}
+
+interface HostCronAndTimersReport {
+  hostId: string;
+  ok: boolean;
+  error?: string;
+  userCronJobs: Array<{
+    id: string;
+    managedTag?: string;
+    schedule: string;
+    humanSchedule: string;
+    command: string;
+  }>;
+  systemCronJobs: Array<{
+    id: string;
+    sourceFile: string;
+    runAsUser?: string;
+    schedule: string;
+    humanSchedule: string;
+    command: string;
+  }>;
+  systemdTimers: Array<{
+    unit: string;
+    activates: string;
+    nextRun: string;
+  }>;
+}
+
+interface HostFirewallReport {
+  hostId: string;
+  ok: boolean;
+  error?: string;
+  engine: string;
+  active: boolean;
+  defaultIncomingPolicy: string;
+  riskyRuleCount: number;
+  rules: Array<{
+    num?: number;
+    target: string;
+    action: string;
+    direction: string;
+    source: string;
+    risky: boolean;
+    riskReason?: string;
+  }>;
+}
+
 interface DashboardPayload {
   generatedAt: string;
   locale?: SupportedLocale;
@@ -151,10 +271,90 @@ interface DashboardPayload {
   telemetry: Record<string, HostTelemetry>;
   history?: Record<string, TelemetryHistoryPoint[]>;
   tunnels?: ManagedTunnel[];
+  snippets?: CommandSnippet[];
+  sslEndpoints?: MonitoredSslEndpoint[];
+  sslResults?: Record<string, SslProbeResult>;
   recentAudit: AuditLogEntry[];
   activeFilterTag?: string | null;
   hostInspection?: HostDeepInspection;
   securityReport?: HostSecurityAuditReport;
+  fileListing?: RemoteDirectoryListing;
+  fileRead?: {
+    hostId: string;
+    filePath: string;
+    ok: boolean;
+    error?: string;
+    sizeBytes?: number;
+    content?: string;
+  };
+  fileDiff?: {
+    filePath: string;
+    identical: boolean;
+    added: number;
+    removed: number;
+    diff: string;
+  };
+  snippetRunResult?: {
+    snippetId: string;
+    title: string;
+    command: string;
+    results: Array<{
+      hostId: string;
+      ok: boolean;
+      exitCode: number | null;
+      durationMs: number;
+      output: string;
+    }>;
+  };
+  diskAnalysis?: HostDiskAnalysis;
+  diskCleanupResult?: {
+    hostId: string;
+    freedMb: number;
+    categoriesCleaned: string[];
+  };
+  targetLogs?: {
+    hostId: string;
+    targetType: "container" | "service";
+    targetName: string;
+    ok: boolean;
+    logs: string;
+    error?: string;
+  };
+  sshDoctorLocal?: {
+    sshDir: string;
+    sshDirPermissionsSafe: boolean;
+    agentAvailable: boolean;
+    agentLoadedCount: number;
+    publicKeys: Array<{
+      name: string;
+      publicKeyPath: string;
+      privateKeyPermissionsSafe: boolean;
+      keyType: string;
+      publicKeyText: string;
+    }>;
+    onboardingCommands?: {
+      sshCopyId: string;
+      manualInstall: string;
+      sshConfigBlock: string;
+    };
+  };
+  sshDoctorDiagnosis?: {
+    hostId: string;
+    hostname: string;
+    port: number;
+    ok: boolean;
+    category: string;
+    summary: string;
+    suggestedFixes: string[];
+    diagnosticExcerpt: string;
+  };
+  cronReport?: HostCronAndTimersReport;
+  firewallReport?: HostFirewallReport;
+  exportedReport?: {
+    format: "markdown" | "html";
+    filename: string;
+    content: string;
+  };
 }
 
 const DEFAULT_THRESH: AlertThresholds = {
@@ -166,25 +366,18 @@ const DEFAULT_THRESH: AlertThresholds = {
   diskCrit: 90
 };
 
-const state: {
-  locale: SupportedLocale;
-  userManuallyPickedLocale: boolean;
-  payload: DashboardPayload;
-  activeTab: "hosts" | "tunnels" | "audit";
-  selectedTag: string;
-  searchQuery: string;
-  selectedHosts: Set<string>;
-  probingHosts: Set<string>;
-  canMessage: boolean;
-  canUpdateContext: boolean;
-  editingHostId: string | null;
-  inspectingHostId: string | null;
-  inspectSubTab: "containers" | "services" | "ports" | "security";
-  inspectLoading: boolean;
-  inspections: Record<string, HostDeepInspection>;
-  securityReports: Record<string, HostSecurityAuditReport>;
-} = {
-  locale: DEFAULT_LOCALE,
+type MainTab = "hosts" | "files" | "snippets" | "ssl" | "tunnels" | "audit";
+type InspectSubTab =
+  | "containers"
+  | "services"
+  | "ports"
+  | "firewall"
+  | "cron"
+  | "disk"
+  | "security";
+
+const state = {
+  locale: DEFAULT_LOCALE as SupportedLocale,
   userManuallyPickedLocale: false,
   payload: {
     generatedAt: "",
@@ -196,24 +389,45 @@ const state: {
     telemetry: {},
     history: {},
     tunnels: [],
+    snippets: [],
+    sslEndpoints: [],
+    sslResults: {},
     recentAudit: []
-  },
-  activeTab: "hosts",
+  } as DashboardPayload,
+  activeTab: "hosts" as MainTab,
   selectedTag: "all",
   searchQuery: "",
-  selectedHosts: new Set(),
-  probingHosts: new Set(),
+  selectedHosts: new Set<string>(),
+  probingHosts: new Set<string>(),
   canMessage: false,
   canUpdateContext: false,
-  editingHostId: null,
-  inspectingHostId: null,
-  inspectSubTab: "containers",
+  editingHostId: null as string | null,
+  inspectingHostId: null as string | null,
+  inspectSubTab: "containers" as InspectSubTab,
   inspectLoading: false,
-  inspections: {},
-  securityReports: {}
+  inspections: {} as Record<string, HostDeepInspection>,
+  securityReports: {} as Record<string, HostSecurityAuditReport>,
+  firewallReports: {} as Record<string, HostFirewallReport>,
+  cronReports: {} as Record<string, HostCronAndTimersReport>,
+  diskAnalyses: {} as Record<string, HostDiskAnalysis>,
+  lastDiskFreedNotice: "" as string,
+  fileListing: null as RemoteDirectoryListing | null,
+  editingFile: null as { hostId: string; filePath: string } | null,
+  snippetOutput: null as DashboardPayload["snippetRunResult"] | null,
+  activeLogTarget: null as {
+    hostId: string;
+    targetType: "container" | "service";
+    targetName: string;
+    rawLogs: string;
+  } | null,
+  doctorLocal: null as DashboardPayload["sshDoctorLocal"] | null,
+  doctorDiagnosis: null as DashboardPayload["sshDoctorDiagnosis"] | null,
+  reportBlobUrl: null as string | null
 };
 
-const app = new App({ name: "Fleet Ops", version: "1.1.0" }, {});
+let pendingConfirmResolver: ((accepted: boolean) => void) | null = null;
+
+const app = new App({ name: "Fleet Ops", version: "1.2.0" }, {});
 
 function t(): UiDictionary {
   return UI_MESSAGES[state.locale] ?? UI_MESSAGES.en;
@@ -236,9 +450,6 @@ function barLevelClass(pct: number | undefined, warn: number, crit: number): str
   return "";
 }
 
-/**
- * F9: Renders an inline SVG sparkline polyline from recent telemetry history samples.
- */
 function renderSparklineSvg(values: number[], color = "#38bdf8"): string {
   if (values.length < 2) return "";
   const w = 68;
@@ -255,6 +466,35 @@ function renderSparklineSvg(values: number[], color = "#38bdf8"): string {
   return `<svg class="sparkline-svg" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/></svg>`;
 }
 
+/**
+ * Sandboxed-iframe-safe native `<dialog>` confirmation modal (replaces `window.confirm`).
+ */
+function requestConfirmDialog(opts: {
+  title: string;
+  description: string;
+  previewText?: string;
+}): Promise<boolean> {
+  const dialog = el<HTMLDialogElement>("confirm-modal");
+  el("confirm-modal-title").textContent = opts.title;
+  el("confirm-modal-desc").textContent = opts.description;
+  const pre = el("confirm-modal-preview");
+  if (opts.previewText) {
+    pre.textContent = opts.previewText;
+    pre.hidden = false;
+  } else {
+    pre.textContent = "";
+    pre.hidden = true;
+  }
+  el("confirm-cancel-btn").textContent = t().btnCancel;
+  el("confirm-accept-btn").textContent = t().btnConfirm;
+
+  dialog.returnValue = "";
+  dialog.showModal();
+  return new Promise<boolean>((resolve) => {
+    pendingConfirmResolver = resolve;
+  });
+}
+
 function applyStaticTranslations() {
   const dict = t();
   document.documentElement.lang = state.locale;
@@ -263,6 +503,8 @@ function applyStaticTranslations() {
   el("subtitle-text").textContent = dict.subtitleDefault;
   el("ro-switch-label").title = dict.roSwitchTitle;
   el("redact-switch-label").title = dict.redactSwitchTitle;
+  el("ssh-doctor-btn").textContent = dict.sshDoctorBtn;
+  el("export-report-btn").textContent = dict.exportReportBtn;
   el("add-host-btn").textContent = dict.addHostBtn;
   const probeBtn = el<HTMLButtonElement>("probe-all-btn");
   probeBtn.textContent = state.probingHosts.size > 0 ? dict.probingBtn : dict.probeAllBtn;
@@ -274,6 +516,9 @@ function applyStaticTranslations() {
   el("lbl-stat-audit").textContent = dict.statAudit;
 
   el("tab-hosts").textContent = dict.tabHosts;
+  el("tab-files").textContent = dict.tabFiles;
+  el("tab-snippets").textContent = dict.tabSnippets;
+  el("tab-ssl").textContent = dict.tabSsl;
   el("tab-tunnels").textContent = dict.tabTunnels;
   el("tab-audit").textContent = dict.tabAudit;
   el<HTMLInputElement>("search-input").placeholder = dict.searchPlaceholder;
@@ -284,7 +529,27 @@ function applyStaticTranslations() {
   el("compare-chat-btn").textContent = dict.compareChatBtn;
   el("clear-selection-btn").textContent = dict.clearSelectionBtn;
 
-  // Tunnel form labels
+  // Files tab
+  el("lbl-files-host").textContent = dict.filesHostLabel;
+  el("lbl-files-path").textContent = dict.filesPathLabel;
+  el("files-browse-btn").textContent = dict.filesBrowseBtn;
+  el("files-up-btn").textContent = dict.filesUpBtn;
+  el("files-diff-btn").textContent = dict.filesPreviewDiffBtn;
+  el("files-save-btn").textContent = dict.filesSaveBtn;
+  el("files-close-editor-btn").textContent = dict.filesCloseEditorBtn;
+
+  // Snippets tab
+  el("lbl-snip-target").textContent = dict.snippetsTargetLabel;
+  el("snip-new-btn").textContent = dict.snippetsNewBtn;
+  el("snippet-modal-title").textContent = dict.snippetsModalTitle;
+
+  // SSL Radar tab
+  el<HTMLInputElement>("ssl-domain-input").placeholder = dict.sslDomainPlaceholder;
+  el("ssl-add-btn").textContent = dict.sslAddBtn;
+  el("ssl-discover-btn").textContent = dict.sslDiscoverBtn;
+  el("ssl-probe-btn").textContent = dict.sslProbeAllBtn;
+
+  // Tunnels tab
   el("lbl-tun-host").textContent = dict.tunnelHostLabel;
   el("lbl-tun-lport").textContent = dict.tunnelLocalPort;
   el("lbl-tun-rhost").textContent = dict.tunnelRemoteHost;
@@ -325,11 +590,22 @@ function applyStaticTranslations() {
   el("itab-containers").textContent = dict.inspectTabContainers;
   el("itab-services").textContent = dict.inspectTabServices;
   el("itab-ports").textContent = dict.inspectTabPorts;
+  el("itab-firewall").textContent = dict.inspectTabFirewall;
+  el("itab-cron").textContent = dict.inspectTabCron;
+  el("itab-disk").textContent = dict.inspectTabDisk;
   el("itab-security").textContent = dict.inspectTabSecurity;
   el("close-inspect-btn").setAttribute("aria-label", dict.modalCloseAria);
   if (state.inspectingHostId) {
     el("inspect-modal-title").textContent = dict.inspectTitle(state.inspectingHostId);
   }
+
+  // Doctor & Report modals
+  el("doctor-modal-title").textContent = dict.doctorModalTitle;
+  el("doc-keygen-btn").textContent = dict.doctorGenKeyBtn;
+  el("doc-diagnose-btn").textContent = dict.doctorDiagnoseBtn;
+  el("report-modal-title").textContent = dict.reportModalTitle;
+  el("report-copy-btn").textContent = dict.reportCopyBtn;
+  el("report-download-link").textContent = dict.reportDownloadBtn;
 }
 
 function applyPayload(raw: unknown) {
@@ -344,6 +620,34 @@ function applyPayload(raw: unknown) {
   if (data.securityReport) {
     state.securityReports[data.securityReport.hostId] = data.securityReport;
   }
+  if (data.firewallReport) {
+    state.firewallReports[data.firewallReport.hostId] = data.firewallReport;
+  }
+  if (data.cronReport) {
+    state.cronReports[data.cronReport.hostId] = data.cronReport;
+  }
+  if (data.diskAnalysis) {
+    state.diskAnalyses[data.diskAnalysis.hostId] = data.diskAnalysis;
+  }
+  if (data.diskCleanupResult) {
+    state.lastDiskFreedNotice = `Freed ${data.diskCleanupResult.freedMb} MB (${data.diskCleanupResult.categoriesCleaned.join(", ")})`;
+  }
+  if (data.fileListing) {
+    state.fileListing = data.fileListing;
+    if (data.fileListing.ok) {
+      el<HTMLInputElement>("files-path-input").value = data.fileListing.dirPath;
+    }
+  }
+  if (data.snippetRunResult) {
+    state.snippetOutput = data.snippetRunResult;
+  }
+  if (data.sshDoctorLocal) {
+    state.doctorLocal = data.sshDoctorLocal;
+  }
+  if (data.sshDoctorDiagnosis) {
+    state.doctorDiagnosis = data.sshDoctorDiagnosis;
+  }
+
   state.payload = {
     generatedAt: data.generatedAt ?? new Date().toISOString(),
     locale: state.locale,
@@ -354,6 +658,9 @@ function applyPayload(raw: unknown) {
     telemetry: data.telemetry && typeof data.telemetry === "object" ? data.telemetry : {},
     history: data.history && typeof data.history === "object" ? data.history : state.payload.history,
     tunnels: Array.isArray(data.tunnels) ? data.tunnels : state.payload.tunnels,
+    snippets: Array.isArray(data.snippets) ? data.snippets : state.payload.snippets,
+    sslEndpoints: Array.isArray(data.sslEndpoints) ? data.sslEndpoints : state.payload.sslEndpoints,
+    sslResults: data.sslResults && typeof data.sslResults === "object" ? data.sslResults : state.payload.sslResults,
     recentAudit: Array.isArray(data.recentAudit) ? data.recentAudit : []
   };
   if (data.activeFilterTag) {
@@ -407,6 +714,24 @@ async function probeTargets(targets?: string[]) {
   }
 }
 
+function populateHostSelect(selectId: string, allowEmptyLabel?: string) {
+  const sel = el<HTMLSelectElement>(selectId);
+  const prev = sel.value;
+  const opts: string[] = [];
+  if (allowEmptyLabel !== undefined) {
+    opts.push(`<option value="">${escapeHtml(allowEmptyLabel)}</option>`);
+  }
+  for (const h of state.payload.hosts) {
+    opts.push(
+      `<option value="${escapeHtml(h.id)}">${escapeHtml(h.id)} (${escapeHtml(h.hostname)})</option>`
+    );
+  }
+  sel.innerHTML = opts.join("");
+  if (prev && Array.from(sel.options).some((o) => o.value === prev)) {
+    sel.value = prev;
+  }
+}
+
 function renderSummaryAndToolbar() {
   const dict = t();
   const { hosts, telemetry, recentAudit, globalReadOnly, redactSecrets, tunnels = [] } = state.payload;
@@ -446,14 +771,26 @@ function renderSummaryAndToolbar() {
     )
     .join("");
 
-  // Populate tunnel host select
-  const tunHostSelect = el<HTMLSelectElement>("tun-host");
-  const prevVal = tunHostSelect.value;
-  tunHostSelect.innerHTML = hosts
-    .map((h) => `<option value="${escapeHtml(h.id)}">${escapeHtml(h.id)} (${escapeHtml(h.hostname)})</option>`)
-    .join("");
-  if (prevVal && hosts.some((h) => h.id === prevVal)) {
-    tunHostSelect.value = prevVal;
+  populateHostSelect("tun-host");
+  populateHostSelect("files-host-select");
+  populateHostSelect("ssl-host-select", "Direct / Auto");
+  populateHostSelect("doc-host-select");
+
+  // Populate snippet target scope selector
+  const snipTarget = el<HTMLSelectElement>("snip-target-select");
+  const prevScope = snipTarget.value;
+  const scopeOptions: string[] = [
+    `<option value="all">${escapeHtml(dict.snippetsAllHosts)} (${hosts.length})</option>`
+  ];
+  for (const tag of Array.from(allTags).sort()) {
+    scopeOptions.push(`<option value="tag:${escapeHtml(tag)}">Tag: #${escapeHtml(tag)}</option>`);
+  }
+  for (const h of hosts) {
+    scopeOptions.push(`<option value="${escapeHtml(h.id)}">Host: ${escapeHtml(h.id)} (${escapeHtml(h.hostname)})</option>`);
+  }
+  snipTarget.innerHTML = scopeOptions.join("");
+  if (prevScope && Array.from(snipTarget.options).some((o) => o.value === prevScope)) {
+    snipTarget.value = prevScope;
   }
 
   const selBar = el("selection-bar");
@@ -628,6 +965,167 @@ function renderHostsGrid() {
     .join("");
 }
 
+function renderFilesView() {
+  const dict = t();
+  const wrap = el("files-table-wrap");
+  const listing = state.fileListing;
+  if (!listing) {
+    wrap.innerHTML = `<div class="empty-state"><p>${escapeHtml(dict.filesEmptyHint)}</p></div>`;
+    return;
+  }
+  if (!listing.ok) {
+    wrap.innerHTML = `<div class="error-box">${escapeHtml(listing.error ?? "Failed to list directory")}</div>`;
+    return;
+  }
+
+  wrap.innerHTML = `
+    <div class="audit-item">
+      <div class="audit-top">
+        <strong>📁 ${escapeHtml(listing.hostId)}:${escapeHtml(listing.dirPath)}</strong>
+        <span class="host-addr">${listing.entries.length} items</span>
+      </div>
+      <table class="mini-table">
+        <thead><tr><th>Name</th><th>Permissions</th><th>Owner</th><th>Size</th><th>Modified</th></tr></thead>
+        <tbody>
+          ${
+            listing.entries.length === 0
+              ? `<tr><td colspan="5" class="host-addr">(empty directory)</td></tr>`
+              : listing.entries
+                  .map(
+                    (entry) => `
+                <tr class="link-row act-file-entry" data-path="${escapeHtml(entry.path)}" data-type="${escapeHtml(entry.type)}">
+                  <td><strong>${entry.type === "dir" ? "📁 " : entry.type === "link" ? "🔗 " : "📄 "}${escapeHtml(entry.name)}</strong></td>
+                  <td><code>${escapeHtml(entry.permissions)}</code></td>
+                  <td><code>${escapeHtml(entry.owner)}</code></td>
+                  <td>${entry.type === "dir" ? "-" : `${entry.sizeBytes} B`}</td>
+                  <td class="host-addr">${escapeHtml(entry.mtime)}</td>
+                </tr>`
+                  )
+                  .join("")
+          }
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function renderSnippetsView() {
+  const dict = t();
+  const grid = el("snippets-grid");
+  const snippets = state.payload.snippets ?? [];
+
+  const outWrap = el("snip-output-wrap");
+  if (state.snippetOutput) {
+    const out = state.snippetOutput;
+    outWrap.hidden = false;
+    outWrap.innerHTML = `
+      <div class="editor-card">
+        <div class="editor-head">
+          <strong>⚡ ${escapeHtml(out.title)} (<code>${escapeHtml(out.command)}</code>)</strong>
+          <button type="button" class="btn btn-sm btn-ghost" id="snip-clear-out-btn">✕</button>
+        </div>
+        ${out.results
+          .map(
+            (r) => `
+          <div class="audit-item">
+            <div class="audit-top">
+              <strong>${escapeHtml(r.hostId)}</strong>
+              <span class="${r.ok ? "txt-ok" : "txt-err"}">${r.ok ? "● OK" : `● Exit ${r.exitCode ?? "?"}`} (${r.durationMs}ms)</span>
+            </div>
+            <pre class="code-block">${escapeHtml(r.output || "(no output)")}</pre>
+          </div>`
+          )
+          .join("")}
+      </div>`;
+  } else {
+    outWrap.hidden = true;
+    outWrap.innerHTML = "";
+  }
+
+  grid.innerHTML = snippets
+    .map(
+      (s) => `
+      <article class="host-card">
+        <div class="card-head">
+          <div>
+            <div class="host-id">${escapeHtml(s.title)}</div>
+            <div class="host-addr">${escapeHtml(s.description)}</div>
+          </div>
+          <span class="chip">${escapeHtml(s.category)}</span>
+        </div>
+        <div class="audit-cmd">${escapeHtml(s.command)}</div>
+        <div class="card-foot">
+          <span class="chip ${s.safetyTier === "SAFE_READ" ? "" : "chip-ro"}">${escapeHtml(s.safetyTier)}</span>
+          <div class="card-actions">
+            ${
+              !s.builtIn
+                ? `<button type="button" class="btn btn-sm btn-danger act-del-snippet" data-sid="${escapeHtml(s.id)}">${escapeHtml(dict.snippetsDeleteBtn)}</button>`
+                : ""
+            }
+            <button type="button" class="btn btn-sm btn-primary act-run-snippet" data-sid="${escapeHtml(s.id)}">${escapeHtml(dict.snippetsRunBtn)}</button>
+          </div>
+        </div>
+      </article>`
+    )
+    .join("");
+}
+
+function renderSslView() {
+  const dict = t();
+  const container = el("ssl-list");
+  const endpoints = state.payload.sslEndpoints ?? [];
+  const results = state.payload.sslResults ?? {};
+
+  if (endpoints.length === 0) {
+    container.innerHTML = `<div class="empty-state"><p>${escapeHtml(dict.sslEmptyHint)}</p></div>`;
+    return;
+  }
+
+  container.innerHTML = endpoints
+    .map((ep) => {
+      const r = results[ep.id];
+      let badgeHtml = `<span class="status-badge status-idle">${escapeHtml(dict.statusIdle)}</span>`;
+      if (r) {
+        if (r.level === "healthy") {
+          badgeHtml = `<span class="status-badge status-online">🟢 ${r.daysRemaining}d left</span>`;
+        } else if (r.level === "warning") {
+          badgeHtml = `<span class="status-badge chip-ro">🟡 ${r.daysRemaining}d left</span>`;
+        } else {
+          badgeHtml = `<span class="status-badge status-offline">🔴 ${
+            r.daysRemaining !== null ? `${r.daysRemaining}d` : "Error"
+          }</span>`;
+        }
+      }
+
+      return `
+        <article class="host-card">
+          <div class="card-head">
+            <div>
+              <div class="host-id">${escapeHtml(ep.domain)}:${ep.port}</div>
+              <div class="host-addr">${ep.viaHostId ? `via ${escapeHtml(ep.viaHostId)}` : "Direct TLS"} · ${escapeHtml(ep.source)}</div>
+            </div>
+            ${badgeHtml}
+          </div>
+          ${
+            r
+              ? r.error && !r.validTo
+                ? `<div class="error-box">${escapeHtml(r.error)}</div>`
+                : `<div class="meta-badges">
+                    <span class="chip">HTTP ${r.httpStatus ?? "-"}</span>
+                    <span class="chip">${r.latencyMs}ms</span>
+                    ${r.validTo ? `<span class="chip">Exp: ${escapeHtml(r.validTo.slice(0, 10))}</span>` : ""}
+                  </div>
+                  <div class="host-addr">${escapeHtml(r.issuer ?? "")}</div>`
+              : `<div class="host-addr">Click "${escapeHtml(dict.sslProbeAllBtn)}" to inspect TLS certificate.</div>`
+          }
+          <div class="card-foot">
+            <span></span>
+            <button type="button" class="btn btn-sm btn-danger act-ssl-remove" data-eid="${escapeHtml(ep.id)}">✕</button>
+          </div>
+        </article>`;
+    })
+    .join("");
+}
+
 function renderTunnelsList() {
   const dict = t();
   const container = el("tunnels-list");
@@ -698,10 +1196,17 @@ function renderInspectorContent() {
   const hostId = state.inspectingHostId;
   if (!hostId) return;
 
-  el("itab-containers").classList.toggle("active", state.inspectSubTab === "containers");
-  el("itab-services").classList.toggle("active", state.inspectSubTab === "services");
-  el("itab-ports").classList.toggle("active", state.inspectSubTab === "ports");
-  el("itab-security").classList.toggle("active", state.inspectSubTab === "security");
+  for (const [btnId, tab] of [
+    ["itab-containers", "containers"],
+    ["itab-services", "services"],
+    ["itab-ports", "ports"],
+    ["itab-firewall", "firewall"],
+    ["itab-cron", "cron"],
+    ["itab-disk", "disk"],
+    ["itab-security", "security"]
+  ] as const) {
+    el(btnId).classList.toggle("active", state.inspectSubTab === tab);
+  }
 
   const box = el("inspect-content");
   if (state.inspectLoading) {
@@ -709,6 +1214,170 @@ function renderInspectorContent() {
     return;
   }
 
+  // G8 Firewall tab
+  if (state.inspectSubTab === "firewall") {
+    const fw = state.firewallReports[hostId];
+    if (!fw) {
+      box.innerHTML = `<div class="empty-state"><button type="button" class="btn btn-primary" id="run-fw-scan-btn">🧱 Inspect Host Firewall Rules</button></div>`;
+      return;
+    }
+    if (!fw.ok) {
+      box.innerHTML = `<div class="error-box">${escapeHtml(fw.error ?? "Firewall scan failed")}</div>`;
+      return;
+    }
+    box.innerHTML = `
+      <div class="score-banner">
+        <span>Engine: <strong>${escapeHtml(fw.engine)}</strong> · Active: <strong class="${fw.active ? "txt-ok" : "txt-warn"}">${fw.active ? "YES" : "NO"}</strong> · Default Incoming: <code>${escapeHtml(fw.defaultIncomingPolicy)}</code></span>
+        <strong class="${fw.riskyRuleCount > 0 ? "txt-err" : "txt-ok"}">${fw.riskyRuleCount} Wildcard Risk(s)</strong>
+      </div>
+      <table class="mini-table">
+        <thead><tr><th>#</th><th>Port / Service</th><th>Action</th><th>Source</th><th>Assessment</th></tr></thead>
+        <tbody>
+          ${
+            fw.rules.length === 0
+              ? `<tr><td colspan="5" class="host-addr">No parsed rules (or elevated privilege required).</td></tr>`
+              : fw.rules
+                  .map(
+                    (r) => `
+                <tr>
+                  <td>${r.num ?? "-"}</td>
+                  <td><code>${escapeHtml(r.target)}</code></td>
+                  <td><strong>${escapeHtml(r.action)}</strong> (${escapeHtml(r.direction)})</td>
+                  <td><code>${escapeHtml(r.source)}</code></td>
+                  <td class="${r.risky ? "txt-err" : "txt-ok"}">${
+                    r.risky ? `🔴 ${escapeHtml(r.riskReason ?? "Exposed publicly")}` : "🟢 OK"
+                  }</td>
+                </tr>`
+                  )
+                  .join("")
+          }
+        </tbody>
+      </table>`;
+    return;
+  }
+
+  // G7 Cron & Systemd Timers tab
+  if (state.inspectSubTab === "cron") {
+    const cr = state.cronReports[hostId];
+    if (!cr) {
+      box.innerHTML = `<div class="empty-state"><button type="button" class="btn btn-primary" id="run-cron-load-btn">⏰ Load Crontab &amp; Systemd Timers</button></div>`;
+      return;
+    }
+    if (!cr.ok) {
+      box.innerHTML = `<div class="error-box">${escapeHtml(cr.error ?? "Failed to read cron")}</div>`;
+      return;
+    }
+    box.innerHTML = `
+      <div class="panel-bar">
+        <label class="field"><span>Tag ID</span><input type="text" id="cron-id-input" placeholder="nightly-backup" /></label>
+        <label class="field"><span>Schedule</span><input type="text" id="cron-sched-input" value="0 3 * * *" placeholder="0 3 * * *" /></label>
+        <label class="field field-grow"><span>Command</span><input type="text" id="cron-cmd-input" placeholder="/usr/local/bin/backup.sh" /></label>
+        <div class="panel-bar-btns">
+          <button type="button" class="btn btn-sm btn-primary" id="cron-upsert-btn">${escapeHtml(dict.cronAddUpdateBtn)}</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="run-cron-load-btn">${escapeHtml(dict.cronRefreshBtn)}</button>
+        </div>
+      </div>
+      <div class="audit-item">
+        <strong>User Crontab (${cr.userCronJobs.length})</strong>
+        ${
+          cr.userCronJobs.length === 0
+            ? `<div class="host-addr">No user crontab jobs configured.</div>`
+            : `<table class="mini-table">
+                <thead><tr><th>Schedule</th><th>Human Meaning</th><th>Command</th><th></th></tr></thead>
+                <tbody>
+                  ${cr.userCronJobs
+                    .map(
+                      (j) => `
+                    <tr>
+                      <td><code>${escapeHtml(j.schedule)}</code>${j.managedTag ? ` <span class="chip">#${escapeHtml(j.managedTag)}</span>` : ""}</td>
+                      <td>${escapeHtml(j.humanSchedule)}</td>
+                      <td><code>${escapeHtml(j.command)}</code></td>
+                      <td>${
+                        j.managedTag
+                          ? `<button type="button" class="btn btn-sm btn-danger act-cron-del" data-ctag="${escapeHtml(j.managedTag)}">✕</button>`
+                          : ""
+                      }</td>
+                    </tr>`
+                    )
+                    .join("")}
+                </tbody>
+              </table>`
+        }
+      </div>
+      <div class="audit-item">
+        <strong>System Cron (${cr.systemCronJobs.length}) &amp; Systemd Timers (${cr.systemdTimers.length})</strong>
+        <table class="mini-table">
+          <thead><tr><th>Unit / Source</th><th>Schedule / Next</th><th>Target / Command</th></tr></thead>
+          <tbody>
+            ${cr.systemCronJobs
+              .slice(0, 15)
+              .map(
+                (j) =>
+                  `<tr><td><code>${escapeHtml(j.sourceFile)}</code> (${escapeHtml(j.runAsUser ?? "root")})</td><td>${escapeHtml(j.humanSchedule)}</td><td><code>${escapeHtml(j.command)}</code></td></tr>`
+              )
+              .join("")}
+            ${cr.systemdTimers
+              .slice(0, 15)
+              .map(
+                (tmr) =>
+                  `<tr><td><code>${escapeHtml(tmr.unit)}</code></td><td>${escapeHtml(tmr.nextRun)}</td><td><code>${escapeHtml(tmr.activates)}</code></td></tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>`;
+    return;
+  }
+
+  // G3 Disk Space Analyzer & Cleanup Wizard tab
+  if (state.inspectSubTab === "disk") {
+    const da = state.diskAnalyses[hostId];
+    if (!da) {
+      box.innerHTML = `<div class="empty-state"><button type="button" class="btn btn-primary" id="run-disk-scan-btn">${escapeHtml(dict.diskAnalyzeBtn)}</button></div>`;
+      return;
+    }
+    if (!da.ok) {
+      box.innerHTML = `<div class="error-box">${escapeHtml(da.error ?? "Disk scan failed")}</div>`;
+      return;
+    }
+    box.innerHTML = `
+      <div class="score-banner">
+        <span>Root <code>/</code>: <strong>${da.rootUsedGb} / ${da.rootTotalGb} GB (${da.rootPercent}%)</strong> · Free: <strong>${da.rootAvailGb} GB</strong> · Inodes: ${da.inodePercent}%</span>
+        <strong class="txt-ok">~${da.totalEstimatedReclaimableMb} MB Reclaimable</strong>
+      </div>
+      ${state.lastDiskFreedNotice ? `<div class="audit-item txt-ok"><strong>✅ ${escapeHtml(state.lastDiskFreedNotice)}</strong></div>` : ""}
+      <div class="audit-item">
+        ${da.categories
+          .map(
+            (c) => `
+          <label class="field-checkbox">
+            <input type="checkbox" class="disk-cat-cb" value="${escapeHtml(c.id)}" ${
+              c.available && c.reclaimableMb > 0 ? "checked" : ""
+            } ${!c.available ? "disabled" : ""} />
+            <span><strong>${escapeHtml(c.label)}</strong> — <strong class="txt-ok">~${c.reclaimableMb} MB</strong> <span class="host-addr">(${escapeHtml(c.detail)})</span></span>
+          </label>`
+          )
+          .join("")}
+        <div class="panel-bar-btns" style="margin-top:8px">
+          <button type="button" class="btn btn-sm btn-primary" id="run-disk-clean-btn">${escapeHtml(dict.diskCleanSelectedBtn)}</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="run-disk-scan-btn">${escapeHtml(dict.cronRefreshBtn)}</button>
+        </div>
+      </div>
+      <div class="audit-item">
+        <strong>Top /var Directories</strong>
+        <table class="mini-table">
+          <thead><tr><th>Directory</th><th>Size</th></tr></thead>
+          <tbody>
+            ${da.topVarDirs
+              .map((d) => `<tr><td><code>${escapeHtml(d.path)}</code></td><td><strong>${d.sizeMb} MB</strong></td></tr>`)
+              .join("")}
+          </tbody>
+        </table>
+      </div>`;
+    return;
+  }
+
+  // F10 Security Baseline tab
   if (state.inspectSubTab === "security") {
     const rep = state.securityReports[hostId];
     if (!rep) {
@@ -761,6 +1430,7 @@ function renderInspectorContent() {
     return;
   }
 
+  // G5 Containers tab (with Compose stack grouping, live logs viewer, and guarded lifecycle actions)
   if (state.inspectSubTab === "containers") {
     if (ins.containers.length === 0) {
       box.innerHTML = `<div class="empty-state"><p>No containers detected (runtime: ${escapeHtml(ins.containerRuntime)}).</p></div>`;
@@ -768,29 +1438,46 @@ function renderInspectorContent() {
     }
     box.innerHTML = `
       <table class="mini-table">
-        <thead><tr><th>Name</th><th>Image</th><th>Status</th><th>CPU / Mem</th><th></th></tr></thead>
+        <thead><tr><th>Container / Stack</th><th>Image</th><th>Status</th><th>CPU / Mem</th><th>Actions</th></tr></thead>
         <tbody>
           ${ins.containers
-            .map(
-              (c) => `
+            .map((c) => {
+              const isUp = /^up\b/i.test(c.status);
+              return `
             <tr>
-              <td><strong>${escapeHtml(c.name)}</strong><div class="host-addr">${escapeHtml(c.ports)}</div></td>
+              <td>
+                <strong>${escapeHtml(c.name)}</strong>
+                ${c.composeProject ? `<span class="chip">stack:${escapeHtml(c.composeProject)}</span>` : ""}
+                <div class="host-addr">${escapeHtml(c.ports)}</div>
+              </td>
               <td><code>${escapeHtml(c.image)}</code></td>
               <td>${escapeHtml(c.status)}</td>
               <td>${escapeHtml(c.cpuPercent || "-")} / ${escapeHtml(c.memUsage || "-")}</td>
-              <td>${
-                state.canMessage
-                  ? `<button type="button" class="btn btn-sm btn-primary act-container-logs" data-cname="${escapeHtml(c.name)}">${escapeHtml(dict.btnAiContainerLogs)}</button>`
-                  : ""
-              }</td>
-            </tr>`
-            )
+              <td>
+                <div class="card-actions">
+                  <button type="button" class="btn btn-sm btn-secondary act-live-logs" data-ttype="container" data-tname="${escapeHtml(c.name)}">${escapeHtml(dict.btnViewLogs)}</button>
+                  <button type="button" class="btn btn-sm btn-secondary act-lifecycle" data-ttype="container" data-tname="${escapeHtml(c.name)}" data-op="restart">${escapeHtml(dict.btnRestart)}</button>
+                  ${
+                    isUp
+                      ? `<button type="button" class="btn btn-sm btn-danger act-lifecycle" data-ttype="container" data-tname="${escapeHtml(c.name)}" data-op="stop">${escapeHtml(dict.btnStop)}</button>`
+                      : `<button type="button" class="btn btn-sm btn-primary act-lifecycle" data-ttype="container" data-tname="${escapeHtml(c.name)}" data-op="start">${escapeHtml(dict.btnStart)}</button>`
+                  }
+                  ${
+                    state.canMessage
+                      ? `<button type="button" class="btn btn-sm btn-primary act-container-logs" data-cname="${escapeHtml(c.name)}">${escapeHtml(dict.btnAiContainerLogs)}</button>`
+                      : ""
+                  }
+                </div>
+              </td>
+            </tr>`;
+            })
             .join("")}
         </tbody>
       </table>`;
     return;
   }
 
+  // G5 Services tab (with live journalctl viewer and guarded restart)
   if (state.inspectSubTab === "services") {
     if (ins.services.length === 0) {
       box.innerHTML = `<div class="empty-state"><p>No services reported (${escapeHtml(ins.initSystem)}).</p></div>`;
@@ -798,7 +1485,7 @@ function renderInspectorContent() {
     }
     box.innerHTML = `
       <table class="mini-table">
-        <thead><tr><th>Unit</th><th>State</th><th>Description</th></tr></thead>
+        <thead><tr><th>Unit</th><th>State</th><th>Description</th><th>Actions</th></tr></thead>
         <tbody>
           ${ins.services
             .map(
@@ -807,6 +1494,12 @@ function renderInspectorContent() {
               <td><strong class="${s.failed ? "txt-err" : ""}">${s.failed ? "🔴 " : "🟢 "}${escapeHtml(s.name)}</strong></td>
               <td><code>${escapeHtml(s.state)}/${escapeHtml(s.subState)}</code></td>
               <td>${escapeHtml(s.description)}</td>
+              <td>
+                <div class="card-actions">
+                  <button type="button" class="btn btn-sm btn-secondary act-live-logs" data-ttype="service" data-tname="${escapeHtml(s.name)}">${escapeHtml(dict.btnViewLogs)}</button>
+                  <button type="button" class="btn btn-sm btn-secondary act-lifecycle" data-ttype="service" data-tname="${escapeHtml(s.name)}" data-op="restart">${escapeHtml(dict.btnRestart)}</button>
+                </div>
+              </td>
             </tr>`
             )
             .join("")}
@@ -838,31 +1531,128 @@ function renderInspectorContent() {
     </table>`;
 }
 
+function renderDoctorContent() {
+  const box = el("doctor-content");
+  const loc = state.doctorLocal;
+  const diag = state.doctorDiagnosis;
+  const parts: string[] = [];
+
+  if (diag) {
+    parts.push(`
+      <div class="audit-item">
+        <div class="audit-top">
+          <strong>🩺 Diagnosis: ${escapeHtml(diag.hostId)} (${escapeHtml(diag.hostname)}:${diag.port})</strong>
+          <span class="${diag.ok ? "txt-ok" : "txt-err"}"><strong>${escapeHtml(diag.category.toUpperCase())}</strong></span>
+        </div>
+        <div>${escapeHtml(diag.summary)}</div>
+        ${
+          diag.suggestedFixes.length > 0
+            ? `<ul>${diag.suggestedFixes.map((f) => `<li><code>${escapeHtml(f)}</code></li>`).join("")}</ul>`
+            : ""
+        }
+        <pre class="code-block">${escapeHtml(diag.diagnosticExcerpt)}</pre>
+      </div>`);
+  }
+
+  if (loc) {
+    parts.push(`
+      <div class="audit-item">
+        <div class="audit-top">
+          <strong>Local SSH Setup (<code>${escapeHtml(loc.sshDir)}</code>)</strong>
+          <span>Dir Permissions: <strong class="${loc.sshDirPermissionsSafe ? "txt-ok" : "txt-err"}">${loc.sshDirPermissionsSafe ? "Safe" : "Too Open (chmod 700 ~/.ssh)"}</strong> · SSH Agent Keys: <strong>${loc.agentLoadedCount}</strong></span>
+        </div>
+        ${
+          loc.publicKeys.length === 0
+            ? `<div class="host-addr">No <code>~/.ssh/*.pub</code> keys found yet. Click <strong>Generate Dedicated Ed25519 Key</strong> above to create one safely.</div>`
+            : loc.publicKeys
+                .map(
+                  (k) => `
+              <div>
+                <div class="host-addr"><strong>${escapeHtml(k.name)}</strong> (${escapeHtml(k.keyType)}) · Private Key Perms: <span class="${k.privateKeyPermissionsSafe ? "txt-ok" : "txt-err"}">${k.privateKeyPermissionsSafe ? "Safe (0600)" : "Fix with chmod 600"}</span></div>
+                <pre class="code-block">${escapeHtml(k.publicKeyText)}</pre>
+              </div>`
+                )
+                .join("")
+        }
+        ${
+          loc.onboardingCommands
+            ? `<div class="host-addr"><strong>1-Command Key Install (run in local terminal):</strong></div>
+               <pre class="code-block">${escapeHtml(loc.onboardingCommands.sshCopyId)}\n# Fallback:\n${escapeHtml(loc.onboardingCommands.manualInstall)}</pre>
+               <div class="host-addr"><strong>Recommended <code>~/.ssh/config</code> entry:</strong></div>
+               <pre class="code-block">${escapeHtml(loc.onboardingCommands.sshConfigBlock)}</pre>`
+            : ""
+        }
+      </div>`);
+  }
+
+  box.innerHTML = parts.join("") || `<div class="empty-state"><p>Loading local SSH configuration...</p></div>`;
+}
+
+function renderLogsModalPre() {
+  const active = state.activeLogTarget;
+  if (!active) return;
+  const q = el<HTMLInputElement>("logs-filter-input").value.trim().toLowerCase();
+  const lines = active.rawLogs.split(/\r?\n/);
+  const filtered = q ? lines.filter((l) => l.toLowerCase().includes(q)) : lines;
+  el("logs-viewer-pre").textContent = filtered.join("\n") || "(no matching log lines)";
+}
+
+async function openLiveLogsModal(
+  hostId: string,
+  targetType: "container" | "service",
+  targetName: string
+) {
+  const dialog = el<HTMLDialogElement>("logs-modal");
+  el("logs-modal-title").textContent = `📄 ${hostId} · ${targetType}: ${targetName}`;
+  el<HTMLInputElement>("logs-filter-input").value = "";
+  el("logs-viewer-pre").textContent = "⏳ Loading logs over SSH...";
+  state.activeLogTarget = { hostId, targetType, targetName, rawLogs: "" };
+  dialog.returnValue = "";
+  dialog.showModal();
+
+  const res = await callAction({
+    action: "target_logs",
+    hostId,
+    targetType,
+    targetName,
+    tailLines: 150
+  });
+  const logsPayload = (res?.structuredContent as Partial<DashboardPayload> | undefined)?.targetLogs;
+  state.activeLogTarget.rawLogs = logsPayload?.ok
+    ? logsPayload.logs || "(empty)"
+    : `Error: ${logsPayload?.error ?? "Unable to fetch logs"}`;
+  renderLogsModalPre();
+}
+
 function renderAll() {
-  el("view-hosts").hidden = state.activeTab !== "hosts";
-  el("view-tunnels").hidden = state.activeTab !== "tunnels";
-  el("view-audit").hidden = state.activeTab !== "audit";
+  const tabs: MainTab[] = ["hosts", "files", "snippets", "ssl", "tunnels", "audit"];
+  for (const tab of tabs) {
+    el(`view-${tab}`).hidden = state.activeTab !== tab;
+    el(`tab-${tab}`).classList.toggle("active", state.activeTab === tab);
+  }
   el("host-filters").style.display = state.activeTab === "hosts" ? "flex" : "none";
-  el("tab-hosts").classList.toggle("active", state.activeTab === "hosts");
-  el("tab-tunnels").classList.toggle("active", state.activeTab === "tunnels");
-  el("tab-audit").classList.toggle("active", state.activeTab === "audit");
 
   renderSummaryAndToolbar();
-  if (state.activeTab === "hosts") {
-    renderHostsGrid();
-  } else if (state.activeTab === "tunnels") {
-    renderTunnelsList();
-  } else {
-    renderAuditList();
-  }
+  if (state.activeTab === "hosts") renderHostsGrid();
+  else if (state.activeTab === "files") renderFilesView();
+  else if (state.activeTab === "snippets") renderSnippetsView();
+  else if (state.activeTab === "ssl") renderSslView();
+  else if (state.activeTab === "tunnels") renderTunnelsList();
+  else renderAuditList();
+
   if (state.inspectingHostId && el<HTMLDialogElement>("inspect-modal").open) {
     renderInspectorContent();
+  }
+  if (el<HTMLDialogElement>("doctor-modal").open) {
+    renderDoctorContent();
   }
 }
 
 async function openInspectModal(hostId: string) {
   state.inspectingHostId = hostId;
   state.inspectSubTab = "containers";
+  state.lastDiskFreedNotice = "";
+  el("inspect-error").hidden = true;
   el("inspect-modal-title").textContent = t().inspectTitle(hostId);
   const dialog = el<HTMLDialogElement>("inspect-modal");
   dialog.returnValue = "";
@@ -964,6 +1754,9 @@ async function submitHostModal() {
 }
 
 function installLightDismissFallback(dialog: HTMLDialogElement) {
+  dialog.addEventListener("close", () => {
+    dialog.returnValue = "";
+  });
   if (!("closedBy" in HTMLDialogElement.prototype)) {
     dialog.addEventListener("click", (event) => {
       if (event.target !== dialog) return;
@@ -978,15 +1771,71 @@ function installLightDismissFallback(dialog: HTMLDialogElement) {
   }
 }
 
+async function generateAndShowReport() {
+  const format = el<HTMLSelectElement>("report-format-select").value as "markdown" | "html";
+  el<HTMLTextAreaElement>("report-preview-area").value = "⏳ Generating Fleet Health & Security Report...";
+  const res = await callAction({ action: "export_report", reportFormat: format });
+  const rep = (res?.structuredContent as Partial<DashboardPayload> | undefined)?.exportedReport;
+  if (!rep) return;
+
+  el<HTMLTextAreaElement>("report-preview-area").value = rep.content;
+  if (state.reportBlobUrl) {
+    URL.revokeObjectURL(state.reportBlobUrl);
+  }
+  const mime = rep.format === "html" ? "text/html;charset=utf-8" : "text/markdown;charset=utf-8";
+  state.reportBlobUrl = URL.createObjectURL(new Blob([rep.content], { type: mime }));
+  const dl = el<HTMLAnchorElement>("report-download-link");
+  dl.href = state.reportBlobUrl;
+  dl.download = rep.filename;
+}
+
 function wireEvents() {
   const hostDialog = el<HTMLDialogElement>("host-modal");
   const inspectDialog = el<HTMLDialogElement>("inspect-modal");
-  installLightDismissFallback(hostDialog);
-  installLightDismissFallback(inspectDialog);
+  const logsDialog = el<HTMLDialogElement>("logs-modal");
+  const snippetDialog = el<HTMLDialogElement>("snippet-modal");
+  const doctorDialog = el<HTMLDialogElement>("doctor-modal");
+  const reportDialog = el<HTMLDialogElement>("report-modal");
+  const confirmDialog = el<HTMLDialogElement>("confirm-modal");
+
+  for (const d of [
+    hostDialog,
+    inspectDialog,
+    logsDialog,
+    snippetDialog,
+    doctorDialog,
+    reportDialog,
+    confirmDialog
+  ]) {
+    installLightDismissFallback(d);
+  }
+
+  // Confirm modal resolution
+  const settleConfirm = (accepted: boolean) => {
+    const resolver = pendingConfirmResolver;
+    pendingConfirmResolver = null;
+    if (confirmDialog.open) confirmDialog.close(accepted ? "confirm" : "cancel");
+    if (resolver) resolver(accepted);
+  };
+  el("close-confirm-x-btn").addEventListener("click", () => settleConfirm(false));
+  el("confirm-cancel-btn").addEventListener("click", () => settleConfirm(false));
+  el("confirm-accept-btn").addEventListener("click", () => settleConfirm(true));
+  confirmDialog.addEventListener("close", () => {
+    if (pendingConfirmResolver) {
+      const resolver = pendingConfirmResolver;
+      pendingConfirmResolver = null;
+      resolver(false);
+    }
+  });
 
   el("close-modal-x-btn").addEventListener("click", () => hostDialog.close("cancel"));
   el("cancel-host-btn").addEventListener("click", () => hostDialog.close("cancel"));
   el("close-inspect-btn").addEventListener("click", () => inspectDialog.close("cancel"));
+  el("close-logs-btn").addEventListener("click", () => logsDialog.close("cancel"));
+  el("close-snippet-btn").addEventListener("click", () => snippetDialog.close("cancel"));
+  el("cancel-snippet-btn").addEventListener("click", () => snippetDialog.close("cancel"));
+  el("close-doctor-btn").addEventListener("click", () => doctorDialog.close("cancel"));
+  el("close-report-btn").addEventListener("click", () => reportDialog.close("cancel"));
 
   el("delete-host-btn").addEventListener("click", async () => {
     const targetId = state.editingHostId;
@@ -1006,11 +1855,296 @@ function wireEvents() {
     }
   });
 
-  hostDialog.addEventListener("close", () => {
-    hostDialog.returnValue = "";
+  // Main navigation tabs
+  for (const tab of ["hosts", "files", "snippets", "ssl", "tunnels", "audit"] as const) {
+    el(`tab-${tab}`).addEventListener("click", () => {
+      state.activeTab = tab;
+      renderAll();
+    });
+  }
+
+  // G6 SSH Doctor topbar button & actions
+  el("ssh-doctor-btn").addEventListener("click", async () => {
+    doctorDialog.returnValue = "";
+    doctorDialog.showModal();
+    renderDoctorContent();
+    await callAction({ action: "ssh_doctor_local" });
   });
-  inspectDialog.addEventListener("close", () => {
-    inspectDialog.returnValue = "";
+
+  el("doc-refresh-btn").addEventListener("click", async () => {
+    const hostname = el<HTMLInputElement>("doc-sample-host").value.trim();
+    const user = el<HTMLInputElement>("doc-sample-user").value.trim() || "root";
+    await callAction({
+      action: "ssh_doctor_local",
+      sampleTarget: hostname ? { hostname, user } : undefined
+    });
+  });
+
+  el("doc-keygen-btn").addEventListener("click", async () => {
+    const hostname = el<HTMLInputElement>("doc-sample-host").value.trim();
+    const user = el<HTMLInputElement>("doc-sample-user").value.trim() || "root";
+    await callAction({
+      action: "ssh_doctor_keygen",
+      sampleTarget: hostname ? { hostname, user } : undefined
+    });
+  });
+
+  el("doc-diagnose-btn").addEventListener("click", async () => {
+    const hostId = el<HTMLSelectElement>("doc-host-select").value;
+    if (!hostId) return;
+    await callAction({ action: "ssh_doctor_diagnose", hostId });
+  });
+
+  // G8 Export Report topbar button & actions
+  el("export-report-btn").addEventListener("click", async () => {
+    reportDialog.returnValue = "";
+    reportDialog.showModal();
+    await generateAndShowReport();
+  });
+  el("report-generate-btn").addEventListener("click", () => void generateAndShowReport());
+  el("report-format-select").addEventListener("change", () => void generateAndShowReport());
+  el("report-copy-btn").addEventListener("click", async () => {
+    const txt = el<HTMLTextAreaElement>("report-preview-area").value;
+    try {
+      await navigator.clipboard.writeText(txt);
+      el("report-copy-btn").textContent = "✅ Copied";
+      setTimeout(() => {
+        el("report-copy-btn").textContent = t().reportCopyBtn;
+      }, 1600);
+    } catch {
+      el<HTMLTextAreaElement>("report-preview-area").select();
+    }
+  });
+
+  // G1 Visual File Explorer & Diff Editor events
+  const browseDir = async (dirPath?: string) => {
+    const errBox = el("files-error");
+    errBox.hidden = true;
+    const hostId = el<HTMLSelectElement>("files-host-select").value;
+    const targetPath = (dirPath ?? el<HTMLInputElement>("files-path-input").value.trim()) || "/etc";
+    if (!hostId) return;
+    try {
+      await callAction({ action: "file_list", hostId, remotePath: targetPath }, true);
+    } catch (err) {
+      errBox.textContent = err instanceof Error ? err.message : String(err);
+      errBox.hidden = false;
+    }
+  };
+
+  el("files-browse-btn").addEventListener("click", () => void browseDir());
+  el("files-up-btn").addEventListener("click", () => {
+    const cur = el<HTMLInputElement>("files-path-input").value.trim() || "/";
+    const parts = cur.split("/").filter(Boolean);
+    parts.pop();
+    const parent = "/" + parts.join("/");
+    el<HTMLInputElement>("files-path-input").value = parent;
+    void browseDir(parent);
+  });
+
+  el("files-table-wrap").addEventListener("click", async (e) => {
+    const row = (e.target as HTMLElement).closest<HTMLElement>(".act-file-entry");
+    if (!row || !row.dataset.path) return;
+    const entryPath = row.dataset.path;
+    const entryType = row.dataset.type;
+    const hostId = el<HTMLSelectElement>("files-host-select").value;
+    const errBox = el("files-error");
+    errBox.hidden = true;
+
+    if (entryType === "dir") {
+      el<HTMLInputElement>("files-path-input").value = entryPath;
+      await browseDir(entryPath);
+      return;
+    }
+
+    const res = await callAction({ action: "file_read", hostId, remotePath: entryPath }, true);
+    const readData = (res?.structuredContent as Partial<DashboardPayload> | undefined)?.fileRead;
+    if (!readData?.ok) {
+      errBox.textContent = readData?.error ?? "Unable to open file in text editor.";
+      errBox.hidden = false;
+      return;
+    }
+
+    state.editingFile = { hostId, filePath: readData.filePath };
+    el("files-editor-title").textContent = `📄 ${hostId}:${readData.filePath} (${readData.sizeBytes ?? 0} B)`;
+    el<HTMLTextAreaElement>("files-editor-textarea").value = readData.content ?? "";
+    el("files-diff-preview").hidden = true;
+    el("files-editor-card").hidden = false;
+  });
+
+  el("files-close-editor-btn").addEventListener("click", () => {
+    state.editingFile = null;
+    el("files-editor-card").hidden = true;
+  });
+
+  el("files-diff-btn").addEventListener("click", async () => {
+    if (!state.editingFile) return;
+    const content = el<HTMLTextAreaElement>("files-editor-textarea").value;
+    const res = await callAction({
+      action: "file_diff",
+      hostId: state.editingFile.hostId,
+      remotePath: state.editingFile.filePath,
+      content
+    });
+    const d = (res?.structuredContent as Partial<DashboardPayload> | undefined)?.fileDiff;
+    const pre = el("files-diff-preview");
+    pre.textContent = d?.identical ? "No changes from live remote file." : d?.diff ?? "";
+    pre.hidden = false;
+  });
+
+  el("files-save-btn").addEventListener("click", async () => {
+    if (!state.editingFile) return;
+    const errBox = el("files-error");
+    errBox.hidden = true;
+    const content = el<HTMLTextAreaElement>("files-editor-textarea").value;
+    const diffRes = await callAction({
+      action: "file_diff",
+      hostId: state.editingFile.hostId,
+      remotePath: state.editingFile.filePath,
+      content
+    });
+    const d = (diffRes?.structuredContent as Partial<DashboardPayload> | undefined)?.fileDiff;
+    const ok = await requestConfirmDialog({
+      title: `Save ${state.editingFile.hostId}:${state.editingFile.filePath}?`,
+      description: `Automatic backup will be saved to ${state.editingFile.filePath}.fleetops.bak (+${d?.added ?? 0} / -${d?.removed ?? 0} lines).`,
+      previewText: d?.diff
+    });
+    if (!ok) return;
+    try {
+      await callAction(
+        {
+          action: "file_save",
+          hostId: state.editingFile.hostId,
+          remotePath: state.editingFile.filePath,
+          content
+        },
+        true
+      );
+      await browseDir(state.fileListing?.dirPath);
+    } catch (err) {
+      errBox.textContent = err instanceof Error ? err.message : String(err);
+      errBox.hidden = false;
+    }
+  });
+
+  // G2 Snippets events
+  el("snip-new-btn").addEventListener("click", () => {
+    el("snippet-modal-error").hidden = true;
+    el<HTMLInputElement>("sn-title").value = "";
+    el<HTMLInputElement>("sn-desc").value = "";
+    el<HTMLInputElement>("sn-tag").value = "";
+    el<HTMLTextAreaElement>("sn-cmd").value = "";
+    snippetDialog.returnValue = "";
+    snippetDialog.showModal();
+  });
+
+  el("save-snippet-btn").addEventListener("click", async () => {
+    const errBox = el("snippet-modal-error");
+    const title = el<HTMLInputElement>("sn-title").value.trim();
+    const command = el<HTMLTextAreaElement>("sn-cmd").value.trim();
+    const category = el<HTMLSelectElement>("sn-category").value;
+    const defaultTag = el<HTMLInputElement>("sn-tag").value.trim() || undefined;
+    const description = el<HTMLInputElement>("sn-desc").value.trim() || undefined;
+    if (!title || !command) {
+      errBox.textContent = "Title and shell command are required.";
+      errBox.hidden = false;
+      return;
+    }
+    try {
+      await callAction(
+        {
+          action: "snippet_save",
+          snippet: { title, command, category, defaultTag, description }
+        },
+        true
+      );
+      snippetDialog.close("save");
+    } catch (err) {
+      errBox.textContent = err instanceof Error ? err.message : String(err);
+      errBox.hidden = false;
+    }
+  });
+
+  el("snippets-grid").addEventListener("click", async (e) => {
+    const target = e.target as HTMLElement;
+    const delBtn = target.closest<HTMLButtonElement>(".act-del-snippet");
+    if (delBtn?.dataset.sid) {
+      await callAction({ action: "snippet_delete", snippetId: delBtn.dataset.sid });
+      return;
+    }
+    const runBtn = target.closest<HTMLButtonElement>(".act-run-snippet");
+    if (runBtn?.dataset.sid) {
+      const sid = runBtn.dataset.sid;
+      const snip = (state.payload.snippets ?? []).find((s) => s.id === sid);
+      const scope = el<HTMLSelectElement>("snip-target-select").value;
+      const targets = scope === "all" ? undefined : [scope];
+      if (snip && snip.safetyTier !== "SAFE_READ") {
+        const ok = await requestConfirmDialog({
+          title: `Run Mutating Snippet: ${snip.title}?`,
+          description: `Target scope: ${scope}`,
+          previewText: snip.command
+        });
+        if (!ok) return;
+      }
+      runBtn.disabled = true;
+      try {
+        await callAction({ action: "snippet_run", snippetId: sid, targets });
+      } finally {
+        runBtn.disabled = false;
+      }
+    }
+  });
+
+  el("snip-output-wrap").addEventListener("click", (e) => {
+    if ((e.target as HTMLElement).closest("#snip-clear-out-btn")) {
+      state.snippetOutput = null;
+      renderSnippetsView();
+    }
+  });
+
+  // G4 SSL Radar events
+  el("ssl-add-btn").addEventListener("click", async () => {
+    const input = el<HTMLInputElement>("ssl-domain-input");
+    const raw = input.value.trim();
+    if (!raw) return;
+    const hostId = el<HTMLSelectElement>("ssl-host-select").value || undefined;
+    input.value = "";
+    await callAction({ action: "ssl_add", domains: [raw], hostId });
+  });
+
+  el("ssl-discover-btn").addEventListener("click", async () => {
+    const btn = el<HTMLButtonElement>("ssl-discover-btn");
+    const hostId = el<HTMLSelectElement>("ssl-host-select").value || undefined;
+    btn.disabled = true;
+    try {
+      await callAction({ action: "ssl_discover", hostId });
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  el("ssl-probe-btn").addEventListener("click", async () => {
+    const btn = el<HTMLButtonElement>("ssl-probe-btn");
+    btn.disabled = true;
+    try {
+      await callAction({ action: "ssl_probe" });
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  el("ssl-list").addEventListener("click", async (e) => {
+    const remBtn = (e.target as HTMLElement).closest<HTMLButtonElement>(".act-ssl-remove");
+    if (remBtn?.dataset.eid) {
+      await callAction({ action: "ssl_remove", domains: [remBtn.dataset.eid] });
+    }
+  });
+
+  // G5 Live Logs Modal filter & refresh
+  el<HTMLInputElement>("logs-filter-input").addEventListener("input", () => renderLogsModalPre());
+  el("logs-refresh-btn").addEventListener("click", async () => {
+    const act = state.activeLogTarget;
+    if (!act) return;
+    await openLiveLogsModal(act.hostId, act.targetType, act.targetName);
   });
 
   // Inspector sub-tabs & actions
@@ -1018,37 +2152,186 @@ function wireEvents() {
     ["itab-containers", "containers"],
     ["itab-services", "services"],
     ["itab-ports", "ports"],
+    ["itab-firewall", "firewall"],
+    ["itab-cron", "cron"],
+    ["itab-disk", "disk"],
     ["itab-security", "security"]
   ] as const) {
-    el(btnId).addEventListener("click", () => {
+    el(btnId).addEventListener("click", async () => {
       state.inspectSubTab = tab;
+      el("inspect-error").hidden = true;
       renderInspectorContent();
+      const hid = state.inspectingHostId;
+      if (!hid) return;
+      if (tab === "firewall" && !state.firewallReports[hid]) {
+        state.inspectLoading = true;
+        renderInspectorContent();
+        try {
+          await callAction({ action: "firewall_inspect", hostId: hid });
+        } finally {
+          state.inspectLoading = false;
+          renderInspectorContent();
+        }
+      } else if (tab === "cron" && !state.cronReports[hid]) {
+        state.inspectLoading = true;
+        renderInspectorContent();
+        try {
+          await callAction({ action: "cron_list", hostId: hid });
+        } finally {
+          state.inspectLoading = false;
+          renderInspectorContent();
+        }
+      } else if (tab === "disk" && !state.diskAnalyses[hid]) {
+        state.inspectLoading = true;
+        renderInspectorContent();
+        try {
+          await callAction({ action: "disk_analyze", hostId: hid });
+        } finally {
+          state.inspectLoading = false;
+          renderInspectorContent();
+        }
+      }
     });
   }
 
   el("inspect-content").addEventListener("click", async (e) => {
     const target = e.target as HTMLElement;
-    if (target.closest("#run-sec-scan-btn") && state.inspectingHostId) {
+    const hostId = state.inspectingHostId;
+    if (!hostId) return;
+    const errBox = el("inspect-error");
+    errBox.hidden = true;
+
+    const runWithInspectSpinner = async (params: Record<string, unknown>) => {
       state.inspectLoading = true;
       renderInspectorContent();
       try {
-        await callAction({ action: "security_audit", hostId: state.inspectingHostId });
+        await callAction(params, true);
+      } catch (err) {
+        errBox.textContent = err instanceof Error ? err.message : String(err);
+        errBox.hidden = false;
       } finally {
         state.inspectLoading = false;
         renderInspectorContent();
       }
+    };
+
+    if (target.closest("#run-sec-scan-btn")) {
+      await runWithInspectSpinner({ action: "security_audit", hostId });
+      return;
+    }
+    if (target.closest("#run-fw-scan-btn")) {
+      await runWithInspectSpinner({ action: "firewall_inspect", hostId });
+      return;
+    }
+    if (target.closest("#run-cron-load-btn")) {
+      await runWithInspectSpinner({ action: "cron_list", hostId });
+      return;
+    }
+    if (target.closest("#run-disk-scan-btn")) {
+      await runWithInspectSpinner({ action: "disk_analyze", hostId });
+      return;
+    }
+
+    // G3 Clean selected disk categories
+    if (target.closest("#run-disk-clean-btn")) {
+      const checked = Array.from(
+        el("inspect-content").querySelectorAll<HTMLInputElement>(".disk-cat-cb:checked")
+      ).map((cb) => cb.value);
+      if (checked.length === 0) return;
+      const ok = await requestConfirmDialog({
+        title: `Clean Disk Space on ${hostId}?`,
+        description: `Selected safe categories: ${checked.join(", ")} (Docker volumes are never pruned).`
+      });
+      if (!ok) return;
+      await runWithInspectSpinner({
+        action: "disk_clean",
+        hostId,
+        diskCategories: checked
+      });
+      return;
+    }
+
+    // G7 Upsert / Delete managed cron job
+    if (target.closest("#cron-upsert-btn")) {
+      const idTag = el<HTMLInputElement>("cron-id-input").value.trim();
+      const schedule = el<HTMLInputElement>("cron-sched-input").value.trim();
+      const command = el<HTMLInputElement>("cron-cmd-input").value.trim();
+      if (!idTag || !schedule || !command) {
+        errBox.textContent = "Cron Tag ID, Schedule, and Command are required.";
+        errBox.hidden = false;
+        return;
+      }
+      const ok = await requestConfirmDialog({
+        title: `Save Managed Cron Job [${idTag}] on ${hostId}?`,
+        description: "Previous user crontab will be backed up to ~/.fleetops-crontab.bak.",
+        previewText: `# [fleetops:${idTag}]\n${schedule} ${command}`
+      });
+      if (!ok) return;
+      await runWithInspectSpinner({
+        action: "cron_upsert",
+        hostId,
+        cronJob: { idTag, schedule, command }
+      });
+      return;
+    }
+
+    const cronDelBtn = target.closest<HTMLButtonElement>(".act-cron-del");
+    if (cronDelBtn?.dataset.ctag) {
+      const idTag = cronDelBtn.dataset.ctag;
+      const ok = await requestConfirmDialog({
+        title: `Remove Cron Job [${idTag}] from ${hostId}?`,
+        description: "Previous user crontab will be backed up to ~/.fleetops-crontab.bak."
+      });
+      if (!ok) return;
+      await runWithInspectSpinner({
+        action: "cron_remove",
+        hostId,
+        cronJob: { idTag }
+      });
+      return;
+    }
+
+    // G5 Live Log Viewer
+    const liveLogBtn = target.closest<HTMLButtonElement>(".act-live-logs");
+    if (liveLogBtn?.dataset.ttype && liveLogBtn?.dataset.tname) {
+      await openLiveLogsModal(
+        hostId,
+        liveLogBtn.dataset.ttype as "container" | "service",
+        liveLogBtn.dataset.tname
+      );
+      return;
+    }
+
+    // G5 Lifecycle start/stop/restart
+    const lifeBtn = target.closest<HTMLButtonElement>(".act-lifecycle");
+    if (lifeBtn?.dataset.ttype && lifeBtn?.dataset.tname && lifeBtn?.dataset.op) {
+      const ttype = lifeBtn.dataset.ttype;
+      const tname = lifeBtn.dataset.tname;
+      const op = lifeBtn.dataset.op;
+      const ok = await requestConfirmDialog({
+        title: `${op.toUpperCase()} ${ttype} "${tname}" on ${hostId}?`,
+        description: `Please confirm executing ${op} on ${ttype} ${tname}.`
+      });
+      if (!ok) return;
+      await runWithInspectSpinner({
+        action: "target_control",
+        hostId,
+        targetType: ttype,
+        targetName: tname,
+        lifecycleOp: op
+      });
       return;
     }
 
     const logBtn = target.closest<HTMLButtonElement>(".act-container-logs");
-    if (logBtn?.dataset.cname && state.inspectingHostId && state.canMessage) {
+    if (logBtn?.dataset.cname && state.canMessage) {
       inspectDialog.close("cancel");
       await app.sendMessage({
         role: "user",
         content: [
           {
             type: "text",
-            text: t().promptContainerLogs(state.inspectingHostId, logBtn.dataset.cname)
+            text: t().promptContainerLogs(hostId, logBtn.dataset.cname)
           }
         ]
       });
@@ -1077,19 +2360,6 @@ function wireEvents() {
     state.payload.redactSecrets = checked;
     renderSummaryAndToolbar();
     await callAction({ action: "set_redact_secrets", redactSecrets: checked }, true);
-  });
-
-  el("tab-hosts").addEventListener("click", () => {
-    state.activeTab = "hosts";
-    renderAll();
-  });
-  el("tab-tunnels").addEventListener("click", () => {
-    state.activeTab = "tunnels";
-    renderAll();
-  });
-  el("tab-audit").addEventListener("click", () => {
-    state.activeTab = "audit";
-    renderAll();
   });
 
   // F4: Tunnel creation & closing

@@ -240,10 +240,10 @@ function assignProp(target, prop, value) {
     configurable: true
   });
 }
-function getElementAtPath(obj, path6) {
-  if (!path6)
+function getElementAtPath(obj, path10) {
+  if (!path10)
     return obj;
-  return path6.reduce((acc, key) => acc?.[key], obj);
+  return path10.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -492,11 +492,11 @@ function aborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path6, issues) {
+function prefixIssues(path10, issues) {
   return issues.map((iss) => {
     var _a;
     (_a = iss).path ?? (_a.path = []);
-    iss.path.unshift(path6);
+    iss.path.unshift(path10);
     return iss;
   });
 }
@@ -685,7 +685,7 @@ function treeifyError(error40, _mapper) {
     return issue2.message;
   };
   const result = { errors: [] };
-  const processError = (error41, path6 = []) => {
+  const processError = (error41, path10 = []) => {
     var _a, _b;
     for (const issue2 of error41.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
@@ -695,7 +695,7 @@ function treeifyError(error40, _mapper) {
       } else if (issue2.code === "invalid_element") {
         processError({ issues: issue2.issues }, issue2.path);
       } else {
-        const fullpath = [...path6, ...issue2.path];
+        const fullpath = [...path10, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -725,9 +725,9 @@ function treeifyError(error40, _mapper) {
   processError(error40);
   return result;
 }
-function toDotPath(path6) {
+function toDotPath(path10) {
   const segs = [];
-  for (const seg of path6) {
+  for (const seg of path10) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -14877,8 +14877,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path6) {
-      let input = path6;
+    function removeDotSegments(path10) {
+      let input = path10;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -14952,11 +14952,11 @@ var require_utils = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path6) {
-      if (path6 === "" || path6[0] === "/") {
-        return removeDotSegments(path6);
+    function removeDotSegmentsRelative(path10) {
+      if (path10 === "" || path10[0] === "/") {
+        return removeDotSegments(path10);
       }
-      const segments = path6.split("/");
+      const segments = path10.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -15319,8 +15319,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path6 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path6 && path6 !== "/" ? path6 : void 0;
+        const path10 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path10 && path10 !== "/" ? path10 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -15388,7 +15388,7 @@ var require_schemes = __commonJS({
         serialize: httpSerialize
       }
     );
-    var https = (
+    var https2 = (
       /** @type {SchemeHandler} */
       {
         scheme: "https",
@@ -15437,7 +15437,7 @@ var require_schemes = __commonJS({
       /** @type {Record<SchemeName, SchemeHandler>} */
       {
         http,
-        https,
+        https: https2,
         ws,
         wss,
         urn,
@@ -18857,12 +18857,12 @@ var require_dist = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f2;
     };
-    function addFormats(ajv, list, fs6, exportName) {
+    function addFormats(ajv, list, fs9, exportName) {
       var _a;
       var _b;
       (_a = (_b = ajv.opts.code).formats) !== null && _a !== void 0 ? _a : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f2 of list)
-        ajv.addFormat(f2, fs6[f2]);
+        ajv.addFormat(f2, fs9[f2]);
     }
     module.exports = exports = formatsPlugin;
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -18871,9 +18871,9 @@ var require_dist = __commonJS({
 });
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/index.ts
-import fs5 from "node:fs";
-import os3 from "node:os";
-import path5 from "node:path";
+import fs8 from "node:fs";
+import os4 from "node:os";
+import path9 from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/node_modules/zod/v3/external.js
@@ -19354,8 +19354,8 @@ function getErrorMap() {
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path6, errorMaps, issueData } = params;
-  const fullPath = [...path6, ...issueData.path || []];
+  const { data, path: path10, errorMaps, issueData } = params;
+  const fullPath = [...path10, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -19471,11 +19471,11 @@ var errorUtil;
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path6, key) {
+  constructor(parent, value, path10, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path6;
+    this._path = path10;
     this._key = key;
   }
   get path() {
@@ -23059,11 +23059,11 @@ function normalizeObjectSchema(schema) {
   }
   return void 0;
 }
-function getDotPath(path6) {
-  if (path6.length === 0) {
+function getDotPath(path10) {
+  if (path10.length === 0) {
     return "object root";
   }
-  return path6.reduce((acc, seg, index) => {
+  return path10.reduce((acc, seg, index) => {
     if (index === 0) {
       return String(seg);
     }
@@ -29783,91 +29783,11 @@ var AuditLogger = class {
   }
 };
 
-// Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/history.ts
-import fs2 from "node:fs";
-import path2 from "node:path";
-var DEFAULT_THRESHOLDS = {
-  cpuWarn: 75,
-  cpuCrit: 90,
-  memWarn: 80,
-  memCrit: 92,
-  diskWarn: 80,
-  diskCrit: 90
-};
-var MAX_POINTS = 24;
-var MetricsHistoryManager = class {
-  filePath;
-  cache = null;
-  constructor(dataDir2) {
-    fs2.mkdirSync(dataDir2, { recursive: true });
-    this.filePath = path2.join(dataDir2, "metrics-history.json");
-  }
-  load() {
-    if (this.cache) return this.cache;
-    if (!fs2.existsSync(this.filePath)) {
-      this.cache = { version: 1, maxPointsPerHost: MAX_POINTS, series: {} };
-      return this.cache;
-    }
-    try {
-      const raw = JSON.parse(fs2.readFileSync(this.filePath, "utf8"));
-      this.cache = {
-        version: 1,
-        maxPointsPerHost: MAX_POINTS,
-        series: raw.series && typeof raw.series === "object" ? raw.series : {}
-      };
-      return this.cache;
-    } catch {
-      this.cache = { version: 1, maxPointsPerHost: MAX_POINTS, series: {} };
-      return this.cache;
-    }
-  }
-  flush() {
-    if (!this.cache) return;
-    try {
-      const tmp = `${this.filePath}.tmp.${process.pid}`;
-      fs2.writeFileSync(tmp, JSON.stringify(this.cache) + "\n", { mode: 384 });
-      fs2.renameSync(tmp, this.filePath);
-    } catch {
-    }
-  }
-  recordBatch(items) {
-    const store = this.load();
-    let changed = false;
-    for (const item of items) {
-      if (!item.reachable) continue;
-      const arr = store.series[item.hostId] ?? [];
-      arr.push({
-        ts: item.checkedAt,
-        cpu: item.cpuPercent,
-        mem: item.memPercent,
-        disk: item.diskPercent,
-        load1: item.load1,
-        latencyMs: item.latencyMs
-      });
-      if (arr.length > MAX_POINTS) {
-        arr.splice(0, arr.length - MAX_POINTS);
-      }
-      store.series[item.hostId] = arr;
-      changed = true;
-    }
-    if (changed) this.flush();
-  }
-  getAllSeries(hostIds) {
-    const store = this.load();
-    if (!hostIds) return { ...store.series };
-    const out = {};
-    for (const id of hostIds) {
-      if (store.series[id]) out[id] = store.series[id];
-    }
-    return out;
-  }
-};
-
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/ssh.ts
 import { spawn } from "node:child_process";
-import fs3 from "node:fs";
+import fs2 from "node:fs";
 import os from "node:os";
-import path3 from "node:path";
+import path2 from "node:path";
 var MAX_OUTPUT_BYTES = 128 * 1024;
 var CIRCUIT_WINDOW_MS = 6e4;
 var hostCallTimestamps = /* @__PURE__ */ new Map();
@@ -29893,15 +29813,15 @@ function getControlSocketPattern(customSshBin) {
   }
   if (!muxDirCache) {
     const uid = typeof process.getuid === "function" ? process.getuid() : process.pid;
-    const baseTmp = fs3.existsSync("/tmp") ? "/tmp" : os.tmpdir();
-    const candidate = path3.join(baseTmp, `fo-${uid}`);
+    const baseTmp = fs2.existsSync("/tmp") ? "/tmp" : os.tmpdir();
+    const candidate = path2.join(baseTmp, `fo-${uid}`);
     try {
-      fs3.mkdirSync(candidate, { recursive: true, mode: 448 });
-      const st = fs3.lstatSync(candidate);
+      fs2.mkdirSync(candidate, { recursive: true, mode: 448 });
+      const st = fs2.lstatSync(candidate);
       if (st.isSymbolicLink() || !st.isDirectory() || typeof process.getuid === "function" && st.uid !== uid) {
         return null;
       }
-      fs3.chmodSync(candidate, 448);
+      fs2.chmodSync(candidate, 448);
       muxDirCache = candidate;
     } catch {
       return null;
@@ -29910,7 +29830,7 @@ function getControlSocketPattern(customSshBin) {
   if (muxDirCache.length + 59 >= 103) {
     return null;
   }
-  return path3.join(muxDirCache, "%C");
+  return path2.join(muxDirCache, "%C");
 }
 function buildSshArgs(host, connectTimeoutSec = 8, options) {
   const baseArgs = [
@@ -30351,7 +30271,7 @@ async function transferFileScp(host, direction, localPath, remotePath, timeoutMs
   const scpBin = process.env.FLEET_OPS_SCP_BIN ?? "scp";
   const { destination, baseArgs } = buildScpSftpArgs(host, "-P", 10);
   if (direction === "download") {
-    fs3.mkdirSync(path3.dirname(localPath), { recursive: true });
+    fs2.mkdirSync(path2.dirname(localPath), { recursive: true });
   }
   const remoteSpec = `${destination}:${remotePath}`;
   const args = direction === "upload" ? [...baseArgs, "--", localPath, remoteSpec] : [...baseArgs, "--", remoteSpec, localPath];
@@ -30401,7 +30321,1324 @@ Transfer timed out.` : stderr,
   });
 }
 
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/cron-manager.ts
+var SPECIAL_SCHEDULES = {
+  "@reboot": {
+    en: "At system boot",
+    "zh-CN": "\u6BCF\u6B21\u7CFB\u7EDF\u542F\u52A8\u65F6\u8FD0\u884C",
+    ja: "\u30B7\u30B9\u30C6\u30E0\u8D77\u52D5\u6642\u306B\u5B9F\u884C"
+  },
+  "@hourly": {
+    en: "Every hour (at :00)",
+    "zh-CN": "\u6BCF\u5C0F\u65F6\u6574\u70B9\u8FD0\u884C",
+    ja: "\u6BCE\u6642 00 \u5206\u306B\u5B9F\u884C"
+  },
+  "@daily": {
+    en: "Every day at 00:00",
+    "zh-CN": "\u6BCF\u5929 00:00 \u8FD0\u884C",
+    ja: "\u6BCE\u65E5 00:00 \u306B\u5B9F\u884C"
+  },
+  "@midnight": {
+    en: "Every day at 00:00",
+    "zh-CN": "\u6BCF\u5929 00:00 \u8FD0\u884C",
+    ja: "\u6BCE\u65E5 00:00 \u306B\u5B9F\u884C"
+  },
+  "@weekly": {
+    en: "Every Sunday at 00:00",
+    "zh-CN": "\u6BCF\u5468\u65E5 00:00 \u8FD0\u884C",
+    ja: "\u6BCE\u9031\u65E5\u66DC 00:00 \u306B\u5B9F\u884C"
+  },
+  "@monthly": {
+    en: "On day 1 of every month at 00:00",
+    "zh-CN": "\u6BCF\u6708 1 \u65E5 00:00 \u8FD0\u884C",
+    ja: "\u6BCE\u6708 1 \u65E5 00:00 \u306B\u5B9F\u884C"
+  },
+  "@yearly": {
+    en: "Every Jan 1 at 00:00",
+    "zh-CN": "\u6BCF\u5E74 1 \u6708 1 \u65E5 00:00 \u8FD0\u884C",
+    ja: "\u6BCE\u5E74 1 \u6708 1 \u65E5 00:00 \u306B\u5B9F\u884C"
+  },
+  "@annually": {
+    en: "Every Jan 1 at 00:00",
+    "zh-CN": "\u6BCF\u5E74 1 \u6708 1 \u65E5 00:00 \u8FD0\u884C",
+    ja: "\u6BCE\u5E74 1 \u6708 1 \u65E5 00:00 \u306B\u5B9F\u884C"
+  }
+};
+var DOW_NAMES = {
+  en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  "zh-CN": ["\u5468\u65E5", "\u5468\u4E00", "\u5468\u4E8C", "\u5468\u4E09", "\u5468\u56DB", "\u5468\u4E94", "\u5468\u516D", "\u5468\u65E5"],
+  ja: ["\u65E5\u66DC", "\u6708\u66DC", "\u706B\u66DC", "\u6C34\u66DC", "\u6728\u66DC", "\u91D1\u66DC", "\u571F\u66DC", "\u65E5\u66DC"]
+};
+function pad2(val) {
+  return val.length === 1 ? `0${val}` : val;
+}
+function humanizeCronExpression(rawExpr, locale = "en") {
+  const expr = rawExpr.trim().replace(/\s+/g, " ");
+  const lower = expr.toLowerCase();
+  if (SPECIAL_SCHEDULES[lower]) {
+    return SPECIAL_SCHEDULES[lower][locale];
+  }
+  const parts = expr.split(" ");
+  if (parts.length !== 5) return expr;
+  const [min, hour, dom, month, dow] = parts;
+  if (min === "*" && hour === "*" && dom === "*" && month === "*" && dow === "*") {
+    return locale === "zh-CN" ? "\u6BCF\u5206\u949F\u8FD0\u884C" : locale === "ja" ? "\u6BCE\u5206\u5B9F\u884C" : "Every minute";
+  }
+  const stepMin = min.match(/^\*\/(\d+)$/);
+  if (stepMin && hour === "*" && dom === "*" && month === "*" && dow === "*") {
+    const n = stepMin[1];
+    return locale === "zh-CN" ? `\u6BCF ${n} \u5206\u949F\u8FD0\u884C` : locale === "ja" ? `${n} \u5206\u3054\u3068\u306B\u5B9F\u884C` : `Every ${n} minutes`;
+  }
+  if (/^\d+$/.test(min) && hour === "*" && dom === "*" && month === "*" && dow === "*") {
+    return locale === "zh-CN" ? `\u6BCF\u5C0F\u65F6\u7B2C ${min} \u5206\u949F\u8FD0\u884C` : locale === "ja" ? `\u6BCE\u6642 ${min} \u5206\u306B\u5B9F\u884C` : `Every hour at minute ${min}`;
+  }
+  const stepHour = hour.match(/^\*\/(\d+)$/);
+  if (/^\d+$/.test(min) && stepHour && dom === "*" && month === "*" && dow === "*") {
+    const n = stepHour[1];
+    return locale === "zh-CN" ? `\u6BCF ${n} \u5C0F\u65F6\uFF08\u7B2C ${min} \u5206\uFF09\u8FD0\u884C` : locale === "ja" ? `${n} \u6642\u9593\u3054\u3068\uFF08${min} \u5206\uFF09\u306B\u5B9F\u884C` : `Every ${n} hours at :${pad2(min)}`;
+  }
+  if (/^\d+$/.test(min) && /^\d+$/.test(hour) && dom === "*" && month === "*" && dow === "*") {
+    const t = `${pad2(hour)}:${pad2(min)}`;
+    return locale === "zh-CN" ? `\u6BCF\u5929 ${t} \u8FD0\u884C` : locale === "ja" ? `\u6BCE\u65E5 ${t} \u306B\u5B9F\u884C` : `Every day at ${t}`;
+  }
+  if (/^\d+$/.test(min) && /^\d+$/.test(hour) && dom === "*" && month === "*" && /^[0-7]$/.test(dow)) {
+    const t = `${pad2(hour)}:${pad2(min)}`;
+    const dayName = DOW_NAMES[locale][Number.parseInt(dow, 10)] ?? dow;
+    return locale === "zh-CN" ? `\u6BCF${dayName} ${t} \u8FD0\u884C` : locale === "ja" ? `\u6BCE\u9031${dayName} ${t} \u306B\u5B9F\u884C` : `Every ${dayName} at ${t}`;
+  }
+  if (/^\d+$/.test(min) && /^\d+$/.test(hour) && /^\d+$/.test(dom) && month === "*" && dow === "*") {
+    const t = `${pad2(hour)}:${pad2(min)}`;
+    return locale === "zh-CN" ? `\u6BCF\u6708 ${dom} \u65E5 ${t} \u8FD0\u884C` : locale === "ja" ? `\u6BCE\u6708 ${dom} \u65E5 ${t} \u306B\u5B9F\u884C` : `Day ${dom} of every month at ${t}`;
+  }
+  return locale === "zh-CN" ? `Cron \u8BA1\u5212 (${expr})` : locale === "ja" ? `Cron \u30B9\u30B1\u30B8\u30E5\u30FC\u30EB (${expr})` : `Cron schedule (${expr})`;
+}
+function validateCronSchedule(rawSchedule) {
+  const normalized = rawSchedule.trim().replace(/\s+/g, " ");
+  if (!normalized || /[\r\n]/.test(normalized)) {
+    return { valid: false, normalized, error: "Cron schedule cannot be empty or multi-line." };
+  }
+  if (SPECIAL_SCHEDULES[normalized.toLowerCase()]) {
+    return { valid: true, normalized: normalized.toLowerCase() };
+  }
+  const fields = normalized.split(" ");
+  if (fields.length !== 5) {
+    return {
+      valid: false,
+      normalized,
+      error: "Cron schedule must have 5 fields (min hour dom month dow) or an @macro."
+    };
+  }
+  const fieldRe = /^[0-9*,/-]+$/;
+  for (const f2 of fields) {
+    if (!fieldRe.test(f2)) {
+      return { valid: false, normalized, error: `Invalid cron token: "${f2}"` };
+    }
+  }
+  return { valid: true, normalized };
+}
+var POSIX_CRON_AND_TIMERS_SCRIPT = `LC_ALL=C
+echo "===SECTION:USER_CRON==="
+crontab -l 2>/dev/null || true
+
+echo "===SECTION:SYSTEM_CRON==="
+for f in /etc/crontab /etc/cron.d/*; do
+  [ -f "$f" ] || continue
+  case "$f" in *.dpkg-*|*.rpm*|*~|*.bak) continue ;; esac
+  awk -v src="$f" '
+    /^[ \\t]*$/ || /^[ \\t]*#/ { next }
+    /^[ \\t]*[A-Za-z_][A-Za-z0-9_]*=/ { next }
+    /^@[a-zA-Z]+[ \\t]+/ {
+      sched=$1; usr=$2; cmd="";
+      for (i=3; i<=NF; i++) cmd=cmd (i==3?"":" ") $i;
+      if (cmd != "") print src "|" usr "|" sched "|" cmd;
+      next
+    }
+    NF >= 7 {
+      sched=$1" "$2" "$3" "$4" "$5;
+      usr=$6;
+      cmd="";
+      for (i=7; i<=NF; i++) cmd=cmd (i==7?"":" ") $i;
+      print src "|" usr "|" sched "|" cmd;
+    }
+  ' "$f" 2>/dev/null | head -n 40
+done
+
+echo "===SECTION:TIMERS==="
+if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+  systemctl list-timers --all --plain --no-legend --no-pager 2>/dev/null | head -n 30
+fi
+`;
+function parseUserCrontabLines(rawText, locale) {
+  const entries = [];
+  let pendingTag;
+  let index = 0;
+  for (const rawLine of rawText.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) {
+      pendingTag = void 0;
+      continue;
+    }
+    const tagMatch = line.match(/^#\s*\[fleetops:([a-zA-Z0-9_-]{2,48})\]\s*$/);
+    if (tagMatch) {
+      pendingTag = tagMatch[1];
+      continue;
+    }
+    if (line.startsWith("#") || /^[A-Za-z_][A-Za-z0-9_]*=/.test(line)) {
+      pendingTag = void 0;
+      continue;
+    }
+    let schedule = "";
+    let command = "";
+    if (line.startsWith("@")) {
+      const m2 = line.match(/^(@[a-zA-Z]+)\s+(.+)$/);
+      if (m2) {
+        schedule = m2[1];
+        command = m2[2].trim();
+      }
+    } else {
+      const m2 = line.match(/^(\S+\s+\S+\s+\S+\s+\S+\s+\S+)\s+(.+)$/);
+      if (m2) {
+        schedule = m2[1].replace(/\s+/g, " ");
+        command = m2[2].trim();
+      }
+    }
+    if (schedule && command) {
+      index += 1;
+      entries.push({
+        id: pendingTag ? `tag:${pendingTag}` : `user:${index}`,
+        managedTag: pendingTag,
+        source: "user_crontab",
+        sourceFile: "crontab -l",
+        schedule,
+        humanSchedule: humanizeCronExpression(schedule, locale),
+        command,
+        safetyTier: classifyCommand(command).tier
+      });
+    }
+    pendingTag = void 0;
+  }
+  return entries;
+}
+async function listHostCronAndTimers(host, locale = "en") {
+  const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
+  const res = await execOnHost(host, POSIX_CRON_AND_TIMERS_SCRIPT, {
+    timeoutMs: 15e3,
+    connectTimeoutSec: 6
+  });
+  if (!res.ok) {
+    return {
+      hostId: host.id,
+      checkedAt,
+      ok: false,
+      error: (res.stderr || `SSH exited with code ${res.exitCode ?? "unknown"}`).trim(),
+      userCronJobs: [],
+      systemCronJobs: [],
+      systemdTimers: []
+    };
+  }
+  const [, afterUser = ""] = res.stdout.split("===SECTION:USER_CRON===\n");
+  const [userPart = "", afterSys = ""] = afterUser.split("===SECTION:SYSTEM_CRON===\n");
+  const [sysPart = "", timerPart = ""] = afterSys.split("===SECTION:TIMERS===\n");
+  const userCronJobs = parseUserCrontabLines(userPart, locale);
+  const systemCronJobs = [];
+  let sysIdx = 0;
+  for (const rawLine of sysPart.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const [srcFile, usr, sched, ...cmdRest] = line.split("|");
+    const cmd = cmdRest.join("|").trim();
+    if (!srcFile || !sched || !cmd) continue;
+    sysIdx += 1;
+    systemCronJobs.push({
+      id: `sys:${sysIdx}`,
+      source: "system_cron",
+      sourceFile: srcFile.trim(),
+      runAsUser: usr?.trim(),
+      schedule: sched.trim(),
+      humanSchedule: humanizeCronExpression(sched.trim(), locale),
+      command: cmd,
+      safetyTier: classifyCommand(cmd).tier
+    });
+  }
+  const systemdTimers = [];
+  for (const rawLine of timerPart.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const tokens = line.split(/\s+/);
+    if (tokens.length < 3) continue;
+    const activates = tokens[tokens.length - 1];
+    const unit = tokens[tokens.length - 2];
+    if (!unit.endsWith(".timer")) continue;
+    const timingText = tokens.slice(0, -2).join(" ");
+    const [nextPart = "n/a", lastPart = ""] = timingText.split(/\s+-\s+|\s{2,}/);
+    systemdTimers.push({
+      unit,
+      activates,
+      nextRun: nextPart || timingText.slice(0, 32),
+      left: "",
+      lastRun: lastPart
+    });
+  }
+  return {
+    hostId: host.id,
+    checkedAt,
+    ok: true,
+    userCronJobs,
+    systemCronJobs,
+    systemdTimers
+  };
+}
+function buildUpdatedUserCrontab(existingRaw, action) {
+  const lines = existingRaw.replace(/\r\n/g, "\n").split("\n");
+  while (lines.length > 0 && lines[lines.length - 1] === "") {
+    lines.pop();
+  }
+  const marker = `# [fleetops:${action.idTag}]`;
+  const out = [];
+  let foundExisting = false;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].trim() === marker) {
+      foundExisting = true;
+      if (i + 1 < lines.length && !lines[i + 1].trim().startsWith("#")) {
+        i += 1;
+      }
+      if (action.type === "upsert") {
+        out.push(marker, `${action.schedule} ${action.command}`);
+      }
+      continue;
+    }
+    out.push(lines[i]);
+  }
+  if (!foundExisting && action.type === "upsert") {
+    out.push(marker, `${action.schedule} ${action.command}`);
+  }
+  const updatedText = out.length > 0 ? `${out.join("\n")}
+` : "";
+  return { updatedText, foundExisting };
+}
+async function mutateUserCronEntry(host, options) {
+  const idTag = options.idTag.trim();
+  if (!/^[a-zA-Z0-9_-]{2,48}$/.test(idTag)) {
+    return {
+      ok: false,
+      error: "Cron job tag ID must be 2-48 alphanumeric, underscore, or hyphen characters."
+    };
+  }
+  let normalizedSchedule = "";
+  let cleanCommand = "";
+  if (options.op === "upsert") {
+    const schedCheck = validateCronSchedule(options.schedule);
+    if (!schedCheck.valid) {
+      return { ok: false, error: schedCheck.error };
+    }
+    normalizedSchedule = schedCheck.normalized;
+    cleanCommand = options.command.trim();
+    if (!cleanCommand || /[\r\n]/.test(cleanCommand)) {
+      return { ok: false, error: "Cron command must be a non-empty single line." };
+    }
+    const safety = classifyCommand(cleanCommand);
+    if (safety.tier === "CRITICAL_BLOCKED") {
+      return { ok: false, error: `Blocked destructive cron command: ${safety.reason}` };
+    }
+  }
+  const currentRes = await execOnHost(host, "LC_ALL=C crontab -l 2>/dev/null || true", {
+    timeoutMs: 1e4
+  });
+  if (!currentRes.ok) {
+    return {
+      ok: false,
+      error: (currentRes.stderr || `Failed to read user crontab (exit ${currentRes.exitCode})`).trim()
+    };
+  }
+  const oldText = currentRes.stdout;
+  const built = options.op === "upsert" ? buildUpdatedUserCrontab(oldText, {
+    type: "upsert",
+    idTag,
+    schedule: normalizedSchedule,
+    command: cleanCommand
+  }) : buildUpdatedUserCrontab(oldText, { type: "remove", idTag });
+  if (options.op === "remove" && !built.foundExisting) {
+    return { ok: false, error: `Managed cron entry "${idTag}" was not found in user crontab.` };
+  }
+  const diffObj = createUnifiedDiff(
+    oldText,
+    built.updatedText,
+    `${host.id}:crontab (current)`,
+    `${host.id}:crontab (proposed)`
+  );
+  if (options.mode === "preview") {
+    return {
+      ok: true,
+      diff: diffObj.diff,
+      added: diffObj.added,
+      removed: diffObj.removed,
+      humanSchedule: normalizedSchedule ? humanizeCronExpression(normalizedSchedule) : void 0
+    };
+  }
+  const applyScript = [
+    `LC_ALL=C`,
+    `crontab -l > "$HOME/.fleetops-crontab.bak" 2>/dev/null || true`,
+    built.updatedText.trim().length > 0 ? `crontab -` : `crontab -r 2>/dev/null || true`
+  ].join("\n");
+  const applyRes = await execOnHost(host, applyScript, {
+    timeoutMs: 12e3,
+    stdinData: built.updatedText.trim().length > 0 ? Buffer.from(built.updatedText, "utf8") : void 0
+  });
+  if (!applyRes.ok) {
+    return {
+      ok: false,
+      error: (applyRes.stderr || `Failed to update crontab (exit ${applyRes.exitCode})`).trim(),
+      diff: diffObj.diff
+    };
+  }
+  return {
+    ok: true,
+    diff: diffObj.diff,
+    added: diffObj.added,
+    removed: diffObj.removed,
+    humanSchedule: normalizedSchedule ? humanizeCronExpression(normalizedSchedule) : void 0
+  };
+}
+
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/disk-cleaner.ts
+var POSIX_DISK_ANALYSIS_SCRIPT = `LC_ALL=C
+echo "===SECTION:ROOT_DF==="
+df -Pk / 2>/dev/null | awk 'NR==2{print $2,$3,$4,$5}'
+
+echo "===SECTION:ROOT_INODE==="
+df -Pi / 2>/dev/null | awk 'NR==2{print $5}'
+
+echo "===SECTION:DOCKER==="
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  echo "AVAILABLE=1"
+  if command -v timeout >/dev/null 2>&1; then
+    timeout 10 docker system df --format '{{.Type}}|{{.Size}}|{{.Reclaimable}}' 2>/dev/null || true
+  else
+    docker system df --format '{{.Type}}|{{.Size}}|{{.Reclaimable}}' 2>/dev/null || true
+  fi
+else
+  echo "AVAILABLE=0"
+fi
+
+echo "===SECTION:JOURNAL==="
+if command -v journalctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+  JUSAGE=$(journalctl --disk-usage 2>/dev/null | sed -n 's/.*take up \\([0-9.][0-9.]*[BKMGTPE]\\).*/\\1/p' | head -n 1)
+  if [ -n "$JUSAGE" ]; then
+    echo "AVAILABLE=1|HUMAN:$JUSAGE"
+  else
+    JKB=$(du -sk /var/log/journal /run/log/journal 2>/dev/null | awk '{s+=$1} END{print s+0}')
+    echo "AVAILABLE=1|$JKB"
+  fi
+else
+  echo "AVAILABLE=0|0"
+fi
+
+echo "===SECTION:PKG_CACHE==="
+PM="none"
+if command -v apt-get >/dev/null 2>&1; then PM="apt";
+elif command -v dnf >/dev/null 2>&1; then PM="dnf";
+elif command -v yum >/dev/null 2>&1; then PM="yum";
+elif command -v apk >/dev/null 2>&1; then PM="apk";
+fi
+PKB=$(du -sk /var/cache/apt/archives /var/cache/apk /var/cache/dnf /var/cache/yum 2>/dev/null | awk '{s+=$1} END{print s+0}')
+echo "PM=$PM|$PKB"
+
+echo "===SECTION:ROTATED_LOGS==="
+RKB=$(find /var/log -maxdepth 3 -type f \\( -name '*.gz' -o -name '*.xz' -o -name '*.bz2' -o -name '*.old' -o -name '*.1' \\) 2>/dev/null | xargs du -k 2>/dev/null | awk '{s+=$1} END{print s+0}')
+echo "KB=$RKB"
+
+echo "===SECTION:TOP_VAR==="
+for d in /var/*; do
+  [ -d "$d" ] || continue
+  if [ "$d" = "/var/lib" ]; then
+    for sub in /var/lib/*; do
+      [ -d "$sub" ] || continue
+      case "$sub" in */docker|*/containerd|*/containers) continue ;; esac
+      du -xsk "$sub" 2>/dev/null
+    done
+  else
+    du -xsk "$d" 2>/dev/null
+  fi
+done | sort -rn | head -n 10
+`;
+function parseHumanSizeToMb(raw) {
+  const cleaned = raw.trim().split(/\s+/)[0] ?? "";
+  const match = cleaned.match(/^([\d.]+)\s*(B|K|KB|KIB|M|MB|MIB|G|GB|GIB|T|TB|TIB)$/i);
+  if (!match) return 0;
+  const val = Number.parseFloat(match[1]);
+  if (!Number.isFinite(val) || val <= 0) return 0;
+  const unit = match[2].toUpperCase();
+  if (unit === "B") return val / (1024 * 1024);
+  if (unit === "K" || unit === "KB" || unit === "KIB") return val / 1024;
+  if (unit === "M" || unit === "MB" || unit === "MIB") return val;
+  if (unit === "G" || unit === "GB" || unit === "GIB") return val * 1024;
+  if (unit === "T" || unit === "TB" || unit === "TIB") return val * 1024 * 1024;
+  return 0;
+}
+async function analyzeHostDiskUsage(host) {
+  const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
+  const res = await execOnHost(host, POSIX_DISK_ANALYSIS_SCRIPT, {
+    timeoutMs: 2e4,
+    connectTimeoutSec: 6
+  });
+  if (!res.ok) {
+    return {
+      hostId: host.id,
+      checkedAt,
+      ok: false,
+      error: (res.stderr || `SSH exited with code ${res.exitCode ?? "unknown"}`).trim(),
+      rootTotalGb: 0,
+      rootUsedGb: 0,
+      rootAvailGb: 0,
+      rootPercent: 0,
+      inodePercent: 0,
+      totalEstimatedReclaimableMb: 0,
+      categories: [],
+      topVarDirs: []
+    };
+  }
+  const sections = /* @__PURE__ */ new Map();
+  let current = "";
+  for (const rawLine of res.stdout.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const m2 = line.match(/^===SECTION:([A-Z_]+)===$/);
+    if (m2) {
+      current = m2[1];
+      sections.set(current, []);
+      continue;
+    }
+    if (current) {
+      sections.get(current).push(line);
+    }
+  }
+  const dfParts = (sections.get("ROOT_DF")?.[0] ?? "").split(/\s+/);
+  const totalKb = Number.parseInt(dfParts[0] ?? "0", 10) || 0;
+  const usedKb = Number.parseInt(dfParts[1] ?? "0", 10) || 0;
+  const availKb = Number.parseInt(dfParts[2] ?? "0", 10) || 0;
+  const rootPercent = totalKb > 0 ? Math.round(usedKb / totalKb * 1e3) / 10 : Number.parseFloat((dfParts[3] ?? "0").replace("%", "")) || 0;
+  const inodeRaw = (sections.get("ROOT_INODE")?.[0] ?? "0%").replace("%", "");
+  const inodePercent = Number.parseFloat(inodeRaw) || 0;
+  const dockerLines = sections.get("DOCKER") ?? [];
+  const dockerAvail = dockerLines[0] === "AVAILABLE=1";
+  let dockerReclaimMb = 0;
+  const dockerBreakdown = [];
+  if (dockerAvail) {
+    for (const row of dockerLines.slice(1)) {
+      const [dtype = "", , reclaim = ""] = row.split("|");
+      if (/volume/i.test(dtype)) continue;
+      const mb = parseHumanSizeToMb(reclaim);
+      if (mb > 0) {
+        dockerReclaimMb += mb;
+        dockerBreakdown.push(`${dtype.trim()}: ${reclaim.trim()}`);
+      }
+    }
+  }
+  dockerReclaimMb = Math.round(dockerReclaimMb * 10) / 10;
+  const journalRow = sections.get("JOURNAL")?.[0] ?? "AVAILABLE=0|0";
+  const [jAvailPart, jValStr = "0"] = journalRow.split("|");
+  const journalAvail = jAvailPart === "AVAILABLE=1";
+  const journalTotalMb = jValStr.startsWith("HUMAN:") ? Math.round(parseHumanSizeToMb(jValStr.slice(6)) * 10) / 10 : Math.round((Number.parseInt(jValStr, 10) || 0) / 1024 * 10) / 10;
+  const journalReclaimMb = journalAvail ? Math.max(0, Math.round((journalTotalMb - 100) * 10) / 10) : 0;
+  const pkgRow = sections.get("PKG_CACHE")?.[0] ?? "PM=none|0";
+  const [pmPart, pKbStr = "0"] = pkgRow.split("|");
+  const pm = pmPart.replace("PM=", "");
+  const pkgAvail = pm !== "none";
+  const pkgReclaimMb = pkgAvail ? Math.round((Number.parseInt(pKbStr, 10) || 0) / 1024 * 10) / 10 : 0;
+  const rotRow = sections.get("ROTATED_LOGS")?.[0] ?? "KB=0";
+  const rotKb = Number.parseInt(rotRow.replace("KB=", ""), 10) || 0;
+  const rotReclaimMb = Math.round(rotKb / 1024 * 10) / 10;
+  const categories = [
+    {
+      id: "docker_unused",
+      label: "Unused Docker Images, Stopped Containers & Build Cache",
+      available: dockerAvail,
+      reclaimableMb: dockerReclaimMb,
+      detail: dockerAvail ? dockerBreakdown.length > 0 ? `${dockerBreakdown.join(", ")} (volumes preserved)` : "No dangling Docker images or build cache detected" : "Docker daemon not active on this host",
+      commandPreview: "docker container prune -f && docker image prune -f && docker builder prune -f"
+    },
+    {
+      id: "journal_logs",
+      label: "Archived Systemd Journal Logs (keep latest 100 MB)",
+      available: journalAvail,
+      reclaimableMb: journalReclaimMb,
+      detail: journalAvail ? `Current journal usage: ${journalTotalMb} MB` : "systemd-journald not active",
+      commandPreview: "journalctl --vacuum-size=100M"
+    },
+    {
+      id: "pkg_cache",
+      label: "OS Package Manager Cache (apt / dnf / yum / apk)",
+      available: pkgAvail,
+      reclaimableMb: pkgReclaimMb,
+      detail: pkgAvail ? `Package manager (${pm}) archive cache: ${pkgReclaimMb} MB` : "No supported package cache found",
+      commandPreview: pm === "apt" ? "apt-get clean" : pm === "dnf" ? "dnf clean packages" : pm === "yum" ? "yum clean packages" : "rm -rf /var/cache/apk/*"
+    },
+    {
+      id: "rotated_logs",
+      label: "Rotated & Compressed Logs (/var/log/*.gz, *.xz, *.old)",
+      available: true,
+      reclaimableMb: rotReclaimMb,
+      detail: `Archived rotated log files: ${rotReclaimMb} MB`,
+      commandPreview: "find /var/log -type f \\( -name '*.gz' -o -name '*.xz' -o -name '*.bz2' -o -name '*.old' \\) -delete"
+    }
+  ];
+  const totalEstimatedReclaimableMb = Math.round(categories.reduce((sum, c) => sum + c.reclaimableMb, 0) * 10) / 10;
+  const topVarDirs = [];
+  for (const row of sections.get("TOP_VAR") ?? []) {
+    const m2 = row.match(/^(\d+)\s+(.+)$/);
+    if (!m2) continue;
+    const kb = Number.parseInt(m2[1], 10) || 0;
+    topVarDirs.push({
+      path: m2[2].trim(),
+      sizeMb: Math.round(kb / 1024 * 10) / 10
+    });
+  }
+  return {
+    hostId: host.id,
+    checkedAt,
+    ok: true,
+    rootTotalGb: Math.round(totalKb / 1048576 * 10) / 10,
+    rootUsedGb: Math.round(usedKb / 1048576 * 10) / 10,
+    rootAvailGb: Math.round(availKb / 1048576 * 10) / 10,
+    rootPercent,
+    inodePercent,
+    totalEstimatedReclaimableMb,
+    categories,
+    topVarDirs
+  };
+}
+var SAFE_CLEANUP_COMMANDS = {
+  docker_unused: "if command -v docker >/dev/null 2>&1; then docker container prune -f && docker image prune -f && (docker builder prune -f 2>/dev/null || true); fi",
+  journal_logs: "if command -v journalctl >/dev/null 2>&1; then journalctl --vacuum-size=100M; fi",
+  pkg_cache: "if command -v apt-get >/dev/null 2>&1; then apt-get clean; elif command -v dnf >/dev/null 2>&1; then dnf clean packages; elif command -v yum >/dev/null 2>&1; then yum clean packages; elif command -v apk >/dev/null 2>&1; then rm -rf /var/cache/apk/*; fi",
+  rotated_logs: "find /var/log -type f \\( -name '*.gz' -o -name '*.xz' -o -name '*.bz2' -o -name '*.old' \\) -exec rm -f {} + 2>/dev/null || true"
+};
+async function readRootUsedKb(host) {
+  const res = await execOnHost(host, "LC_ALL=C df -Pk / 2>/dev/null | awk 'NR==2{print $3}'", {
+    timeoutMs: 8e3
+  });
+  if (!res.ok) return 0;
+  return Number.parseInt(res.stdout.trim(), 10) || 0;
+}
+async function cleanHostDiskCategories(host, categories) {
+  const unique = Array.from(new Set(categories)).filter((c) => c in SAFE_CLEANUP_COMMANDS);
+  if (unique.length === 0) {
+    return {
+      hostId: host.id,
+      ok: false,
+      error: "No valid cleanup categories selected.",
+      categoriesCleaned: [],
+      beforeUsedMb: 0,
+      afterUsedMb: 0,
+      freedMb: 0,
+      logs: []
+    };
+  }
+  const beforeKb = await readRootUsedKb(host);
+  const logs = [];
+  for (const cat of unique) {
+    const cmd = SAFE_CLEANUP_COMMANDS[cat];
+    const res = await execOnHost(host, cmd, { timeoutMs: 45e3 });
+    logs.push({
+      category: cat,
+      ok: res.ok,
+      output: ((res.stdout || "") + (res.stderr ? `
+${res.stderr}` : "")).trim().slice(0, 2e3)
+    });
+  }
+  const afterKb = await readRootUsedKb(host);
+  const beforeUsedMb = Math.round(beforeKb / 1024 * 10) / 10;
+  const afterUsedMb = Math.round(afterKb / 1024 * 10) / 10;
+  const freedMb = beforeKb > 0 && afterKb > 0 ? Math.max(0, Math.round((beforeKb - afterKb) / 1024 * 10) / 10) : 0;
+  return {
+    hostId: host.id,
+    ok: logs.every((l) => l.ok),
+    categoriesCleaned: unique,
+    beforeUsedMb,
+    afterUsedMb,
+    freedMb,
+    logs
+  };
+}
+
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/files.ts
+import path3 from "node:path";
+function normalizeRemotePosixPath(inputPath) {
+  const trimmed = inputPath.trim() || "/";
+  const normalized = path3.posix.normalize(trimmed.startsWith("/") ? trimmed : `/${trimmed}`);
+  return normalized || "/";
+}
+async function listRemoteDirectory(host, rawDirPath) {
+  const dirPath = normalizeRemotePosixPath(rawDirPath);
+  const qDir = shellQuote(dirPath);
+  const script = [
+    `LC_ALL=C`,
+    `if [ ! -e ${qDir} ]; then echo "ERR:Path does not exist: ${dirPath}" >&2; exit 2; fi`,
+    `if [ ! -d ${qDir} ]; then echo "ERR:Not a directory: ${dirPath}" >&2; exit 3; fi`,
+    `cd ${qDir} && pwd`,
+    `echo "===LS==="`,
+    `ls -la 2>/dev/null | head -n 305`
+  ].join("\n");
+  const res = await execOnHost(host, script, { timeoutMs: 12e3 });
+  if (!res.ok) {
+    return {
+      hostId: host.id,
+      dirPath,
+      ok: false,
+      error: (res.stderr || `Failed to list directory (exit ${res.exitCode})`).trim(),
+      entries: []
+    };
+  }
+  const [pwdPart, lsPart = ""] = res.stdout.split("===LS===\n");
+  const resolvedDir = normalizeRemotePosixPath(pwdPart.trim().split(/\r?\n/).pop() || dirPath);
+  const entries = [];
+  for (const rawLine of lsPart.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("total ")) continue;
+    const match = line.match(
+      /^([dlcbps-][rwxstST-]{9}[+@.]?)\s+\d+\s+(\S+)\s+\S+\s+(\d+)\s+([A-Za-z]{3}\s+\d+\s+[\d:]+|\d{4}-\d{2}-\d{2}\s+[\d:]+)\s+(.+)$/
+    );
+    if (!match) continue;
+    const perms = match[1];
+    const owner = match[2];
+    const sizeBytes = Number.parseInt(match[3], 10) || 0;
+    const mtime = match[4].replace(/\s+/g, " ");
+    let namePart = match[5];
+    const firstChar = perms[0];
+    let type = "other";
+    if (firstChar === "d") type = "dir";
+    else if (firstChar === "-") type = "file";
+    else if (firstChar === "l") {
+      type = "link";
+      const arrowIdx = namePart.indexOf(" -> ");
+      if (arrowIdx > 0) {
+        namePart = namePart.slice(0, arrowIdx);
+      }
+    }
+    if (namePart === "." || namePart === "..") continue;
+    const fullPath = resolvedDir === "/" ? `/${namePart}` : `${resolvedDir}/${namePart}`;
+    entries.push({
+      name: namePart,
+      path: fullPath,
+      type,
+      sizeBytes,
+      permissions: perms,
+      owner,
+      mtime
+    });
+  }
+  entries.sort((a, b) => {
+    if (a.type === "dir" && b.type !== "dir") return -1;
+    if (a.type !== "dir" && b.type === "dir") return 1;
+    return a.name.localeCompare(b.name);
+  });
+  return {
+    hostId: host.id,
+    dirPath: resolvedDir,
+    ok: true,
+    entries
+  };
+}
+async function readRemoteFileForEdit(host, rawFilePath, redact = false) {
+  const filePath = normalizeRemotePosixPath(rawFilePath);
+  const qPath = shellQuote(filePath);
+  const qBak = shellQuote(`${filePath}.fleetops.bak`);
+  const script = [
+    `LC_ALL=C`,
+    `if [ ! -e ${qPath} ]; then echo "ERR_NOT_FOUND"; exit 0; fi`,
+    `if [ -d ${qPath} ]; then echo "ERR_IS_DIR"; exit 0; fi`,
+    `SIZE=$(wc -c < ${qPath} 2>/dev/null | tr -d ' ')`,
+    `if [ "\${SIZE:-0}" -gt 131072 ]; then echo "ERR_TOO_LARGE|$SIZE"; exit 0; fi`,
+    `if [ "\${SIZE:-0}" -gt 0 ] && ! grep -Iq . ${qPath} 2>/dev/null; then echo "ERR_BINARY|$SIZE"; exit 0; fi`,
+    `BAK=0; [ -f ${qBak} ] && BAK=1`,
+    `echo "OK|$SIZE|$BAK"`,
+    `cat -- ${qPath}`
+  ].join("\n");
+  const res = await execOnHost(host, script, { timeoutMs: 12e3 });
+  if (!res.ok) {
+    return {
+      hostId: host.id,
+      filePath,
+      ok: false,
+      error: (res.stderr || `SSH exited with ${res.exitCode}`).trim()
+    };
+  }
+  const firstNewline = res.stdout.indexOf("\n");
+  const header = (firstNewline >= 0 ? res.stdout.slice(0, firstNewline) : res.stdout).trim();
+  const body = firstNewline >= 0 ? res.stdout.slice(firstNewline + 1) : "";
+  if (header === "ERR_NOT_FOUND") {
+    return { hostId: host.id, filePath, ok: false, error: `File not found: ${filePath}` };
+  }
+  if (header === "ERR_IS_DIR") {
+    return { hostId: host.id, filePath, ok: false, error: `Path is a directory: ${filePath}` };
+  }
+  if (header.startsWith("ERR_TOO_LARGE|")) {
+    const sz = Number.parseInt(header.split("|")[1] ?? "0", 10);
+    return {
+      hostId: host.id,
+      filePath,
+      ok: false,
+      sizeBytes: sz,
+      error: `File exceeds 128 KiB inline editor limit (${sz} bytes).`
+    };
+  }
+  if (header.startsWith("ERR_BINARY|")) {
+    const sz = Number.parseInt(header.split("|")[1] ?? "0", 10);
+    return {
+      hostId: host.id,
+      filePath,
+      ok: false,
+      isBinary: true,
+      sizeBytes: sz,
+      error: "Binary file cannot be opened in the text editor."
+    };
+  }
+  const [, sizeStr = "0", bakStr = "0"] = header.split("|");
+  const redactionCheck = redactSecrets(body, true);
+  return {
+    hostId: host.id,
+    filePath,
+    ok: true,
+    sizeBytes: Number.parseInt(sizeStr, 10) || 0,
+    backupExists: bakStr === "1",
+    content: redact ? redactionCheck.text : body,
+    hasRedactedSecrets: redactionCheck.redactedCount > 0
+  };
+}
+async function previewRemoteFileEditDiff(host, rawFilePath, newContent, redactOutput = true) {
+  const filePath = normalizeRemotePosixPath(rawFilePath);
+  const current = await readRemoteFileForEdit(host, filePath, false);
+  const existed = current.ok;
+  const oldContent = current.ok ? current.content ?? "" : "";
+  const safeOld = redactOutput ? redactSecrets(oldContent, true).text : oldContent;
+  const safeNew = redactOutput ? redactSecrets(newContent, true).text : newContent;
+  const d2 = createUnifiedDiff(
+    safeOld,
+    safeNew,
+    `${host.id}:${filePath}${existed ? "" : " (new file)"}`,
+    `${host.id}:${filePath} (edited)`
+  );
+  return {
+    filePath,
+    existed,
+    identical: d2.identical,
+    added: d2.added,
+    removed: d2.removed,
+    diff: d2.diff
+  };
+}
+async function saveRemoteEditedFile(host, rawFilePath, newContent) {
+  const filePath = normalizeRemotePosixPath(rawFilePath);
+  return writeRemoteFile(host, filePath, newContent, true);
+}
+
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/firewall-report.ts
+var SENSITIVE_PORTS = {
+  "2375": "Unencrypted Docker daemon socket exposed publicly",
+  "3306": "MySQL / MariaDB database exposed to all IPs",
+  "5432": "PostgreSQL database exposed to all IPs",
+  "6379": "Redis datastore exposed to all IPs",
+  "27017": "MongoDB exposed to all IPs",
+  "9200": "Elasticsearch HTTP API exposed to all IPs",
+  "11211": "Memcached exposed to all IPs",
+  "5900": "VNC desktop port exposed to all IPs (use SSH tunnel instead)",
+  "5901": "VNC desktop port exposed to all IPs (use SSH tunnel instead)",
+  "6080": "noVNC web desktop port exposed to all IPs (use SSH tunnel instead)",
+  "3389": "RDP port exposed to all IPs"
+};
+function evaluateRuleRisk(target, action, source) {
+  if (action !== "ALLOW") return { risky: false };
+  const lowerSrc = source.toLowerCase();
+  const isWildcard = lowerSrc.includes("anywhere") || lowerSrc === "0.0.0.0/0" || lowerSrc === "::/0" || lowerSrc === "*" || lowerSrc === "any";
+  if (!isWildcard) return { risky: false };
+  for (const [port, reason] of Object.entries(SENSITIVE_PORTS)) {
+    const re = new RegExp(`(^|[^0-9])${port}([^0-9]|$)`);
+    if (re.test(target)) {
+      return { risky: true, riskReason: reason };
+    }
+  }
+  return { risky: false };
+}
+var POSIX_FIREWALL_INSPECT_SCRIPT = `LC_ALL=C
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi "^Status:"; then
+  echo "ENGINE=ufw"
+  ufw status verbose 2>/dev/null | head -n 6
+  echo "===RULES==="
+  ufw status numbered 2>/dev/null | head -n 80
+elif command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state 2>/dev/null | grep -qi "running"; then
+  echo "ENGINE=firewalld"
+  echo "Status: active"
+  echo "===RULES==="
+  firewall-cmd --list-all 2>/dev/null | head -n 60
+elif command -v iptables >/dev/null 2>&1 && iptables -S INPUT >/dev/null 2>&1; then
+  echo "ENGINE=iptables"
+  iptables -S INPUT 2>/dev/null | head -n 60
+elif command -v nft >/dev/null 2>&1 && nft list ruleset >/dev/null 2>&1; then
+  echo "ENGINE=nftables"
+  nft list ruleset 2>/dev/null | head -n 80
+else
+  echo "ENGINE=none"
+fi
+`;
+async function inspectHostFirewall(host) {
+  const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
+  const res = await execOnHost(host, POSIX_FIREWALL_INSPECT_SCRIPT, {
+    timeoutMs: 15e3,
+    connectTimeoutSec: 6
+  });
+  if (!res.ok) {
+    return {
+      hostId: host.id,
+      checkedAt,
+      ok: false,
+      error: (res.stderr || `SSH exited with code ${res.exitCode ?? "unknown"}`).trim(),
+      engine: "none",
+      active: false,
+      defaultIncomingPolicy: "unknown",
+      rules: [],
+      riskyRuleCount: 0,
+      rawSummary: ""
+    };
+  }
+  const lines = res.stdout.split(/\r?\n/);
+  const firstLine = (lines[0] ?? "").trim();
+  const rawEngine = firstLine.startsWith("ENGINE=") ? firstLine.slice(7).trim() : "none";
+  const engine = rawEngine === "ufw" || rawEngine === "firewalld" || rawEngine === "nftables" || rawEngine === "iptables" ? rawEngine : "none";
+  const bodyText = lines.slice(1).join("\n").trim();
+  const rules = [];
+  let active = false;
+  let defaultIncomingPolicy = "unknown";
+  if (engine === "ufw") {
+    const [headPart = "", rulesPart = ""] = bodyText.split("===RULES===");
+    active = /Status:\s*active/i.test(headPart);
+    const defMatch = headPart.match(/Default:\s*([a-zA-Z]+)\s*\(incoming\)/i);
+    if (defMatch) defaultIncomingPolicy = defMatch[1].toLowerCase();
+    for (const rawLine of rulesPart.split(/\r?\n/)) {
+      const m2 = rawLine.match(
+        /^\[\s*(\d+)\]\s+(.+?)\s+(ALLOW|DENY|REJECT|LIMIT)\s+(IN|OUT|FWD)?\s*(.+)$/i
+      );
+      if (!m2) continue;
+      const num = Number.parseInt(m2[1], 10);
+      const target = m2[2].trim();
+      const actUpper = m2[3].toUpperCase();
+      const dirUpper = (m2[4] || "IN").toUpperCase();
+      const source = m2[5].trim();
+      const risk = evaluateRuleRisk(target, actUpper, source);
+      rules.push({
+        num,
+        target,
+        action: actUpper,
+        direction: dirUpper,
+        source,
+        risky: risk.risky,
+        riskReason: risk.riskReason
+      });
+    }
+  } else if (engine === "firewalld") {
+    active = true;
+    defaultIncomingPolicy = "reject/drop (zone)";
+    const [, rulesPart = ""] = bodyText.split("===RULES===");
+    for (const rawLine of rulesPart.split(/\r?\n/)) {
+      const trimmed = rawLine.trim();
+      if (trimmed.startsWith("services:")) {
+        for (const svc of trimmed.slice(9).trim().split(/\s+/).filter(Boolean)) {
+          rules.push({
+            target: `service:${svc}`,
+            action: "ALLOW",
+            direction: "IN",
+            source: "Anywhere (zone)",
+            risky: false
+          });
+        }
+      } else if (trimmed.startsWith("ports:")) {
+        for (const p2 of trimmed.slice(6).trim().split(/\s+/).filter(Boolean)) {
+          const risk = evaluateRuleRisk(p2, "ALLOW", "Anywhere");
+          rules.push({
+            target: p2,
+            action: "ALLOW",
+            direction: "IN",
+            source: "Anywhere (zone)",
+            risky: risk.risky,
+            riskReason: risk.riskReason
+          });
+        }
+      }
+    }
+  } else if (engine === "iptables") {
+    for (const rawLine of bodyText.split(/\r?\n/)) {
+      const trimmed = rawLine.trim();
+      if (trimmed.startsWith("-P INPUT ")) {
+        defaultIncomingPolicy = trimmed.slice(9).trim().toLowerCase();
+        if (defaultIncomingPolicy !== "accept") active = true;
+        continue;
+      }
+      if (!trimmed.startsWith("-A INPUT ")) continue;
+      active = true;
+      const jMatch = trimmed.match(/-j\s+(\S+)/);
+      const pMatch = trimmed.match(/-p\s+(\S+)/);
+      const dportMatch = trimmed.match(/--dport\s+(\S+)/);
+      const srcMatch = trimmed.match(/-s\s+(\S+)/);
+      const jump = (jMatch?.[1] ?? "OTHER").toUpperCase();
+      const action = jump === "ACCEPT" ? "ALLOW" : jump === "DROP" ? "DENY" : jump === "REJECT" ? "REJECT" : "OTHER";
+      const target = dportMatch ? `${dportMatch[1]}/${pMatch?.[1] ?? "tcp"}` : pMatch?.[1] ?? "all";
+      const source = srcMatch?.[1] ?? "0.0.0.0/0";
+      const risk = evaluateRuleRisk(target, action, source);
+      rules.push({
+        target,
+        action,
+        direction: "IN",
+        source,
+        risky: risk.risky,
+        riskReason: risk.riskReason
+      });
+    }
+  } else if (engine === "nftables") {
+    active = bodyText.split(/\r?\n/).length > 4;
+    defaultIncomingPolicy = active ? "nftables ruleset" : "none";
+    let idx = 0;
+    for (const rawLine of bodyText.split(/\r?\n/)) {
+      const trimmed = rawLine.trim();
+      const m2 = trimmed.match(/\b(tcp|udp)\s+dport\s+(\{[^}]+\}|\S+).*\b(accept|drop|reject)\b/i);
+      if (!m2) continue;
+      idx += 1;
+      const target = `${m2[2]}/${m2[1].toLowerCase()}`;
+      const actRaw = m2[3].toLowerCase();
+      const action = actRaw === "accept" ? "ALLOW" : actRaw === "drop" ? "DENY" : "REJECT";
+      const risk = evaluateRuleRisk(target, action, "0.0.0.0/0");
+      rules.push({
+        num: idx,
+        target,
+        action,
+        direction: "IN",
+        source: "0.0.0.0/0",
+        risky: risk.risky,
+        riskReason: risk.riskReason
+      });
+    }
+  }
+  return {
+    hostId: host.id,
+    checkedAt,
+    ok: true,
+    engine,
+    active,
+    defaultIncomingPolicy,
+    rules,
+    riskyRuleCount: rules.filter((r2) => r2.risky).length,
+    rawSummary: bodyText.slice(0, 3500)
+  };
+}
+function escHtml(val) {
+  return val.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function generateExportableFleetReport(input) {
+  const generatedAt = (/* @__PURE__ */ new Date()).toISOString();
+  const dateSlug = generatedAt.slice(0, 10);
+  const telMap = new Map(input.telemetry.map((t) => [t.hostId, t]));
+  const secMap = new Map((input.securityReports ?? []).map((s) => [s.hostId, s]));
+  const sslList = input.sslResults ?? [];
+  const totalHosts = input.hosts.length;
+  const onlineHosts = input.telemetry.filter((t) => t.reachable).length;
+  const unreachableHosts = Math.max(0, totalHosts - onlineHosts);
+  const validScores = (input.securityReports ?? []).filter((s) => s.ok).map((s) => s.score);
+  const averageSecurityScore = validScores.length > 0 ? Math.round(validScores.reduce((a, b) => a + b, 0) / validScores.length) : null;
+  const alerts = [];
+  for (const t of input.telemetry) {
+    if (!t.reachable) {
+      alerts.push(`[CRITICAL] Host ${t.hostId} (${t.hostname}) is unreachable: ${t.error ?? "SSH failed"}`);
+      continue;
+    }
+    if ((t.cpuPercent ?? 0) >= 85) {
+      alerts.push(`[WARN] Host ${t.hostId}: High CPU utilization (${t.cpuPercent}%)`);
+    }
+    if ((t.memPercent ?? 0) >= 88) {
+      alerts.push(`[WARN] Host ${t.hostId}: High Memory utilization (${t.memPercent}%)`);
+    }
+    if ((t.diskPercent ?? 0) >= 85) {
+      alerts.push(`[WARN] Host ${t.hostId}: Root Disk usage at ${t.diskPercent}%`);
+    }
+    if ((t.failedUnits ?? 0) > 0) {
+      alerts.push(`[WARN] Host ${t.hostId}: ${t.failedUnits} failed systemd service unit(s)`);
+    }
+  }
+  for (const sec of input.securityReports ?? []) {
+    if (!sec.ok) continue;
+    for (const f2 of sec.findings) {
+      if (f2.severity === "high") {
+        alerts.push(`[SECURITY] Host ${sec.hostId}: ${f2.title} (${f2.observed})`);
+      }
+    }
+  }
+  for (const ssl of sslList) {
+    if (ssl.level === "critical" || ssl.level === "error") {
+      alerts.push(
+        `[SSL] ${ssl.domain}:${ssl.port} \u2014 ${ssl.daysRemaining !== null ? `${ssl.daysRemaining} days remaining` : ssl.error ?? "TLS error"}`
+      );
+    } else if (ssl.level === "warning") {
+      alerts.push(`[SSL WARN] ${ssl.domain}:${ssl.port} \u2014 ${ssl.daysRemaining} days remaining`);
+    }
+  }
+  const mdLines = [
+    `# Fleet Ops \u2014 Multi-Host Health & Security Report`,
+    ``,
+    `- **Generated At**: \`${generatedAt}\``,
+    `- **Fleet Summary**: **${onlineHosts} / ${totalHosts}** hosts online (${unreachableHosts} unreachable)`,
+    ...averageSecurityScore !== null ? [`- **Average CIS-Inspired Security Score**: **${averageSecurityScore} / 100**`] : [],
+    `- **Active Alerts**: **${alerts.length}**`,
+    ``
+  ];
+  if (alerts.length > 0) {
+    mdLines.push(`## Active Alerts & Risks`, ``);
+    for (const a of alerts) {
+      mdLines.push(`- ${a}`);
+    }
+    mdLines.push(``);
+  }
+  mdLines.push(
+    `## Fleet Resource & System Baseline`,
+    ``,
+    `| Host | Status | OS / Init | Uptime | CPU / Load1 | Memory | Root Disk | Containers | Security |`,
+    `| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |`
+  );
+  for (const h2 of input.hosts) {
+    const t = telMap.get(h2.id);
+    const sec = secMap.get(h2.id);
+    if (!t || !t.reachable) {
+      mdLines.push(
+        `| **${h2.id}** (\`${h2.hostname}\`) | OFFLINE | - | - | - | - | - | - | - |`
+      );
+      continue;
+    }
+    mdLines.push(
+      `| **${h2.id}** (\`${h2.hostname}\`) | ONLINE (${t.latencyMs}ms) | ${t.osPrettyName ?? "Linux"} (${t.initSystem ?? "-"}) | ${t.uptimeHuman ?? "-"} | ${t.cpuPercent ?? 0}% / ${t.load1 ?? "-"} | ${t.memPercent ?? 0}% (${t.memUsedMb ?? 0}/${t.memTotalMb ?? 0} MB) | ${t.diskPercent ?? 0}% (${t.diskUsedGb ?? 0}/${t.diskTotalGb ?? 0} GB) | ${t.runningContainers ?? "-"} | ${sec?.ok ? `${sec.score}/100` : "-"} |`
+    );
+  }
+  mdLines.push(``);
+  if (sslList.length > 0) {
+    mdLines.push(
+      `## HTTPS / SSL Certificate Expiry Radar`,
+      ``,
+      `| Domain | HTTP | Latency | Days Left | Expires (UTC) | Status |`,
+      `| :--- | :--- | :--- | :--- | :--- | :--- |`
+    );
+    for (const s of sslList) {
+      mdLines.push(
+        `| \`${s.domain}:${s.port}\` | ${s.httpStatus ?? "-"} | ${s.latencyMs}ms | ${s.daysRemaining ?? "-"} | ${s.validTo ? s.validTo.slice(0, 10) : "-"} | **${s.level.toUpperCase()}** |`
+      );
+    }
+    mdLines.push(``);
+  }
+  if ((input.securityReports ?? []).some((s) => s.ok)) {
+    mdLines.push(`## Security Baseline Findings`, ``);
+    for (const sec of input.securityReports ?? []) {
+      if (!sec.ok) continue;
+      mdLines.push(`### ${sec.hostId} \u2014 Score: ${sec.score}/100`, ``);
+      for (const f2 of sec.findings) {
+        if (f2.severity === "pass") continue;
+        mdLines.push(
+          `- **[${f2.severity.toUpperCase()}] ${f2.title}** \u2014 Observed: \`${f2.observed}\`  `,
+          `  *Recommendation*: ${f2.recommendation}`
+        );
+      }
+      if (sec.findings.every((f2) => f2.severity === "pass")) {
+        mdLines.push(`- All baseline checks passed.`);
+      }
+      mdLines.push(``);
+    }
+  }
+  mdLines.push(
+    `---`,
+    `*Generated by Fleet Ops v1.2.0 for Google Antigravity \u2014 Agentless Multi-Host Linux Operations*`
+  );
+  const markdownContent = mdLines.join("\n");
+  if (input.format === "markdown") {
+    return {
+      generatedAt,
+      format: "markdown",
+      filename: `fleet-ops-report-${dateSlug}.md`,
+      summary: {
+        totalHosts,
+        onlineHosts,
+        unreachableHosts,
+        averageSecurityScore,
+        alertCount: alerts.length
+      },
+      content: markdownContent
+    };
+  }
+  const hostRowsHtml = input.hosts.map((h2) => {
+    const t = telMap.get(h2.id);
+    const sec = secMap.get(h2.id);
+    if (!t || !t.reachable) {
+      return `<tr><td><strong>${escHtml(h2.id)}</strong><br><small>${escHtml(h2.hostname)}</small></td><td class="bad">OFFLINE</td><td colspan="7">${escHtml(t?.error ?? "Unreachable")}</td></tr>`;
+    }
+    return `<tr>
+        <td><strong>${escHtml(h2.id)}</strong><br><small>${escHtml(h2.hostname)}</small></td>
+        <td class="ok">ONLINE (${t.latencyMs}ms)</td>
+        <td>${escHtml(t.osPrettyName ?? "Linux")} (${escHtml(t.initSystem ?? "-")})</td>
+        <td>${escHtml(t.uptimeHuman ?? "-")}</td>
+        <td>${t.cpuPercent ?? 0}% (load ${t.load1 ?? "-"})</td>
+        <td>${t.memPercent ?? 0}% (${t.memUsedMb ?? 0}/${t.memTotalMb ?? 0} MB)</td>
+        <td>${t.diskPercent ?? 0}% (${t.diskUsedGb ?? 0}/${t.diskTotalGb ?? 0} GB)</td>
+        <td>${t.runningContainers ?? "-"}</td>
+        <td><strong>${sec?.ok ? `${sec.score}/100` : "-"}</strong></td>
+      </tr>`;
+  }).join("\n");
+  const alertsHtml = alerts.length > 0 ? `<h2>Active Alerts &amp; Risks (${alerts.length})</h2><ul>${alerts.map((a) => `<li>${escHtml(a)}</li>`).join("")}</ul>` : "";
+  const sslHtml = sslList.length > 0 ? `<h2>HTTPS / SSL Certificate Radar</h2>
+      <table><thead><tr><th>Domain</th><th>HTTP</th><th>Latency</th><th>Days Remaining</th><th>Expires</th><th>Level</th></tr></thead>
+      <tbody>${sslList.map(
+    (s) => `<tr><td><code>${escHtml(s.domain)}:${s.port}</code></td><td>${s.httpStatus ?? "-"}</td><td>${s.latencyMs}ms</td><td>${s.daysRemaining ?? "-"}</td><td>${escHtml(s.validTo ? s.validTo.slice(0, 10) : "-")}</td><td>${escHtml(s.level.toUpperCase())}</td></tr>`
+  ).join("")}</tbody></table>` : "";
+  const htmlContent = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Fleet Ops Health &amp; Security Report (${dateSlug})</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 1100px; margin: 32px auto; padding: 0 20px; color: #0f172a; line-height: 1.5; }
+  h1 { margin-bottom: 4px; }
+  .meta { color: #475569; font-size: 14px; margin-bottom: 24px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+  .kpi { border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; background: #f8fafc; }
+  .kpi .lbl { font-size: 12px; color: #64748b; text-transform: uppercase; }
+  .kpi .val { font-size: 24px; font-weight: 700; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0 28px; font-size: 13px; }
+  th, td { border: 1px solid #e2e8f0; padding: 9px 10px; text-align: left; }
+  th { background: #f1f5f9; }
+  .ok { color: #15803d; font-weight: 600; }
+  .bad { color: #b91c1c; font-weight: 600; }
+  footer { margin-top: 36px; padding-top: 14px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b; }
+</style>
+</head>
+<body>
+  <h1>Fleet Ops \u2014 Multi-Host Health &amp; Security Report</h1>
+  <div class="meta">Generated at <code>${escHtml(generatedAt)}</code></div>
+  <div class="kpis">
+    <div class="kpi"><div class="lbl">Hosts Online</div><div class="val">${onlineHosts} / ${totalHosts}</div></div>
+    <div class="kpi"><div class="lbl">Unreachable</div><div class="val">${unreachableHosts}</div></div>
+    <div class="kpi"><div class="lbl">Avg Security Score</div><div class="val">${averageSecurityScore !== null ? `${averageSecurityScore}/100` : "N/A"}</div></div>
+    <div class="kpi"><div class="lbl">Active Alerts</div><div class="val">${alerts.length}</div></div>
+  </div>
+  ${alertsHtml}
+  <h2>Fleet Resource &amp; System Baseline</h2>
+  <table>
+    <thead><tr><th>Host</th><th>Status</th><th>OS / Init</th><th>Uptime</th><th>CPU / Load</th><th>Memory</th><th>Root Disk</th><th>Containers</th><th>Security</th></tr></thead>
+    <tbody>${hostRowsHtml}</tbody>
+  </table>
+  ${sslHtml}
+  <footer>Generated by <strong>Fleet Ops v1.2.0</strong> for Google Antigravity \u2014 Agentless Multi-Host Linux Operations</footer>
+</body>
+</html>`;
+  return {
+    generatedAt,
+    format: "html",
+    filename: `fleet-ops-report-${dateSlug}.html`,
+    summary: {
+      totalHosts,
+      onlineHosts,
+      unreachableHosts,
+      averageSecurityScore,
+      alertCount: alerts.length
+    },
+    content: htmlContent
+  };
+}
+
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/history.ts
+import fs3 from "node:fs";
+import path4 from "node:path";
+var DEFAULT_THRESHOLDS = {
+  cpuWarn: 75,
+  cpuCrit: 90,
+  memWarn: 80,
+  memCrit: 92,
+  diskWarn: 80,
+  diskCrit: 90
+};
+var MAX_POINTS = 24;
+var MetricsHistoryManager = class {
+  filePath;
+  cache = null;
+  constructor(dataDir2) {
+    fs3.mkdirSync(dataDir2, { recursive: true });
+    this.filePath = path4.join(dataDir2, "metrics-history.json");
+  }
+  load() {
+    if (this.cache) return this.cache;
+    if (!fs3.existsSync(this.filePath)) {
+      this.cache = { version: 1, maxPointsPerHost: MAX_POINTS, series: {} };
+      return this.cache;
+    }
+    try {
+      const raw = JSON.parse(fs3.readFileSync(this.filePath, "utf8"));
+      this.cache = {
+        version: 1,
+        maxPointsPerHost: MAX_POINTS,
+        series: raw.series && typeof raw.series === "object" ? raw.series : {}
+      };
+      return this.cache;
+    } catch {
+      this.cache = { version: 1, maxPointsPerHost: MAX_POINTS, series: {} };
+      return this.cache;
+    }
+  }
+  flush() {
+    if (!this.cache) return;
+    try {
+      const tmp = `${this.filePath}.tmp.${process.pid}`;
+      fs3.writeFileSync(tmp, JSON.stringify(this.cache) + "\n", { mode: 384 });
+      fs3.renameSync(tmp, this.filePath);
+    } catch {
+    }
+  }
+  recordBatch(items) {
+    const store = this.load();
+    let changed = false;
+    for (const item of items) {
+      if (!item.reachable) continue;
+      const arr = store.series[item.hostId] ?? [];
+      arr.push({
+        ts: item.checkedAt,
+        cpu: item.cpuPercent,
+        mem: item.memPercent,
+        disk: item.diskPercent,
+        load1: item.load1,
+        latencyMs: item.latencyMs
+      });
+      if (arr.length > MAX_POINTS) {
+        arr.splice(0, arr.length - MAX_POINTS);
+      }
+      store.series[item.hostId] = arr;
+      changed = true;
+    }
+    if (changed) this.flush();
+  }
+  getAllSeries(hostIds) {
+    const store = this.load();
+    if (!hostIds) return { ...store.series };
+    const out = {};
+    for (const id of hostIds) {
+      if (store.series[id]) out[id] = store.series[id];
+    }
+    return out;
+  }
+};
+
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/inspector.ts
+var SAFE_UNIT_NAME_RE = /^[A-Za-z0-9_.@-]{1,128}$/;
+var PROTECTED_STOP_SERVICES = /* @__PURE__ */ new Set([
+  "ssh",
+  "sshd",
+  "ssh.service",
+  "sshd.service",
+  "networking",
+  "networking.service",
+  "systemd-networkd",
+  "systemd-networkd.service",
+  "networkmanager",
+  "networkmanager.service"
+]);
 var POSIX_DEEP_INSPECT_SCRIPT = `LC_ALL=C
 echo "===SECTION:RUNTIME==="
 RT="none"
@@ -30414,7 +31651,7 @@ echo "$RT"
 
 echo "===SECTION:CONTAINERS==="
 if [ "$RT" != "none" ]; then
-  $RT ps -a --format '{{.Names}}|{{.Image}}|{{.Status}}|{{.Ports}}' 2>/dev/null | head -n 40
+  $RT ps -a --format '{{.Names}}|{{.Image}}|{{.Status}}|{{.Ports}}|{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.service"}}' 2>/dev/null | head -n 40
 fi
 
 echo "===SECTION:CONTAINER_STATS==="
@@ -30486,7 +31723,7 @@ async function inspectHostDeep(host) {
   }
   const containers = [];
   for (const row of sections.get("CONTAINERS") ?? []) {
-    const [name, image, status, ports] = row.split("|");
+    const [name, image, status, ports, composeProj, composeSvc] = row.split("|");
     if (!name) continue;
     const st = statsMap.get(name.trim());
     containers.push({
@@ -30495,7 +31732,9 @@ async function inspectHostDeep(host) {
       status: (status ?? "").trim(),
       ports: (ports ?? "").trim(),
       cpuPercent: st?.cpu,
-      memUsage: st?.mem
+      memUsage: st?.mem,
+      composeProject: composeProj?.trim() || void 0,
+      composeService: composeSvc?.trim() || void 0
     });
   }
   let initSystem = "unknown";
@@ -30540,17 +31779,151 @@ async function inspectHostDeep(host) {
     listeningPorts
   };
 }
+async function fetchTargetLogs(host, targetType, rawName, tailLines = 120, redact = true) {
+  const targetName = rawName.trim();
+  if (!SAFE_UNIT_NAME_RE.test(targetName) || targetName.startsWith("-")) {
+    return {
+      hostId: host.id,
+      targetType,
+      targetName,
+      ok: false,
+      tailLines,
+      hasRedactedSecrets: false,
+      logs: "",
+      error: `Invalid ${targetType} identifier: "${targetName}"`
+    };
+  }
+  const lines = Math.max(20, Math.min(500, Math.floor(tailLines)));
+  const qName = shellQuote(targetName);
+  const script = targetType === "container" ? [
+    `LC_ALL=C`,
+    `if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then`,
+    `  docker logs --tail ${lines} --timestamps ${qName} 2>&1`,
+    `elif command -v podman >/dev/null 2>&1; then`,
+    `  podman logs --tail ${lines} --timestamps ${qName} 2>&1`,
+    `else`,
+    `  echo "No Docker or Podman runtime detected." >&2; exit 2`,
+    `fi`
+  ].join("\n") : [
+    `LC_ALL=C`,
+    `if command -v journalctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then`,
+    `  journalctl -u ${qName} -n ${lines} --no-pager 2>&1`,
+    `elif [ -r /var/log/messages ]; then`,
+    `  grep -i -F ${qName} /var/log/messages | tail -n ${lines}`,
+    `elif command -v logread >/dev/null 2>&1; then`,
+    `  logread | grep -i -F ${qName} | tail -n ${lines}`,
+    `else`,
+    `  echo "No journalctl, /var/log/messages, or logread available." >&2; exit 2`,
+    `fi`
+  ].join("\n");
+  const res = await execOnHost(host, script, { timeoutMs: 15e3 });
+  const rawCombined = (res.stdout || res.stderr || "").trim();
+  const scrubbed = redactSecrets(rawCombined, true);
+  if (!res.ok) {
+    return {
+      hostId: host.id,
+      targetType,
+      targetName,
+      ok: false,
+      tailLines: lines,
+      hasRedactedSecrets: scrubbed.redactedCount > 0,
+      logs: redact ? scrubbed.text : rawCombined,
+      error: (res.stderr || `Failed to read logs (exit ${res.exitCode})`).trim()
+    };
+  }
+  return {
+    hostId: host.id,
+    targetType,
+    targetName,
+    ok: true,
+    tailLines: lines,
+    hasRedactedSecrets: scrubbed.redactedCount > 0,
+    logs: redact ? scrubbed.text : rawCombined
+  };
+}
+async function controlTargetLifecycle(host, targetType, rawName, operation) {
+  const targetName = rawName.trim();
+  if (!SAFE_UNIT_NAME_RE.test(targetName) || targetName.startsWith("-")) {
+    return {
+      hostId: host.id,
+      targetType,
+      targetName,
+      operation,
+      ok: false,
+      output: "",
+      error: `Invalid ${targetType} identifier: "${targetName}"`
+    };
+  }
+  if (targetType === "service" && operation === "stop" && PROTECTED_STOP_SERVICES.has(targetName.toLowerCase())) {
+    return {
+      hostId: host.id,
+      targetType,
+      targetName,
+      operation,
+      ok: false,
+      output: "",
+      error: `Safety guardrail blocked stopping critical remote access service "${targetName}" to prevent SSH lockout.`
+    };
+  }
+  if (targetType === "container" && operation === "reload") {
+    return {
+      hostId: host.id,
+      targetType,
+      targetName,
+      operation,
+      ok: false,
+      output: "",
+      error: "Containers support start, stop, or restart."
+    };
+  }
+  const qName = shellQuote(targetName);
+  const plainSvc = targetName.replace(/\.service$/, "");
+  const qPlainSvc = shellQuote(plainSvc);
+  const script = targetType === "container" ? [
+    `LC_ALL=C`,
+    `if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then`,
+    `  docker ${operation} ${qName}`,
+    `elif command -v podman >/dev/null 2>&1; then`,
+    `  podman ${operation} ${qName}`,
+    `else`,
+    `  echo "No container runtime detected." >&2; exit 2`,
+    `fi`
+  ].join("\n") : [
+    `LC_ALL=C`,
+    `if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then`,
+    `  systemctl ${operation} ${qName} && systemctl status ${qName} --no-pager -n 5 || true`,
+    `elif command -v rc-service >/dev/null 2>&1; then`,
+    `  rc-service ${qPlainSvc} ${operation}`,
+    `elif [ -x "/etc/init.d/${plainSvc}" ]; then`,
+    `  "/etc/init.d/${plainSvc}" ${operation}`,
+    `else`,
+    `  echo "Unsupported init system for service control." >&2; exit 2`,
+    `fi`
+  ].join("\n");
+  const res = await execOnHost(host, script, { timeoutMs: 3e4 });
+  const output = ((res.stdout || "") + (res.stderr ? `
+${res.stderr}` : "")).trim();
+  return {
+    hostId: host.id,
+    targetType,
+    targetName,
+    operation,
+    ok: res.ok,
+    output: redactSecrets(output, true).text,
+    error: res.ok ? void 0 : (res.stderr || `Exit code ${res.exitCode}`).trim()
+  };
+}
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/inventory.ts
 import fs4 from "node:fs";
 import os2 from "node:os";
-import path4 from "node:path";
+import path5 from "node:path";
 function expandHome(filepath) {
   if (filepath === "~") return os2.homedir();
-  if (filepath.startsWith("~/")) return path4.join(os2.homedir(), filepath.slice(2));
+  if (filepath.startsWith("~/")) return path5.join(os2.homedir(), filepath.slice(2));
   return filepath;
 }
-function parseSshConfigContent(content, sourceFile = "~/.ssh/config", baseDir = path4.join(os2.homedir(), ".ssh")) {
+function parseSshConfigContent(content, sourceFile = "~/.ssh/config", baseDir = path5.join(os2.homedir(), ".ssh")) {
   const hostsMap = /* @__PURE__ */ new Map();
   const includes = [];
   let currentAliases = [];
@@ -30565,7 +31938,7 @@ function parseSshConfigContent(content, sourceFile = "~/.ssh/config", baseDir = 
     if (key === "include") {
       for (const token of rawVal.split(/\s+/)) {
         const expanded = expandHome(token);
-        const resolved = path4.isAbsolute(expanded) ? expanded : path4.join(baseDir, expanded);
+        const resolved = path5.isAbsolute(expanded) ? expanded : path5.join(baseDir, expanded);
         includes.push(resolved);
       }
       continue;
@@ -30609,8 +31982,8 @@ function parseSshConfigContent(content, sourceFile = "~/.ssh/config", baseDir = 
   return { hosts: Array.from(hostsMap.values()), includes };
 }
 function expandSimpleGlob(pattern) {
-  const dir = path4.dirname(pattern);
-  const base = path4.basename(pattern);
+  const dir = path5.dirname(pattern);
+  const base = path5.basename(pattern);
   if (!fs4.existsSync(dir)) return [];
   if (!base.includes("*") && !base.includes("?")) {
     return fs4.existsSync(pattern) ? [pattern] : [];
@@ -30618,13 +31991,13 @@ function expandSimpleGlob(pattern) {
   const regexStr = "^" + base.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$";
   const regex = new RegExp(regexStr);
   try {
-    return fs4.readdirSync(dir).filter((name) => !name.startsWith(".") && regex.test(name)).sort().map((name) => path4.join(dir, name));
+    return fs4.readdirSync(dir).filter((name) => !name.startsWith(".") && regex.test(name)).sort().map((name) => path5.join(dir, name));
   } catch {
     return [];
   }
 }
 function discoverSshConfigHosts(sshConfigPath2) {
-  const mainPath = sshConfigPath2 ?? path4.join(os2.homedir(), ".ssh", "config");
+  const mainPath = sshConfigPath2 ?? path5.join(os2.homedir(), ".ssh", "config");
   if (!fs4.existsSync(mainPath)) return [];
   const visited = /* @__PURE__ */ new Set();
   const orderedResults = /* @__PURE__ */ new Map();
@@ -30646,7 +32019,7 @@ function discoverSshConfigHosts(sshConfigPath2) {
     } catch {
       return;
     }
-    const { hosts, includes } = parseSshConfigContent(content, filePath, path4.dirname(real));
+    const { hosts, includes } = parseSshConfigContent(content, filePath, path5.dirname(real));
     for (const incPattern of includes) {
       for (const matchedFile of expandSimpleGlob(incPattern)) {
         loadFile(matchedFile, depth + 1);
@@ -30677,7 +32050,7 @@ var InventoryManager = class {
   sshConfigPath;
   constructor(dataDir2, sshConfigPath2) {
     fs4.mkdirSync(dataDir2, { recursive: true });
-    this.storePath = path4.join(dataDir2, "inventory.json");
+    this.storePath = path5.join(dataDir2, "inventory.json");
     this.sshConfigPath = sshConfigPath2;
   }
   readStore() {
@@ -31041,6 +32414,371 @@ async function killRemoteBackgroundJob(host, rawJobId) {
   return { killed: true, message: `Terminated background job ${jobId} on ${host.id}.` };
 }
 
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/onboarding.ts
+import { spawn as spawn2 } from "node:child_process";
+import fs5 from "node:fs";
+import os3 from "node:os";
+import path6 from "node:path";
+function getSshDir() {
+  return process.env.FLEET_OPS_LOCAL_SSH_DIR || path6.join(os3.homedir(), ".ssh");
+}
+async function inspectLocalSshSetup(sampleTarget) {
+  const sshDir = getSshDir();
+  const sshDirExists = fs5.existsSync(sshDir);
+  let sshDirModeOctal;
+  let sshDirPermissionsSafe = true;
+  if (sshDirExists) {
+    try {
+      const st = fs5.statSync(sshDir);
+      const mode = st.mode & 511;
+      sshDirModeOctal = `0${mode.toString(8)}`;
+      sshDirPermissionsSafe = (mode & 18) === 0;
+    } catch {
+      sshDirPermissionsSafe = false;
+    }
+  }
+  const publicKeys = [];
+  if (sshDirExists) {
+    try {
+      const files = fs5.readdirSync(sshDir).filter((f2) => f2.endsWith(".pub")).sort();
+      for (const pubFile of files) {
+        const pubPath = path6.join(sshDir, pubFile);
+        const privName = pubFile.slice(0, -4);
+        const privPath = path6.join(sshDir, privName);
+        let pubText = "";
+        try {
+          pubText = fs5.readFileSync(pubPath, "utf8").trim();
+        } catch {
+          continue;
+        }
+        if (!pubText || !pubText.startsWith("ssh-") && !pubText.startsWith("ecdsa-")) {
+          continue;
+        }
+        const keyType = pubText.split(/\s+/)[0] ?? "unknown";
+        const privateKeyExists = fs5.existsSync(privPath);
+        let privateKeyModeOctal;
+        let privateKeyPermissionsSafe = true;
+        if (privateKeyExists) {
+          try {
+            const st = fs5.statSync(privPath);
+            const mode = st.mode & 511;
+            privateKeyModeOctal = `0${mode.toString(8)}`;
+            privateKeyPermissionsSafe = (mode & 63) === 0;
+          } catch {
+            privateKeyPermissionsSafe = false;
+          }
+        }
+        publicKeys.push({
+          name: privName,
+          publicKeyPath: pubPath,
+          privateKeyPath: privPath,
+          privateKeyExists,
+          privateKeyModeOctal,
+          privateKeyPermissionsSafe,
+          keyType,
+          publicKeyText: pubText
+        });
+      }
+    } catch {
+    }
+  }
+  publicKeys.sort((a, b) => {
+    const aEd = a.keyType.includes("ed25519") ? 0 : 1;
+    const bEd = b.keyType.includes("ed25519") ? 0 : 1;
+    return aEd - bEd || a.name.localeCompare(b.name);
+  });
+  const agentCheck = await new Promise((resolve) => {
+    const child = spawn2("ssh-add", ["-l"], { stdio: ["ignore", "pipe", "pipe"] });
+    let out = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGTERM");
+      resolve({ available: false, count: 0 });
+    }, 2500);
+    child.stdout.on("data", (d2) => {
+      out += d2.toString("utf8");
+    });
+    child.on("error", () => {
+      clearTimeout(timer);
+      resolve({ available: false, count: 0 });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) {
+        const lines = out.trim().split(/\r?\n/).filter((l) => l && !l.includes("no identities"));
+        resolve({ available: true, count: lines.length });
+      } else if (code === 1) {
+        resolve({ available: true, count: 0 });
+      } else {
+        resolve({ available: false, count: 0 });
+      }
+    });
+  });
+  const bestKey = publicKeys[0];
+  let onboardingCommands;
+  if (sampleTarget?.hostname) {
+    const host = sampleTarget.hostname.trim();
+    const user = sampleTarget.user?.trim() || "root";
+    const port = sampleTarget.port && sampleTarget.port > 0 ? sampleTarget.port : 22;
+    const alias = sampleTarget.alias?.trim() || host.replace(/[^a-zA-Z0-9._-]+/g, "-");
+    const pubRef = bestKey ? bestKey.publicKeyPath : "~/.ssh/id_ed25519_fleetops.pub";
+    const privRef = bestKey ? bestKey.privateKeyPath : "~/.ssh/id_ed25519_fleetops";
+    const portOptCopy = port !== 22 ? ` -p ${port}` : "";
+    onboardingCommands = {
+      sshCopyId: `ssh-copy-id -i ${shellQuote(pubRef)}${portOptCopy} ${shellQuote(`${user}@${host}`)}`,
+      manualInstall: `cat ${shellQuote(pubRef)} | ssh${portOptCopy} ${shellQuote(`${user}@${host}`)} "umask 077; mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"`,
+      sshConfigBlock: [
+        `Host ${alias}`,
+        `  HostName ${host}`,
+        `  User ${user}`,
+        ...port !== 22 ? [`  Port ${port}`] : [],
+        `  IdentityFile ${privRef}`,
+        `  IdentitiesOnly yes`
+      ].join("\n")
+    };
+  }
+  return {
+    sshDir,
+    sshDirExists,
+    sshDirModeOctal,
+    sshDirPermissionsSafe,
+    agentAvailable: agentCheck.available,
+    agentLoadedCount: agentCheck.count,
+    publicKeys,
+    recommendedPublicKey: bestKey?.publicKeyPath,
+    onboardingCommands
+  };
+}
+async function generateFleetOpsSshKey(comment) {
+  const sshDir = getSshDir();
+  fs5.mkdirSync(sshDir, { recursive: true, mode: 448 });
+  try {
+    fs5.chmodSync(sshDir, 448);
+  } catch {
+  }
+  const keyName = "id_ed25519_fleetops";
+  const privPath = path6.join(sshDir, keyName);
+  const pubPath = `${privPath}.pub`;
+  if (fs5.existsSync(privPath) && fs5.existsSync(pubPath)) {
+    const pubText2 = fs5.readFileSync(pubPath, "utf8").trim();
+    return {
+      ok: true,
+      created: false,
+      keyName,
+      publicKeyPath: pubPath,
+      privateKeyPath: privPath,
+      publicKeyText: pubText2
+    };
+  }
+  const safeComment = (comment?.trim() || `fleet-ops@${os3.hostname()}`).replace(/[\r\n"']/g, "").slice(0, 64);
+  const keygenRes = await new Promise((resolve) => {
+    const child = spawn2(
+      "ssh-keygen",
+      ["-t", "ed25519", "-a", "64", "-N", "", "-C", safeComment, "-f", privPath],
+      { stdio: ["ignore", "pipe", "pipe"] }
+    );
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGTERM");
+      resolve({ ok: false, stderr: "ssh-keygen timed out" });
+    }, 1e4);
+    child.stderr.on("data", (d2) => {
+      stderr += d2.toString("utf8");
+    });
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      resolve({ ok: false, stderr: err.message });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ ok: code === 0, stderr });
+    });
+  });
+  if (!keygenRes.ok || !fs5.existsSync(pubPath)) {
+    return {
+      ok: false,
+      created: false,
+      keyName,
+      publicKeyPath: pubPath,
+      privateKeyPath: privPath,
+      error: keygenRes.stderr.trim() || "Failed to generate Ed25519 SSH key."
+    };
+  }
+  const pubText = fs5.readFileSync(pubPath, "utf8").trim();
+  return {
+    ok: true,
+    created: true,
+    keyName,
+    publicKeyPath: pubPath,
+    privateKeyPath: privPath,
+    publicKeyText: pubText
+  };
+}
+async function diagnoseHostSshConnection(host) {
+  const sshBin = process.env.FLEET_OPS_SSH_BIN ?? "ssh";
+  const { destination, baseArgs } = buildSshArgs(host, 6, {
+    enableMux: false,
+    sshBinary: sshBin
+  });
+  const args = ["-v", ...baseArgs, "-n", "--", destination, "echo FLEETOPS_DOCTOR_OK"];
+  const run = await new Promise((resolve) => {
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    const child = spawn2(sshBin, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGTERM");
+    }, 1e4);
+    child.stdout.on("data", (d2) => {
+      stdout += d2.toString("utf8");
+    });
+    child.stderr.on("data", (d2) => {
+      if (stderr.length < 24e3) stderr += d2.toString("utf8");
+    });
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      resolve({ ok: false, code: null, stdout, stderr: err.message, timedOut });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({
+        ok: !timedOut && code === 0 && stdout.includes("FLEETOPS_DOCTOR_OK"),
+        code,
+        stdout,
+        stderr,
+        timedOut
+      });
+    });
+  });
+  const user = host.user || "root";
+  const port = host.port || 22;
+  const portFlag = port !== 22 ? ` -p ${port}` : "";
+  const relevantLines = run.stderr.split(/\r?\n/).filter(
+    (l) => !l.startsWith("debug1: Local version") && !l.startsWith("debug1: kex:") && !l.startsWith("debug1: SSH2_MSG_") && !l.startsWith("debug1: expecting ") && !l.startsWith("debug1: pledge:") && l.trim().length > 0
+  ).slice(-18).join("\n");
+  if (run.ok) {
+    return {
+      hostId: host.id,
+      hostname: host.hostname,
+      port,
+      user: host.user,
+      ok: true,
+      category: "ok",
+      summary: `SSH public-key authentication to ${host.hostname}:${port} succeeded.`,
+      suggestedFixes: [],
+      diagnosticExcerpt: relevantLines || "FLEETOPS_DOCTOR_OK"
+    };
+  }
+  const lower = run.stderr.toLowerCase();
+  if (lower.includes("unprotected private key file") || lower.includes("bad permissions")) {
+    const keyRef = host.identityFile || "~/.ssh/id_*";
+    return {
+      hostId: host.id,
+      hostname: host.hostname,
+      port,
+      user: host.user,
+      ok: false,
+      category: "bad_key_permissions",
+      summary: "OpenSSH rejected the local private key because its file permissions are too open.",
+      suggestedFixes: [
+        `Tighten permissions on your local SSH directory and key: chmod 700 ~/.ssh && chmod 600 ${keyRef}`
+      ],
+      diagnosticExcerpt: relevantLines
+    };
+  }
+  if (lower.includes("remote host identification has changed") || lower.includes("host key verification failed")) {
+    return {
+      hostId: host.id,
+      hostname: host.hostname,
+      port,
+      user: host.user,
+      ok: false,
+      category: "host_key_mismatch",
+      summary: "Remote server host key does not match ~/.ssh/known_hosts (server reinstalled or MITM).",
+      suggestedFixes: [
+        `Verify the server was legitimately rebuilt, then clear the stale key: ssh-keygen -R "${port !== 22 ? `[${host.hostname}]:${port}` : host.hostname}"`
+      ],
+      diagnosticExcerpt: relevantLines
+    };
+  }
+  if (lower.includes("permission denied (publickey") || lower.includes("no more authentication methods")) {
+    return {
+      hostId: host.id,
+      hostname: host.hostname,
+      port,
+      user: host.user,
+      ok: false,
+      category: "auth_publickey",
+      summary: `Server ${host.hostname} is reachable, but public-key authentication failed for user "${user}".`,
+      suggestedFixes: [
+        `Install your local public key onto the server in a terminal: ssh-copy-id${portFlag} ${user}@${host.hostname}`,
+        `Ensure remote ~/.ssh is mode 700, ~/.ssh/authorized_keys is mode 600, and PubkeyAuthentication yes is enabled in /etc/ssh/sshd_config.`
+      ],
+      diagnosticExcerpt: relevantLines
+    };
+  }
+  if (lower.includes("connection refused")) {
+    return {
+      hostId: host.id,
+      hostname: host.hostname,
+      port,
+      user: host.user,
+      ok: false,
+      category: "connection_refused",
+      summary: `TCP connection to ${host.hostname}:${port} was actively refused.`,
+      suggestedFixes: [
+        `Confirm the SSH daemon (sshd) is running and listening on port ${port}.`,
+        `Check if the server uses a custom non-22 SSH port and update the host configuration.`
+      ],
+      diagnosticExcerpt: relevantLines
+    };
+  }
+  if (lower.includes("could not resolve hostname") || lower.includes("nodename nor servname") || lower.includes("name or service not known")) {
+    return {
+      hostId: host.id,
+      hostname: host.hostname,
+      port,
+      user: host.user,
+      ok: false,
+      category: "dns_failed",
+      summary: `DNS lookup failed for hostname "${host.hostname}".`,
+      suggestedFixes: [
+        `Verify the hostname spelling or configure a direct IPv4/IPv6 address for "${host.id}".`
+      ],
+      diagnosticExcerpt: relevantLines
+    };
+  }
+  if (run.timedOut || lower.includes("timed out") || lower.includes("no route to host") || lower.includes("network is unreachable")) {
+    return {
+      hostId: host.id,
+      hostname: host.hostname,
+      port,
+      user: host.user,
+      ok: false,
+      category: "timeout_firewall",
+      summary: `Connection to ${host.hostname}:${port} timed out without a response.`,
+      suggestedFixes: [
+        `Check cloud provider Security Group / firewall (UFW/iptables) rules allowing TCP port ${port} from your IP.`,
+        `Verify the instance is powered on and whether a Bastion / JumpHost (-J) is required.`
+      ],
+      diagnosticExcerpt: relevantLines
+    };
+  }
+  return {
+    hostId: host.id,
+    hostname: host.hostname,
+    port,
+    user: host.user,
+    ok: false,
+    category: "unknown_error",
+    summary: `SSH connection failed (exit code ${run.code ?? "unknown"}).`,
+    suggestedFixes: [
+      `Review the verbose SSH diagnostic log below and test interactively with: ssh -v${portFlag} ${user}@${host.hostname}`
+    ],
+    diagnosticExcerpt: relevantLines
+  };
+}
+
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/security-audit.ts
 var POSIX_SECURITY_AUDIT_SCRIPT = `LC_ALL=C
 SSHD_CFG=""
@@ -31267,8 +33005,505 @@ async function runSecurityAuditOnHost(host) {
   };
 }
 
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/snippets.ts
+import fs6 from "node:fs";
+import path7 from "node:path";
+var BUILTIN_SNIPPETS = [
+  {
+    id: "top-cpu-mem",
+    title: "Top CPU & Memory Processes",
+    description: "List the top 10 CPU and top 10 memory-consuming processes.",
+    command: "ps -eo pid,user,%cpu,%mem,rss,stat,comm --sort=-%cpu 2>/dev/null | head -n 11 && echo '---' && ps -eo pid,user,%cpu,%mem,rss,stat,comm --sort=-%mem 2>/dev/null | head -n 11 || ps -o pid,user,vsz,stat,comm | head -n 20",
+    category: "system",
+    builtIn: true
+  },
+  {
+    id: "docker-overview",
+    title: "Docker Containers & Storage Footprint",
+    description: "Show all containers (status, restarts, ports) and Docker disk usage breakdown.",
+    command: "docker ps -a && echo '---' && docker system df",
+    category: "docker",
+    builtIn: true
+  },
+  {
+    id: "listening-sockets",
+    title: "Listening TCP/UDP Ports & Socket Summary",
+    description: "Inspect active listening network services and TCP connection state totals.",
+    command: "ss -tulpn 2>/dev/null | head -n 35 && echo '---' && ss -s 2>/dev/null || netstat -tulpn 2>/dev/null | head -n 35",
+    category: "network",
+    builtIn: true
+  },
+  {
+    id: "nginx-top-ips",
+    title: "Nginx Top 15 Client IPs & 5xx Errors",
+    description: "Aggregate top client IPs and recent 5xx status codes from Nginx access.log.",
+    command: "tail -n 5000 /var/log/nginx/access.log 2>/dev/null | awk '{print $1}' | sort | uniq -c | sort -rn | head -n 15 && echo '--- 5xx ---' && tail -n 5000 /var/log/nginx/access.log 2>/dev/null | awk '$9 ~ /^5[0-9][0-9]$/ {print $9, $7}' | sort | uniq -c | sort -rn | head -n 10",
+    category: "logs",
+    defaultTag: "web",
+    builtIn: true
+  },
+  {
+    id: "disk-large-dirs",
+    title: "Disk Mounts, Inodes & Largest /var Folders",
+    description: "Check block and inode utilization across filesystems plus largest /var directories.",
+    command: "df -Pk && echo '--- INODES ---' && df -Pi && echo '--- TOP /var (KB, excluding docker overlay) ---' && (du --exclude=/var/lib/docker --exclude=/var/lib/containerd -xsk /var/* 2>/dev/null || du -xsk /var/log /var/cache /var/tmp 2>/dev/null) | sort -rn | head -n 12",
+    category: "system",
+    builtIn: true
+  },
+  {
+    id: "recent-ssh-auth",
+    title: "Recent SSH Auth & Brute-Force Check",
+    description: "Summarize accepted and failed SSH logins over the past 24 hours.",
+    command: "journalctl -u ssh -u sshd --since '24 hours ago' --no-pager 2>/dev/null | grep -E 'Failed password|Invalid user|Accepted ' | tail -n 25 || grep -E 'Failed password|Invalid user|Accepted ' /var/log/auth.log /var/log/secure 2>/dev/null | tail -n 25",
+    category: "logs",
+    builtIn: true
+  },
+  {
+    id: "kernel-oom-check",
+    title: "Kernel OOM-Killer & Hardware Errors",
+    description: "Check kernel ring buffer for recent Out-Of-Memory kills or I/O errors.",
+    command: "dmesg -T 2>/dev/null | grep -i -E 'out of memory|oom-killer|killed process|i/o error|ext4-fs error' | tail -n 20 || dmesg | grep -i -E 'out of memory|killed process' | tail -n 20",
+    category: "logs",
+    builtIn: true
+  },
+  {
+    id: "failed-systemd-units",
+    title: "Failed Systemd Services & Recent Errors",
+    description: "List failed systemd units and recent priority-err journal entries.",
+    command: "systemctl --failed --no-pager 2>/dev/null && echo '---' && journalctl -p err..emerg --since '6 hours ago' -n 25 --no-pager 2>/dev/null || rc-status --crashed 2>/dev/null",
+    category: "system",
+    builtIn: true
+  }
+];
+var SnippetManager = class {
+  filePath;
+  constructor(dataDir2) {
+    fs6.mkdirSync(dataDir2, { recursive: true });
+    this.filePath = path7.join(dataDir2, "snippets.json");
+  }
+  readCustom() {
+    if (!fs6.existsSync(this.filePath)) return {};
+    try {
+      const parsed = JSON.parse(fs6.readFileSync(this.filePath, "utf8"));
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  writeCustom(data) {
+    const tmp = `${this.filePath}.tmp.${process.pid}`;
+    fs6.writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n", { mode: 384 });
+    fs6.renameSync(tmp, this.filePath);
+  }
+  listSnippets() {
+    const builtIns = BUILTIN_SNIPPETS.map((s) => ({
+      ...s,
+      safetyTier: classifyCommand(s.command).tier
+    }));
+    const customMap = this.readCustom();
+    const customs = Object.values(customMap).map((c) => ({
+      id: c.id,
+      title: c.title,
+      description: c.description ?? "",
+      command: c.command,
+      category: c.category ?? "custom",
+      defaultTag: c.defaultTag,
+      builtIn: false,
+      safetyTier: classifyCommand(c.command).tier
+    }));
+    return [...customs, ...builtIns];
+  }
+  getSnippet(id) {
+    return this.listSnippets().find((s) => s.id === id);
+  }
+  saveCustomSnippet(input) {
+    const title = input.title.trim();
+    const command = input.command.trim();
+    if (!title || !command) {
+      throw new Error("Snippet title and command are required.");
+    }
+    const verdict = classifyCommand(command);
+    if (verdict.tier === "CRITICAL_BLOCKED") {
+      throw new Error(`Cannot save destructive command snippet: ${verdict.reason}`);
+    }
+    const rawId = input.id?.trim() || `snip-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || Date.now().toString(36)}`;
+    if (BUILTIN_SNIPPETS.some((b) => b.id === rawId)) {
+      throw new Error(`"${rawId}" is a reserved built-in snippet ID.`);
+    }
+    const store = this.readCustom();
+    store[rawId] = {
+      id: rawId,
+      title,
+      description: input.description?.trim() ?? "",
+      command,
+      category: input.category ?? "custom",
+      defaultTag: input.defaultTag?.trim() || void 0
+    };
+    this.writeCustom(store);
+    return {
+      ...store[rawId],
+      description: store[rawId].description ?? "",
+      category: store[rawId].category ?? "custom",
+      builtIn: false,
+      safetyTier: verdict.tier
+    };
+  }
+  deleteCustomSnippet(id) {
+    const store = this.readCustom();
+    if (!store[id]) return false;
+    delete store[id];
+    this.writeCustom(store);
+    return true;
+  }
+};
+
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/ssl-radar.ts
+import fs7 from "node:fs";
+import https from "node:https";
+import path8 from "node:path";
+import tls from "node:tls";
+var DOMAIN_REGEX = /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
+function normalizeDomainInput(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const u2 = new URL(withProto);
+    const domain2 = u2.hostname.toLowerCase();
+    if (!DOMAIN_REGEX.test(domain2)) return null;
+    const port = u2.port ? Number.parseInt(u2.port, 10) : 443;
+    if (!Number.isFinite(port) || port < 1 || port > 65535) return null;
+    return {
+      domain: domain2,
+      port,
+      path: u2.pathname || "/"
+    };
+  } catch {
+    return null;
+  }
+}
+var SslRadarManager = class {
+  filePath;
+  constructor(dataDir2) {
+    fs7.mkdirSync(dataDir2, { recursive: true });
+    this.filePath = path8.join(dataDir2, "ssl-endpoints.json");
+  }
+  readStore() {
+    if (!fs7.existsSync(this.filePath)) return {};
+    try {
+      const parsed = JSON.parse(fs7.readFileSync(this.filePath, "utf8"));
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  writeStore(store) {
+    const tmp = `${this.filePath}.tmp.${process.pid}`;
+    fs7.writeFileSync(tmp, JSON.stringify(store, null, 2) + "\n", { mode: 384 });
+    fs7.renameSync(tmp, this.filePath);
+  }
+  listEndpoints() {
+    return Object.values(this.readStore()).sort((a, b) => a.domain.localeCompare(b.domain));
+  }
+  addEndpoints(inputs) {
+    const store = this.readStore();
+    const added = [];
+    for (const item of inputs) {
+      const parsed = normalizeDomainInput(item.domainOrUrl);
+      if (!parsed) continue;
+      const id = `${parsed.domain}:${parsed.port}`;
+      const record2 = {
+        id,
+        domain: parsed.domain,
+        port: parsed.port,
+        path: parsed.path,
+        viaHostId: item.viaHostId?.trim() || store[id]?.viaHostId,
+        source: item.source ?? store[id]?.source ?? "manual",
+        addedAt: store[id]?.addedAt ?? (/* @__PURE__ */ new Date()).toISOString()
+      };
+      store[id] = record2;
+      added.push(record2);
+    }
+    this.writeStore(store);
+    return added;
+  }
+  removeEndpoint(idOrDomain) {
+    const store = this.readStore();
+    const key = idOrDomain.includes(":") ? idOrDomain : `${idOrDomain.toLowerCase()}:443`;
+    if (!store[key] && !store[idOrDomain]) return false;
+    delete store[key];
+    delete store[idOrDomain];
+    this.writeStore(store);
+    return true;
+  }
+};
+var POSIX_DISCOVER_DOMAINS_SCRIPT = `LC_ALL=C
+for f in /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf /etc/nginx/nginx.conf /opt/1panel/apps/openresty/*/www/sites/*/index.conf /opt/1panel/apps/openresty/*/conf/conf.d/*.conf /opt/1panel/www/conf/*.conf /www/server/panel/vhost/nginx/*.conf; do
+  [ -f "$f" ] || continue
+  awk '/^[ \\t]*server_name[ \\t]+/ {
+    sub(/#.*/, "");
+    sub(/^[ \\t]*server_name[ \\t]+/, "");
+    gsub(/;/, " ");
+    for (i = 1; i <= NF; i++) print $i;
+  }' "$f" 2>/dev/null
+done
+if [ -f /etc/caddy/Caddyfile ]; then
+  awk '/^[a-zA-Z0-9.-]+(\\.[a-zA-Z]{2,})(:[0-9]+)?[ \\t]*\\{/ {
+    gsub(/\\{/, "");
+    print $1;
+  }' /etc/caddy/Caddyfile 2>/dev/null
+fi
+`;
+async function discoverDomainsFromHost(host) {
+  const res = await execOnHost(host, POSIX_DISCOVER_DOMAINS_SCRIPT, {
+    timeoutMs: 12e3,
+    connectTimeoutSec: 6
+  });
+  if (!res.ok) {
+    return {
+      hostId: host.id,
+      ok: false,
+      domains: [],
+      error: (res.stderr || `SSH exited with code ${res.exitCode ?? "unknown"}`).trim()
+    };
+  }
+  const found = /* @__PURE__ */ new Set();
+  for (const rawLine of res.stdout.split(/\r?\n/)) {
+    const token = rawLine.trim().replace(/^https?:\/\//i, "").split(":")[0].toLowerCase();
+    if (!token || token === "_" || token === "localhost" || token.startsWith("*.")) continue;
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(token)) continue;
+    if (DOMAIN_REGEX.test(token)) {
+      found.add(token);
+    }
+  }
+  return {
+    hostId: host.id,
+    ok: true,
+    domains: Array.from(found).sort()
+  };
+}
+function classifySslLevel(daysRemaining, httpStatus) {
+  if (daysRemaining === null) return "error";
+  if (daysRemaining < 7) return "critical";
+  if (daysRemaining < 14) return "warning";
+  if (httpStatus !== null && httpStatus >= 500) return "warning";
+  return "healthy";
+}
+async function probeSslViaHost(host, endpoint, timeoutSec) {
+  const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
+  const qDomain = shellQuote(endpoint.domain);
+  const qConn = shellQuote(`${endpoint.domain}:${endpoint.port}`);
+  const qUrl = shellQuote(`https://${endpoint.domain}:${endpoint.port}${endpoint.path}`);
+  const script = [
+    `LC_ALL=C`,
+    `CERT=$(timeout ${timeoutSec} openssl s_client -servername ${qDomain} -connect ${qConn} </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates 2>/dev/null || openssl s_client -servername ${qDomain} -connect ${qConn} </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates 2>/dev/null)`,
+    `echo "===CERT==="`,
+    `echo "$CERT"`,
+    `echo "===HTTP==="`,
+    `if command -v curl >/dev/null 2>&1; then`,
+    `  curl -skIL --max-time ${timeoutSec} -o /dev/null -w '%{http_code}|%{time_total}' ${qUrl} 2>/dev/null || echo "0|0"`,
+    `else`,
+    `  echo "0|0"`,
+    `fi`
+  ].join("\n");
+  const started = Date.now();
+  const res = await execOnHost(host, script, {
+    timeoutMs: (timeoutSec + 6) * 1e3,
+    connectTimeoutSec: 6
+  });
+  if (!res.ok) {
+    return {
+      id: endpoint.id,
+      domain: endpoint.domain,
+      port: endpoint.port,
+      path: endpoint.path,
+      viaHostId: host.id,
+      checkedAt,
+      ok: false,
+      httpStatus: null,
+      latencyMs: Date.now() - started,
+      daysRemaining: null,
+      level: "error",
+      error: (res.stderr || `SSH probe failed (exit ${res.exitCode})`).trim()
+    };
+  }
+  const [, rest = ""] = res.stdout.split("===CERT===\n");
+  const [certPart = "", httpPart = ""] = rest.split("===HTTP===\n");
+  let subject = "";
+  let issuer = "";
+  let validFrom = "";
+  let validTo = "";
+  for (const line of certPart.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("subject=")) subject = trimmed.slice(8).trim();
+    else if (trimmed.startsWith("issuer=")) issuer = trimmed.slice(7).trim();
+    else if (trimmed.startsWith("notBefore=")) validFrom = trimmed.slice(10).trim();
+    else if (trimmed.startsWith("notAfter=")) validTo = trimmed.slice(9).trim();
+  }
+  if (!validTo) {
+    return {
+      id: endpoint.id,
+      domain: endpoint.domain,
+      port: endpoint.port,
+      path: endpoint.path,
+      viaHostId: host.id,
+      checkedAt,
+      ok: false,
+      httpStatus: null,
+      latencyMs: Date.now() - started,
+      daysRemaining: null,
+      level: "error",
+      error: `Unable to retrieve TLS certificate for ${endpoint.domain}:${endpoint.port}`
+    };
+  }
+  const expiryMs = Date.parse(validTo);
+  const fromMs = Date.parse(validFrom);
+  const daysRemaining = Number.isFinite(expiryMs) ? Math.floor((expiryMs - Date.now()) / 864e5) : null;
+  const [codeStr = "0", timeStr = "0"] = httpPart.trim().split("|");
+  const parsedCode = Number.parseInt(codeStr, 10) || 0;
+  const httpStatus = parsedCode > 0 ? parsedCode : null;
+  const curlLatencyMs = Math.round((Number.parseFloat(timeStr) || 0) * 1e3);
+  return {
+    id: endpoint.id,
+    domain: endpoint.domain,
+    port: endpoint.port,
+    path: endpoint.path,
+    viaHostId: host.id,
+    checkedAt,
+    ok: daysRemaining !== null && daysRemaining >= 0,
+    httpStatus,
+    latencyMs: curlLatencyMs > 0 ? curlLatencyMs : res.durationMs,
+    issuer: issuer || void 0,
+    subject: subject || void 0,
+    validFrom: Number.isFinite(fromMs) ? new Date(fromMs).toISOString() : validFrom || void 0,
+    validTo: Number.isFinite(expiryMs) ? new Date(expiryMs).toISOString() : validTo,
+    daysRemaining,
+    level: classifySslLevel(daysRemaining, httpStatus)
+  };
+}
+async function probeSslDirectLocal(endpoint, timeoutMs) {
+  const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
+  const started = Date.now();
+  const certInfo = await new Promise((resolve) => {
+    let settled = false;
+    const done = (val) => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
+    const socket = tls.connect(
+      {
+        host: endpoint.domain,
+        port: endpoint.port,
+        servername: endpoint.domain,
+        rejectUnauthorized: false
+      },
+      () => {
+        const cert = socket.getPeerCertificate();
+        socket.end();
+        if (!cert || !cert.valid_to) {
+          done({ ok: false, error: "Peer did not present an X.509 certificate." });
+          return;
+        }
+        const issuerParts = cert.issuer ? [cert.issuer.O, cert.issuer.CN].filter(Boolean).join(" / ") : void 0;
+        const subjectParts = cert.subject ? [cert.subject.CN, cert.subject.O].filter(Boolean).join(" / ") : void 0;
+        done({
+          ok: true,
+          issuer: issuerParts,
+          subject: subjectParts,
+          validFrom: cert.valid_from,
+          validTo: cert.valid_to
+        });
+      }
+    );
+    socket.setTimeout(timeoutMs, () => {
+      socket.destroy();
+      done({ ok: false, error: `TLS handshake timed out after ${timeoutMs}ms` });
+    });
+    socket.on("error", (err) => {
+      done({ ok: false, error: err.message });
+    });
+  });
+  if (!certInfo.ok || !certInfo.validTo) {
+    return {
+      id: endpoint.id,
+      domain: endpoint.domain,
+      port: endpoint.port,
+      path: endpoint.path,
+      checkedAt,
+      ok: false,
+      httpStatus: null,
+      latencyMs: Date.now() - started,
+      daysRemaining: null,
+      level: "error",
+      error: certInfo.error || "TLS probe failed"
+    };
+  }
+  const httpStatus = await new Promise((resolve) => {
+    const req = https.request(
+      {
+        hostname: endpoint.domain,
+        port: endpoint.port,
+        path: endpoint.path,
+        method: "HEAD",
+        rejectUnauthorized: false,
+        timeout: timeoutMs
+      },
+      (res) => {
+        res.resume();
+        resolve(res.statusCode ?? null);
+      }
+    );
+    req.on("timeout", () => {
+      req.destroy();
+      resolve(null);
+    });
+    req.on("error", () => resolve(null));
+    req.end();
+  });
+  const latencyMs = Date.now() - started;
+  const expiryMs = Date.parse(certInfo.validTo);
+  const fromMs = certInfo.validFrom ? Date.parse(certInfo.validFrom) : NaN;
+  const daysRemaining = Number.isFinite(expiryMs) ? Math.floor((expiryMs - Date.now()) / 864e5) : null;
+  return {
+    id: endpoint.id,
+    domain: endpoint.domain,
+    port: endpoint.port,
+    path: endpoint.path,
+    checkedAt,
+    ok: daysRemaining !== null && daysRemaining >= 0,
+    httpStatus,
+    latencyMs,
+    issuer: certInfo.issuer,
+    subject: certInfo.subject,
+    validFrom: Number.isFinite(fromMs) ? new Date(fromMs).toISOString() : certInfo.validFrom,
+    validTo: Number.isFinite(expiryMs) ? new Date(expiryMs).toISOString() : certInfo.validTo,
+    daysRemaining,
+    level: classifySslLevel(daysRemaining, httpStatus)
+  };
+}
+async function probeSslEndpoint(input, options) {
+  const port = input.port ?? 443;
+  const p2 = input.path || "/";
+  const endpoint = {
+    id: `${input.domain.toLowerCase()}:${port}`,
+    domain: input.domain.toLowerCase(),
+    port,
+    path: p2
+  };
+  const timeoutMs = Math.max(2e3, Math.min(2e4, options?.timeoutMs ?? 8e3));
+  if (options?.viaHost) {
+    return probeSslViaHost(options.viaHost, endpoint, Math.ceil(timeoutMs / 1e3));
+  }
+  const direct = await probeSslDirectLocal(endpoint, timeoutMs);
+  if (!direct.ok && options?.fallbackHost) {
+    return probeSslViaHost(options.fallbackHost, endpoint, Math.ceil(timeoutMs / 1e3));
+  }
+  return direct;
+}
+
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/tunnels.ts
-import { spawn as spawn2 } from "node:child_process";
+import { spawn as spawn3 } from "node:child_process";
 import net from "node:net";
 function checkLocalPortFree(port, host = "127.0.0.1") {
   return new Promise((resolve) => {
@@ -31349,7 +33584,7 @@ var TunnelManager = class {
     const ttlMinutes = Math.max(1, Math.min(720, opts.ttlMinutes ?? 60));
     const startedAt = /* @__PURE__ */ new Date();
     const expiresAt = new Date(startedAt.getTime() + ttlMinutes * 6e4);
-    const proc = spawn2(sshBin, args, { stdio: ["ignore", "ignore", "pipe"] });
+    const proc = spawn3(sshBin, args, { stdio: ["ignore", "ignore", "pipe"] });
     let stderrText = "";
     proc.stderr?.on("data", (chunk) => {
       if (stderrText.length < 4096) stderrText += chunk.toString("utf8");
@@ -31435,10 +33670,10 @@ var TunnelManager = class {
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/index.ts
 var __filename = fileURLToPath(import.meta.url);
-var __dirname = path5.dirname(__filename);
-var PLUGIN_ROOT = process.env.PLUGIN_ROOT || path5.resolve(__dirname, "..");
+var __dirname = path9.dirname(__filename);
+var PLUGIN_ROOT = process.env.PLUGIN_ROOT || path9.resolve(__dirname, "..");
 function parseCliArgs(argv) {
-  let dataDir2 = process.env.PLUGIN_DATA || path5.join(os3.homedir(), ".gemini", "antigravity", "plugin-data", "fleet-ops");
+  let dataDir2 = process.env.PLUGIN_DATA || path9.join(os4.homedir(), ".gemini", "antigravity", "plugin-data", "fleet-ops");
   let sshConfigPath2 = process.env.FLEET_OPS_SSH_CONFIG;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -31459,7 +33694,10 @@ var inventory = new InventoryManager(dataDir, sshConfigPath);
 var audit = new AuditLogger(dataDir);
 var history = new MetricsHistoryManager(dataDir);
 var tunnelMgr = new TunnelManager();
+var snippetMgr = new SnippetManager(dataDir);
+var sslMgr = new SslRadarManager(dataDir);
 var telemetryCache = /* @__PURE__ */ new Map();
+var sslResultsCache = /* @__PURE__ */ new Map();
 var DASHBOARD_URI = "ui://fleet-ops/dashboard.html";
 function tr(locale, en, zh, ja) {
   if (locale === "zh-CN") return zh;
@@ -31473,12 +33711,12 @@ function loadDashboardHtml() {
   const customHtmlPath = process.env.FLEET_OPS_APP_HTML;
   const candidatePaths = [
     ...customHtmlPath ? [customHtmlPath] : [],
-    path5.join(__dirname, "dashboard.html"),
-    path5.join(PLUGIN_ROOT, "dist", "dashboard.html")
+    path9.join(__dirname, "dashboard.html"),
+    path9.join(PLUGIN_ROOT, "dist", "dashboard.html")
   ];
   for (const p2 of candidatePaths) {
-    if (fs5.existsSync(p2)) {
-      return fs5.readFileSync(p2, "utf8");
+    if (fs8.existsSync(p2)) {
+      return fs8.readFileSync(p2, "utf8");
     }
   }
   return "<!doctype html><html><body><p>Fleet Ops UI bundle not found. Run npm run build.</p></body></html>";
@@ -31504,6 +33742,9 @@ function buildDashboardPayload(hosts, extra) {
     telemetry,
     history: history.getAllSeries(hosts.map((h2) => h2.id)),
     tunnels,
+    snippets: snippetMgr.listSnippets(),
+    sslEndpoints: sslMgr.listEndpoints(),
+    sslResults: Object.fromEntries(sslResultsCache),
     recentAudit: audit.queryRecent(35),
     summary: {
       totalHosts: hosts.length,
@@ -31601,7 +33842,7 @@ function checkWriteAllowed(hosts, locale) {
 }
 var server = new McpServer({
   name: "fleet-ops",
-  version: "1.1.0"
+  version: "1.2.0"
 });
 N3(
   server,
@@ -31731,9 +33972,61 @@ K3(
         "create_tunnel",
         "close_tunnel",
         "inspect_host",
-        "security_audit"
+        "security_audit",
+        "file_list",
+        "file_read",
+        "file_diff",
+        "file_save",
+        "snippet_save",
+        "snippet_delete",
+        "snippet_run",
+        "disk_analyze",
+        "disk_clean",
+        "ssl_discover",
+        "ssl_add",
+        "ssl_remove",
+        "ssl_probe",
+        "target_logs",
+        "target_control",
+        "ssh_doctor_local",
+        "ssh_doctor_keygen",
+        "ssh_doctor_diagnose",
+        "cron_list",
+        "cron_upsert",
+        "cron_remove",
+        "firewall_inspect",
+        "export_report"
       ]),
       targets: external_exports.array(external_exports.string()).optional(),
+      remotePath: external_exports.string().optional(),
+      content: external_exports.string().optional(),
+      snippet: external_exports.object({
+        id: external_exports.string().optional(),
+        title: external_exports.string(),
+        description: external_exports.string().optional(),
+        command: external_exports.string(),
+        category: external_exports.enum(["system", "network", "docker", "logs", "custom"]).optional(),
+        defaultTag: external_exports.string().optional()
+      }).optional(),
+      snippetId: external_exports.string().optional(),
+      diskCategories: external_exports.array(external_exports.enum(["docker_unused", "journal_logs", "pkg_cache", "rotated_logs"])).optional(),
+      domains: external_exports.array(external_exports.string()).optional(),
+      targetType: external_exports.enum(["container", "service"]).optional(),
+      targetName: external_exports.string().optional(),
+      lifecycleOp: external_exports.enum(["restart", "start", "stop", "reload"]).optional(),
+      tailLines: external_exports.number().int().optional(),
+      cronJob: external_exports.object({
+        idTag: external_exports.string(),
+        schedule: external_exports.string().optional(),
+        command: external_exports.string().optional()
+      }).optional(),
+      reportFormat: external_exports.enum(["markdown", "html"]).optional(),
+      sampleTarget: external_exports.object({
+        alias: external_exports.string().optional(),
+        hostname: external_exports.string().optional(),
+        user: external_exports.string().optional(),
+        port: external_exports.number().int().optional()
+      }).optional(),
       host: external_exports.object({
         id: external_exports.string(),
         hostname: external_exports.string().optional(),
@@ -31906,6 +34199,364 @@ K3(
           durationMs: Date.now() - started
         });
       }
+    } else if (args.action === "file_list" && args.hostId) {
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (host) {
+        const listing = await listRemoteDirectory(host, args.remotePath || "/etc");
+        extra.fileListing = listing;
+        audit.record({
+          action: "file_explorer",
+          targets: [host.id],
+          detail: `List directory ${listing.dirPath}`,
+          safetyTier: "SAFE_READ",
+          status: listing.ok ? "executed" : "failed"
+        });
+      }
+    } else if (args.action === "file_read" && args.hostId && args.remotePath) {
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (host) {
+        const payloadFile = await readRemoteFileForEdit(host, args.remotePath, false);
+        extra.fileRead = payloadFile;
+        audit.record({
+          action: "file_explorer",
+          targets: [host.id],
+          detail: `Open file ${payloadFile.filePath}`,
+          safetyTier: "SAFE_READ",
+          status: payloadFile.ok ? "executed" : "failed"
+        });
+      }
+    } else if (args.action === "file_diff" && args.hostId && args.remotePath && typeof args.content === "string") {
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (host) {
+        extra.fileDiff = await previewRemoteFileEditDiff(
+          host,
+          args.remotePath,
+          args.content,
+          inventory.getRedactSecrets()
+        );
+      }
+    } else if (args.action === "file_save" && args.hostId && args.remotePath && typeof args.content === "string") {
+      const locale = inventory.getLocale();
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (!host) throw new Error(`Host "${args.hostId}" not found.`);
+      const pathVerdict = classifyRemoteWritePath(args.remotePath, locale);
+      if (pathVerdict.tier === "CRITICAL_BLOCKED") {
+        audit.record({
+          action: "file_explorer",
+          targets: [host.id],
+          detail: `Blocked file write ${args.remotePath}`,
+          safetyTier: "CRITICAL_BLOCKED",
+          status: "blocked",
+          reason: pathVerdict.reason
+        });
+        throw new Error(pathVerdict.reason);
+      }
+      const writeCheck = checkWriteAllowed([host], locale);
+      if (!writeCheck.ok) {
+        throw new Error(writeCheck.errorText);
+      }
+      const saveRes = await saveRemoteEditedFile(host, args.remotePath, args.content);
+      audit.record({
+        action: "file_explorer",
+        targets: [host.id],
+        detail: `Saved file ${args.remotePath} (with .fleetops.bak)`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: saveRes.ok ? "executed" : "failed"
+      });
+      if (!saveRes.ok) {
+        throw new Error(saveRes.stderr || `Failed to save ${args.remotePath}`);
+      }
+      extra.fileSaved = { hostId: host.id, filePath: args.remotePath };
+    } else if (args.action === "snippet_save" && args.snippet) {
+      const saved = snippetMgr.saveCustomSnippet(args.snippet);
+      audit.record({
+        action: "policy_change",
+        targets: ["*"],
+        detail: `Saved custom snippet "${saved.title}" (${saved.id})`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+    } else if (args.action === "snippet_delete" && args.snippetId) {
+      snippetMgr.deleteCustomSnippet(args.snippetId);
+      audit.record({
+        action: "policy_change",
+        targets: ["*"],
+        detail: `Deleted custom snippet ${args.snippetId}`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+    } else if (args.action === "snippet_run" && args.snippetId) {
+      const locale = inventory.getLocale();
+      const snip = snippetMgr.getSnippet(args.snippetId);
+      if (!snip) throw new Error(`Snippet "${args.snippetId}" not found.`);
+      const verdict = classifyCommand(snip.command, locale);
+      if (verdict.tier === "CRITICAL_BLOCKED") {
+        throw new Error(verdict.reason);
+      }
+      const matched = inventory.resolveTargets({ targets: args.targets });
+      if (verdict.tier === "MUTATING_CONFIRM") {
+        const writeCheck = checkWriteAllowed(matched, locale);
+        if (!writeCheck.ok) throw new Error(writeCheck.errorText);
+      }
+      const started = Date.now();
+      const runs = await runAcrossHosts(
+        matched,
+        6,
+        (h2) => execOnHost(h2, snip.command, { timeoutMs: 25e3 })
+      );
+      extra.snippetRunResult = {
+        snippetId: snip.id,
+        title: snip.title,
+        command: snip.command,
+        results: runs.map((r2) => ({
+          hostId: r2.hostId,
+          ok: r2.ok,
+          exitCode: r2.exitCode,
+          durationMs: r2.durationMs,
+          output: scrub(((r2.stdout || "") + (r2.stderr ? `
+${r2.stderr}` : "")).trim())
+        }))
+      };
+      audit.record({
+        action: "snippet_run",
+        targets: matched.map((h2) => h2.id),
+        detail: `Snippet "${snip.title}": ${scrub(snip.command)}`,
+        safetyTier: verdict.tier,
+        status: "executed",
+        durationMs: Date.now() - started
+      });
+    } else if (args.action === "disk_analyze" && args.hostId) {
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (host) {
+        const analysis = await analyzeHostDiskUsage(host);
+        extra.diskAnalysis = analysis;
+        audit.record({
+          action: "disk_cleanup",
+          targets: [host.id],
+          detail: `Disk reclaimable scan (est ${analysis.totalEstimatedReclaimableMb} MB)`,
+          safetyTier: "SAFE_READ",
+          status: analysis.ok ? "executed" : "failed"
+        });
+      }
+    } else if (args.action === "disk_clean" && args.hostId && args.diskCategories && args.diskCategories.length > 0) {
+      const locale = inventory.getLocale();
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (!host) throw new Error(`Host "${args.hostId}" not found.`);
+      const writeCheck = checkWriteAllowed([host], locale);
+      if (!writeCheck.ok) throw new Error(writeCheck.errorText);
+      const cleanRes = await cleanHostDiskCategories(
+        host,
+        args.diskCategories
+      );
+      extra.diskCleanupResult = cleanRes;
+      extra.diskAnalysis = await analyzeHostDiskUsage(host);
+      audit.record({
+        action: "disk_cleanup",
+        targets: [host.id],
+        detail: `Cleaned [${cleanRes.categoriesCleaned.join(", ")}] -> freed ${cleanRes.freedMb} MB`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: cleanRes.ok ? "executed" : "failed"
+      });
+    } else if (args.action === "ssl_discover") {
+      const targets = args.hostId ? inventory.listHosts().filter((h2) => h2.id === args.hostId) : inventory.listHosts();
+      const discoveredAll = [];
+      for (const h2 of targets.slice(0, 8)) {
+        const d2 = await discoverDomainsFromHost(h2);
+        if (d2.ok && d2.domains.length > 0) {
+          sslMgr.addEndpoints(
+            d2.domains.map((dom) => ({
+              domainOrUrl: dom,
+              viaHostId: h2.id,
+              source: "discovered"
+            }))
+          );
+          discoveredAll.push(...d2.domains);
+        }
+      }
+      extra.sslDiscovered = Array.from(new Set(discoveredAll));
+      audit.record({
+        action: "ssl_radar",
+        targets: targets.map((h2) => h2.id),
+        detail: `Auto-discovered ${discoveredAll.length} domain(s) from web configs`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+    } else if (args.action === "ssl_add" && args.domains) {
+      sslMgr.addEndpoints(
+        args.domains.map((d2) => ({
+          domainOrUrl: d2,
+          viaHostId: args.hostId,
+          source: "manual"
+        }))
+      );
+    } else if (args.action === "ssl_remove" && args.domains) {
+      for (const d2 of args.domains) sslMgr.removeEndpoint(d2);
+      for (const d2 of args.domains) sslResultsCache.delete(d2);
+    } else if (args.action === "ssl_probe") {
+      const endpoints = sslMgr.listEndpoints();
+      const hostsMap = new Map(inventory.listHosts().map((h2) => [h2.id, h2]));
+      const fallbackHost = inventory.listHosts()[0];
+      for (const ep of endpoints) {
+        const via = ep.viaHostId ? hostsMap.get(ep.viaHostId) : void 0;
+        const r2 = await probeSslEndpoint(
+          { domain: ep.domain, port: ep.port, path: ep.path },
+          { viaHost: via, fallbackHost }
+        );
+        sslResultsCache.set(ep.id, r2);
+      }
+      audit.record({
+        action: "ssl_radar",
+        targets: endpoints.map((e) => e.domain),
+        detail: `Probed ${endpoints.length} SSL endpoint(s)`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+    } else if (args.action === "target_logs" && args.hostId && args.targetType && args.targetName) {
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (host) {
+        extra.targetLogs = await fetchTargetLogs(
+          host,
+          args.targetType,
+          args.targetName,
+          args.tailLines ?? 120,
+          inventory.getRedactSecrets()
+        );
+      }
+    } else if (args.action === "target_control" && args.hostId && args.targetType && args.targetName && args.lifecycleOp) {
+      const locale = inventory.getLocale();
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (!host) throw new Error(`Host "${args.hostId}" not found.`);
+      const writeCheck = checkWriteAllowed([host], locale);
+      if (!writeCheck.ok) throw new Error(writeCheck.errorText);
+      const ctrlRes = await controlTargetLifecycle(
+        host,
+        args.targetType,
+        args.targetName,
+        args.lifecycleOp
+      );
+      audit.record({
+        action: "lifecycle_control",
+        targets: [host.id],
+        detail: `${args.lifecycleOp} ${args.targetType} ${args.targetName}`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: ctrlRes.ok ? "executed" : "failed",
+        reason: ctrlRes.error
+      });
+      if (!ctrlRes.ok) throw new Error(ctrlRes.error || "Operation failed");
+      extra.targetControlResult = ctrlRes;
+      extra.hostInspection = await inspectHostDeep(host);
+    } else if (args.action === "ssh_doctor_local") {
+      extra.sshDoctorLocal = await inspectLocalSshSetup(args.sampleTarget);
+    } else if (args.action === "ssh_doctor_keygen") {
+      extra.sshDoctorKeygen = await generateFleetOpsSshKey();
+      extra.sshDoctorLocal = await inspectLocalSshSetup(args.sampleTarget);
+      audit.record({
+        action: "ssh_doctor",
+        targets: ["local"],
+        detail: "Ensured local Ed25519 Fleet Ops SSH keypair",
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+    } else if (args.action === "ssh_doctor_diagnose" && args.hostId) {
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (host) {
+        const diag = await diagnoseHostSshConnection(host);
+        extra.sshDoctorDiagnosis = diag;
+        audit.record({
+          action: "ssh_doctor",
+          targets: [host.id],
+          detail: `SSH connection doctor: ${diag.category}`,
+          safetyTier: "SAFE_READ",
+          status: diag.ok ? "executed" : "failed"
+        });
+      }
+    } else if (args.action === "cron_list" && args.hostId) {
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (host) {
+        extra.cronReport = await listHostCronAndTimers(host, inventory.getLocale());
+      }
+    } else if (args.action === "cron_upsert" && args.hostId && args.cronJob) {
+      const locale = inventory.getLocale();
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (!host) throw new Error(`Host "${args.hostId}" not found.`);
+      const writeCheck = checkWriteAllowed([host], locale);
+      if (!writeCheck.ok) throw new Error(writeCheck.errorText);
+      const mut = await mutateUserCronEntry(host, {
+        mode: "apply",
+        op: "upsert",
+        idTag: args.cronJob.idTag,
+        schedule: args.cronJob.schedule || "0 * * * *",
+        command: args.cronJob.command || ""
+      });
+      if (!mut.ok) throw new Error(mut.error || "Failed to update crontab");
+      audit.record({
+        action: "cron_manage",
+        targets: [host.id],
+        detail: `Upserted cron [${args.cronJob.idTag}]: ${args.cronJob.schedule} ${scrub(args.cronJob.command || "")}`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: "executed"
+      });
+      extra.cronReport = await listHostCronAndTimers(host, locale);
+    } else if (args.action === "cron_remove" && args.hostId && args.cronJob?.idTag) {
+      const locale = inventory.getLocale();
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (!host) throw new Error(`Host "${args.hostId}" not found.`);
+      const writeCheck = checkWriteAllowed([host], locale);
+      if (!writeCheck.ok) throw new Error(writeCheck.errorText);
+      const mut = await mutateUserCronEntry(host, {
+        mode: "apply",
+        op: "remove",
+        idTag: args.cronJob.idTag
+      });
+      if (!mut.ok) throw new Error(mut.error || "Failed to remove cron entry");
+      audit.record({
+        action: "cron_manage",
+        targets: [host.id],
+        detail: `Removed managed cron [${args.cronJob.idTag}]`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: "executed"
+      });
+      extra.cronReport = await listHostCronAndTimers(host, locale);
+    } else if (args.action === "firewall_inspect" && args.hostId) {
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (host) {
+        const fw = await inspectHostFirewall(host);
+        extra.firewallReport = fw;
+        audit.record({
+          action: "firewall_inspect",
+          targets: [host.id],
+          detail: `Inspected firewall (${fw.engine}, ${fw.rules.length} rules, ${fw.riskyRuleCount} risky)`,
+          safetyTier: "SAFE_READ",
+          status: fw.ok ? "executed" : "failed"
+        });
+      }
+    } else if (args.action === "export_report") {
+      const all = inventory.listHosts();
+      const missing = all.filter((h2) => !telemetryCache.has(h2.id));
+      if (missing.length > 0 && missing.length <= 8) {
+        const probed = await runAcrossHosts(
+          missing,
+          6,
+          (h2) => probeHostTelemetry(h2, { timeoutMs: 1e4, connectTimeoutSec: 5 })
+        );
+        for (const p2 of probed) telemetryCache.set(p2.hostId, p2);
+      }
+      const format = args.reportFormat ?? "markdown";
+      const exported = generateExportableFleetReport({
+        hosts: all,
+        telemetry: all.map((h2) => telemetryCache.get(h2.id)).filter((v2) => Boolean(v2)),
+        sslResults: Array.from(sslResultsCache.values()),
+        format,
+        locale: inventory.getLocale()
+      });
+      extra.exportedReport = exported;
+      audit.record({
+        action: "report_export",
+        targets: all.map((h2) => h2.id),
+        detail: `Exported ${format} Fleet Health & Security Report`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
     }
     const allHosts = inventory.listHosts();
     const payload = buildDashboardPayload(allHosts, extra);
@@ -32665,7 +35316,7 @@ server.registerTool(
       const started2 = Date.now();
       const multi = hosts.length > 1;
       const results2 = await runAcrossHosts(hosts, 4, (h2) => {
-        const destLocal = multi ? path5.join(args.localPath, `${h2.id}_${path5.basename(args.remotePath)}`) : args.localPath;
+        const destLocal = multi ? path9.join(args.localPath, `${h2.id}_${path9.basename(args.remotePath)}`) : args.localPath;
         return transferFileScp(h2, "download", destLocal, args.remotePath);
       });
       audit.record({
@@ -32803,7 +35454,7 @@ Present the target hosts and diff preview to the user first, then re-call with \
       };
     }
     if (args.operation === "upload") {
-      if (!args.localPath || !fs5.existsSync(args.localPath)) {
+      if (!args.localPath || !fs8.existsSync(args.localPath)) {
         return {
           isError: true,
           content: [{ type: "text", text: `Local file does not exist: ${args.localPath ?? "(not provided)"}` }]
@@ -33461,6 +36112,1093 @@ server.registerTool(
 
 \`\`\`json
 ${JSON.stringify(entries, null, 2)}
+\`\`\``
+        }
+      ]
+    };
+  }
+);
+server.registerTool(
+  "fleet_files",
+  {
+    title: "Browse & Safely Edit Remote Files with Unified Diff Backup",
+    description: "Browse remote Linux directories (list files, permissions, owners, sizes), open text configuration files (<=128 KiB, binary-safe), preview a Unified Diff of proposed edits, or save changes atomically with an automatic .fleetops.bak backup.",
+    inputSchema: {
+      action: external_exports.enum(["list", "read", "diff", "write"]).describe("Directory/file explorer operation."),
+      hostId: external_exports.string().describe("Target remote host ID."),
+      remotePath: external_exports.string().describe("Absolute remote directory or file path."),
+      content: external_exports.string().optional().describe("New file text content (required for 'diff' and 'write')."),
+      confirmMutating: external_exports.boolean().optional().describe("Set true only after user explicitly confirms saving edits for 'write'.")
+    }
+  },
+  async (args) => {
+    const locale = inventory.getLocale();
+    const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+    if (!host) {
+      return { isError: true, content: [{ type: "text", text: `Host "${args.hostId}" not found.` }] };
+    }
+    if (args.action === "list") {
+      const listing = await listRemoteDirectory(host, args.remotePath);
+      audit.record({
+        action: "file_explorer",
+        targets: [host.id],
+        detail: `List directory ${listing.dirPath}`,
+        safetyTier: "SAFE_READ",
+        status: listing.ok ? "executed" : "failed"
+      });
+      if (!listing.ok) {
+        return { isError: true, content: [{ type: "text", text: `\u{1F534} ${scrub(listing.error ?? "Failed")}` }] };
+      }
+      const rows = listing.entries.map(
+        (e) => `| ${e.type === "dir" ? "\u{1F4C1}" : e.type === "link" ? "\u{1F517}" : "\u{1F4C4}"} \`${e.name}\` | \`${e.permissions}\` | \`${e.owner}\` | ${e.sizeBytes} B | ${e.mtime} |`
+      );
+      return {
+        content: [
+          {
+            type: "text",
+            text: [
+              `### Remote Directory \`${host.id}:${listing.dirPath}\` (${listing.entries.length} entries)`,
+              "",
+              "| Name | Permissions | Owner | Size | Modified |",
+              "| :--- | :--- | :--- | :--- | :--- |",
+              ...rows.length > 0 ? rows : ["| *(empty directory)* | - | - | - | - |"]
+            ].join("\n")
+          }
+        ]
+      };
+    }
+    if (args.action === "read") {
+      const readRes = await readRemoteFileForEdit(host, args.remotePath, inventory.getRedactSecrets());
+      audit.record({
+        action: "file_explorer",
+        targets: [host.id],
+        detail: `Read file ${readRes.filePath}`,
+        safetyTier: "SAFE_READ",
+        status: readRes.ok ? "executed" : "failed"
+      });
+      if (!readRes.ok) {
+        return { isError: true, content: [{ type: "text", text: `\u{1F534} ${readRes.error}` }] };
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: `### \`${host.id}:${readRes.filePath}\` (${readRes.sizeBytes} bytes${readRes.backupExists ? ", .fleetops.bak available" : ""})
+
+\`\`\`
+${readRes.content ?? ""}
+\`\`\``
+          }
+        ]
+      };
+    }
+    if (typeof args.content !== "string") {
+      return {
+        isError: true,
+        content: [{ type: "text", text: "`content` string is required for `diff` and `write`." }]
+      };
+    }
+    const preview = await previewRemoteFileEditDiff(
+      host,
+      args.remotePath,
+      args.content,
+      inventory.getRedactSecrets()
+    );
+    if (args.action === "diff") {
+      return {
+        content: [
+          {
+            type: "text",
+            text: preview.identical ? `No changes detected against \`${host.id}:${preview.filePath}\`.` : `### Unified Diff Preview: \`${host.id}:${preview.filePath}\` (+${preview.added} / -${preview.removed})
+
+\`\`\`diff
+${preview.diff}
+\`\`\``
+          }
+        ]
+      };
+    }
+    const pathVerdict = classifyRemoteWritePath(preview.filePath, locale);
+    if (pathVerdict.tier === "CRITICAL_BLOCKED") {
+      audit.record({
+        action: "file_explorer",
+        targets: [host.id],
+        detail: `Blocked write to ${preview.filePath}`,
+        safetyTier: "CRITICAL_BLOCKED",
+        status: "blocked",
+        reason: pathVerdict.reason
+      });
+      return {
+        isError: true,
+        content: [{ type: "text", text: `\u{1F6D1} [Fleet Ops Guardrail Blocked] ${pathVerdict.reason}` }]
+      };
+    }
+    const writeCheck = checkWriteAllowed([host], locale);
+    if (!writeCheck.ok) {
+      return { isError: true, content: [{ type: "text", text: writeCheck.errorText }] };
+    }
+    if (!args.confirmMutating) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `\u26A0\uFE0F [User Confirmation Required for File Save]
+- Target: \`${host.id}:${preview.filePath}\`
+- Backup: \`${preview.filePath}.fleetops.bak\`
+- Changes: +${preview.added} / -${preview.removed} lines
+
+\`\`\`diff
+${preview.diff}
+\`\`\`
+
+Show this diff to the user and re-call with \`confirmMutating: true\` once approved.`
+          }
+        ]
+      };
+    }
+    const saved = await saveRemoteEditedFile(host, preview.filePath, args.content);
+    audit.record({
+      action: "file_explorer",
+      targets: [host.id],
+      detail: `Saved ${preview.filePath} (+${preview.added}/-${preview.removed}, .fleetops.bak created)`,
+      safetyTier: "MUTATING_CONFIRM",
+      status: saved.ok ? "executed" : "failed"
+    });
+    if (!saved.ok) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `\u{1F534} Failed to write \`${preview.filePath}\`: ${scrub(saved.stderr)}` }]
+      };
+    }
+    return {
+      content: [
+        {
+          type: "text",
+          text: `\u{1F7E2} Saved \`${host.id}:${preview.filePath}\` (+${preview.added} / -${preview.removed} lines; previous version backed up to \`${preview.filePath}.fleetops.bak\`).`
+        }
+      ]
+    };
+  }
+);
+server.registerTool(
+  "fleet_snippets",
+  {
+    title: "Manage & Run Multi-Host Command Snippets / Playbooks",
+    description: "List curated built-in & custom Linux/Docker/Nginx/Systemd operational command snippets, save or delete custom reusable snippets, or execute a snippet concurrently across selected hosts or role tags.",
+    inputSchema: {
+      action: external_exports.enum(["list", "save", "delete", "run"]).describe("Snippet operation."),
+      snippetId: external_exports.string().optional().describe("Snippet ID (required for 'delete' and 'run')."),
+      title: external_exports.string().optional().describe("Snippet title (required for 'save')."),
+      description: external_exports.string().optional().describe("Short description for 'save'."),
+      command: external_exports.string().optional().describe("Shell command string (required for 'save')."),
+      category: external_exports.enum(["system", "network", "docker", "logs", "custom"]).optional().describe("Category for 'save'."),
+      defaultTag: external_exports.string().optional().describe("Optional default role tag (e.g., web, db)."),
+      targets: external_exports.array(external_exports.string()).optional().describe("Target host IDs or tag:<role> selectors for 'run'."),
+      confirmMutating: external_exports.boolean().optional().describe("Required true after user approval if running a state-changing custom snippet.")
+    }
+  },
+  async (args) => {
+    const locale = inventory.getLocale();
+    if (args.action === "list") {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(snippetMgr.listSnippets(), null, 2)
+          }
+        ]
+      };
+    }
+    if (args.action === "save") {
+      if (!args.title || !args.command) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "`title` and `command` are required for `save`." }]
+        };
+      }
+      try {
+        const saved = snippetMgr.saveCustomSnippet({
+          id: args.snippetId,
+          title: args.title,
+          description: args.description,
+          command: args.command,
+          category: args.category,
+          defaultTag: args.defaultTag
+        });
+        return {
+          content: [
+            {
+              type: "text",
+              text: `\u{1F7E2} Saved snippet \`${saved.id}\` (**${saved.title}**, tier: \`${saved.safetyTier}\`).`
+            }
+          ]
+        };
+      } catch (err) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: `\u{1F534} ${err instanceof Error ? err.message : String(err)}` }]
+        };
+      }
+    }
+    if (args.action === "delete") {
+      if (!args.snippetId) {
+        return { isError: true, content: [{ type: "text", text: "`snippetId` is required." }] };
+      }
+      const ok = snippetMgr.deleteCustomSnippet(args.snippetId);
+      return {
+        content: [
+          {
+            type: "text",
+            text: ok ? `Deleted custom snippet \`${args.snippetId}\`.` : `Custom snippet \`${args.snippetId}\` was not found (built-in snippets cannot be deleted).`
+          }
+        ]
+      };
+    }
+    if (!args.snippetId) {
+      return { isError: true, content: [{ type: "text", text: "`snippetId` is required for `run`." }] };
+    }
+    const snip = snippetMgr.getSnippet(args.snippetId);
+    if (!snip) {
+      return { isError: true, content: [{ type: "text", text: `Snippet "${args.snippetId}" not found.` }] };
+    }
+    const hosts = inventory.resolveTargets({
+      targets: args.targets,
+      tag: !args.targets && snip.defaultTag ? snip.defaultTag : void 0
+    });
+    if (hosts.length === 0) {
+      return { isError: true, content: [{ type: "text", text: "No target hosts matched." }] };
+    }
+    const verdict = classifyCommand(snip.command, locale);
+    if (verdict.tier === "CRITICAL_BLOCKED") {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `\u{1F6D1} [Blocked] ${verdict.reason}` }]
+      };
+    }
+    if (verdict.tier === "MUTATING_CONFIRM") {
+      const writeCheck = checkWriteAllowed(hosts, locale);
+      if (!writeCheck.ok) {
+        return { isError: true, content: [{ type: "text", text: writeCheck.errorText }] };
+      }
+      if (!args.confirmMutating) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `\u26A0\uFE0F [Confirmation Required] Snippet **${snip.title}** executes mutating command \`${snip.command}\` on ${hosts.map((h2) => `\`${h2.id}\``).join(", ")}. Obtain user approval and re-call with \`confirmMutating: true\`.`
+            }
+          ]
+        };
+      }
+    }
+    const started = Date.now();
+    const results = await runAcrossHosts(
+      hosts,
+      6,
+      (h2) => execOnHost(h2, snip.command, { timeoutMs: 25e3 })
+    );
+    audit.record({
+      action: "snippet_run",
+      targets: hosts.map((h2) => h2.id),
+      detail: `Snippet "${snip.title}" (${snip.id})`,
+      safetyTier: verdict.tier,
+      status: "executed",
+      durationMs: Date.now() - started
+    });
+    const blocks = results.map(
+      (r2) => `#### \`${r2.hostId}\` \u2014 ${r2.ok ? "\u{1F7E2} OK" : `\u{1F534} Exit ${r2.exitCode}`} (${r2.durationMs}ms)
+\`\`\`
+${scrub(((r2.stdout || "") + (r2.stderr ? `
+${r2.stderr}` : "")).trim()) || "(no output)"}
+\`\`\``
+    );
+    return {
+      content: [
+        {
+          type: "text",
+          text: `### Snippet Result: **${snip.title}** (\`${snip.id}\`)
+
+${blocks.join("\n\n")}`
+        }
+      ]
+    };
+  }
+);
+server.registerTool(
+  "fleet_disk_cleanup",
+  {
+    title: "Analyze Reclaimable Disk Space & Run Safe Cleanup Wizard",
+    description: "Perform a 100% read-only scan of root disk/inode utilization, largest /var directories, and estimated reclaimable disk space across 4 safe categories (docker_unused, journal_logs, pkg_cache, rotated_logs), or execute whitelisted cleanup with exact MB freed measurement.",
+    inputSchema: {
+      action: external_exports.enum(["analyze", "clean"]).describe("'analyze' (read-only) or 'clean' (requires confirmMutating)."),
+      hostId: external_exports.string().describe("Target remote host ID."),
+      categories: external_exports.array(external_exports.enum(["docker_unused", "journal_logs", "pkg_cache", "rotated_logs"])).optional().describe("Categories to clean when action='clean' (docker volumes are never pruned)."),
+      confirmMutating: external_exports.boolean().optional().describe("Set true only after user explicitly approves cleaning the selected categories.")
+    }
+  },
+  async (args) => {
+    const locale = inventory.getLocale();
+    const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+    if (!host) {
+      return { isError: true, content: [{ type: "text", text: `Host "${args.hostId}" not found.` }] };
+    }
+    if (args.action === "analyze") {
+      const started2 = Date.now();
+      const rep = await analyzeHostDiskUsage(host);
+      audit.record({
+        action: "disk_cleanup",
+        targets: [host.id],
+        detail: `Disk analysis (est reclaimable: ${rep.totalEstimatedReclaimableMb} MB)`,
+        safetyTier: "SAFE_READ",
+        status: rep.ok ? "executed" : "failed",
+        durationMs: Date.now() - started2
+      });
+      if (!rep.ok) {
+        return { isError: true, content: [{ type: "text", text: `\u{1F534} ${scrub(rep.error ?? "Failed")}` }] };
+      }
+      const catLines = rep.categories.map(
+        (c) => `- **\`${c.id}\`** (${c.label}): **~${c.reclaimableMb} MB** \u2014 ${c.detail}`
+      );
+      const dirLines = rep.topVarDirs.map((d2) => `- \`${d2.path}\`: **${d2.sizeMb} MB**`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: [
+              `### Disk Space Analysis: \`${host.id}\``,
+              `- **Root Filesystem \`/\`**: **${rep.rootUsedGb} / ${rep.rootTotalGb} GB (${rep.rootPercent}%)** (${rep.rootAvailGb} GB free, Inodes: ${rep.inodePercent}%)`,
+              `- **Estimated Safely Reclaimable**: **~${rep.totalEstimatedReclaimableMb} MB**`,
+              "",
+              "#### Safe Cleanup Categories",
+              ...catLines,
+              "",
+              "#### Largest `/var` Directories",
+              ...dirLines.length > 0 ? dirLines : ["- *(unavailable)*"]
+            ].join("\n")
+          }
+        ]
+      };
+    }
+    const cats = args.categories ?? [];
+    if (cats.length === 0) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: "Provide at least one category in `categories` for `clean`." }]
+      };
+    }
+    const writeCheck = checkWriteAllowed([host], locale);
+    if (!writeCheck.ok) {
+      return { isError: true, content: [{ type: "text", text: writeCheck.errorText }] };
+    }
+    if (!args.confirmMutating) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `\u26A0\uFE0F [User Confirmation Required for Disk Cleanup]
+- Host: \`${host.id}\`
+- Categories: \`${cats.join(", ")}\` *(Docker volumes are strictly preserved)*
+
+Ask the user to confirm, then re-call with \`confirmMutating: true\`.`
+          }
+        ]
+      };
+    }
+    const started = Date.now();
+    const cleaned = await cleanHostDiskCategories(host, cats);
+    audit.record({
+      action: "disk_cleanup",
+      targets: [host.id],
+      detail: `Cleaned [${cleaned.categoriesCleaned.join(", ")}] -> freed ${cleaned.freedMb} MB`,
+      safetyTier: "MUTATING_CONFIRM",
+      status: cleaned.ok ? "executed" : "failed",
+      durationMs: Date.now() - started
+    });
+    return {
+      content: [
+        {
+          type: "text",
+          text: [
+            `### Disk Cleanup Complete on \`${host.id}\``,
+            `- **Categories Cleaned**: \`${cleaned.categoriesCleaned.join(", ")}\``,
+            `- **Measured Space Freed**: **${cleaned.freedMb} MB** (Used before: ${cleaned.beforeUsedMb} MB \u2192 after: ${cleaned.afterUsedMb} MB)`,
+            ...cleaned.logs.map(
+              (l) => `- \`${l.category}\`: ${l.ok ? "\u{1F7E2} OK" : "\u{1F534} Error"} ${l.output ? `\u2014 \`${scrub(l.output).split("\n")[0]}\`` : ""}`
+            )
+          ].join("\n")
+        }
+      ]
+    };
+  }
+);
+server.registerTool(
+  "fleet_ssl_radar",
+  {
+    title: "HTTPS / SSL Certificate Expiry Radar & Domain Discovery",
+    description: "Auto-discover hosted domains from remote Nginx/OpenResty/1Panel/Caddy server configs, manage monitored HTTPS endpoints, and probe HTTP status, latency, TLS certificate issuer, expiration date, and days remaining (<14d warning, <7d critical).",
+    inputSchema: {
+      action: external_exports.enum(["list", "add", "remove", "discover_from_host", "probe"]).describe("SSL Radar operation."),
+      domains: external_exports.array(external_exports.string()).optional().describe("Domain names or HTTPS URLs (for 'add', 'remove', or ad-hoc 'probe')."),
+      hostId: external_exports.string().optional().describe("Host ID to discover Nginx/Caddy domains from (for 'discover_from_host') or probe via."),
+      autoAddDiscovered: external_exports.boolean().optional().describe("Automatically add discovered domains to the persistent radar list (default true).")
+    }
+  },
+  async (args) => {
+    const hosts = inventory.listHosts();
+    const hostsMap = new Map(hosts.map((h2) => [h2.id, h2]));
+    if (args.action === "list") {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                endpoints: sslMgr.listEndpoints(),
+                latestResults: Object.fromEntries(sslResultsCache)
+              },
+              null,
+              2
+            )
+          }
+        ]
+      };
+    }
+    if (args.action === "add") {
+      if (!args.domains || args.domains.length === 0) {
+        return { isError: true, content: [{ type: "text", text: "`domains` array is required." }] };
+      }
+      const added = sslMgr.addEndpoints(
+        args.domains.map((d2) => ({
+          domainOrUrl: d2,
+          viaHostId: args.hostId,
+          source: "manual"
+        }))
+      );
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Added ${added.length} HTTPS endpoint(s): ${added.map((a) => `\`${a.id}\``).join(", ") || "none valid"}.`
+          }
+        ]
+      };
+    }
+    if (args.action === "remove") {
+      for (const d2 of args.domains ?? []) {
+        sslMgr.removeEndpoint(d2);
+      }
+      return { content: [{ type: "text", text: `Removed specified domain(s) from SSL Radar.` }] };
+    }
+    if (args.action === "discover_from_host") {
+      const targetHosts = args.hostId ? hosts.filter((h2) => h2.id === args.hostId) : hosts.slice(0, 8);
+      if (targetHosts.length === 0) {
+        return { isError: true, content: [{ type: "text", text: "No matching host found." }] };
+      }
+      const lines = ["### Discovered Web Domains"];
+      for (const h2 of targetHosts) {
+        const disc = await discoverDomainsFromHost(h2);
+        if (!disc.ok) {
+          lines.push(`- \`${h2.id}\`: \u{1F534} ${scrub(disc.error ?? "Failed")}`);
+          continue;
+        }
+        if (args.autoAddDiscovered !== false && disc.domains.length > 0) {
+          sslMgr.addEndpoints(
+            disc.domains.map((dom) => ({
+              domainOrUrl: dom,
+              viaHostId: h2.id,
+              source: "discovered"
+            }))
+          );
+        }
+        lines.push(
+          `- \`${h2.id}\`: ${disc.domains.length > 0 ? disc.domains.map((d2) => `\`${d2}\``).join(", ") : "*(no FQDNs found in Nginx/Caddy configs)*"}`
+        );
+      }
+      audit.record({
+        action: "ssl_radar",
+        targets: targetHosts.map((h2) => h2.id),
+        detail: "Auto-discovered web server domains",
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+      return { content: [{ type: "text", text: lines.join("\n") }] };
+    }
+    const viaOverride = args.hostId ? hostsMap.get(args.hostId) : void 0;
+    const fallbackHost = viaOverride ?? hosts[0];
+    const targetsToProbe = [];
+    if (args.domains && args.domains.length > 0) {
+      for (const raw of args.domains) {
+        const parsed = normalizeDomainInput(raw);
+        if (parsed) {
+          targetsToProbe.push({ ...parsed, viaHost: viaOverride });
+        }
+      }
+    } else {
+      for (const ep of sslMgr.listEndpoints()) {
+        targetsToProbe.push({
+          domain: ep.domain,
+          port: ep.port,
+          path: ep.path,
+          viaHost: viaOverride ?? (ep.viaHostId ? hostsMap.get(ep.viaHostId) : void 0)
+        });
+      }
+    }
+    if (targetsToProbe.length === 0) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: "No domains configured yet. Pass `domains: ['example.com']` or run `action: 'discover_from_host'` first."
+          }
+        ]
+      };
+    }
+    const results = [];
+    for (const item of targetsToProbe) {
+      const r2 = await probeSslEndpoint(
+        { domain: item.domain, port: item.port, path: item.path },
+        { viaHost: item.viaHost, fallbackHost }
+      );
+      sslResultsCache.set(r2.id, r2);
+      results.push(r2);
+    }
+    audit.record({
+      action: "ssl_radar",
+      targets: results.map((r2) => r2.domain),
+      detail: `Probed ${results.length} HTTPS/SSL endpoint(s)`,
+      safetyTier: "SAFE_READ",
+      status: "executed"
+    });
+    const rows = results.map((r2) => {
+      const badge = r2.level === "healthy" ? "\u{1F7E2} Healthy" : r2.level === "warning" ? "\u{1F7E1} Expiring (<14d)" : r2.level === "critical" ? "\u{1F534} Critical (<7d)" : "\u{1F534} Error";
+      return `| \`${r2.domain}:${r2.port}\` | ${badge} | ${r2.httpStatus ?? "-"} | ${r2.latencyMs}ms | **${r2.daysRemaining !== null ? `${r2.daysRemaining}d` : "-"}** | ${r2.validTo ? r2.validTo.slice(0, 10) : "-"} | ${r2.issuer ? r2.issuer.replace(/\|/g, "/") : r2.error ?? "-"} |`;
+    });
+    return {
+      content: [
+        {
+          type: "text",
+          text: [
+            "### HTTPS / SSL Certificate Expiry Radar",
+            "",
+            "| Endpoint | Status | HTTP | Latency | Days Left | Valid Until | Issuer / Note |",
+            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+            ...rows
+          ].join("\n")
+        }
+      ]
+    };
+  }
+);
+server.registerTool(
+  "fleet_container_service_action",
+  {
+    title: "Fetch Container / Service Logs or Guarded Lifecycle Control",
+    description: "Read recent timestamped Docker/Podman container or systemd/OpenRC service logs (with automatic secret redaction), or perform guarded start / stop / restart / reload lifecycle actions (requires confirmMutating: true; blocks stopping sshd).",
+    inputSchema: {
+      action: external_exports.enum(["logs", "restart", "start", "stop", "reload"]).describe("'logs' (read-only) or lifecycle operation."),
+      hostId: external_exports.string().describe("Target remote host ID."),
+      targetType: external_exports.enum(["container", "service"]).describe("Target unit type."),
+      targetName: external_exports.string().describe("Container name or service unit name (e.g., nginx, postiz)."),
+      tailLines: external_exports.number().int().min(20).max(500).optional().describe("Number of log lines to fetch for 'logs' (default 120)."),
+      confirmMutating: external_exports.boolean().optional().describe("Required true after explicit user confirmation for start/stop/restart/reload.")
+    }
+  },
+  async (args) => {
+    const locale = inventory.getLocale();
+    const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+    if (!host) {
+      return { isError: true, content: [{ type: "text", text: `Host "${args.hostId}" not found.` }] };
+    }
+    if (args.action === "logs") {
+      const logRes = await fetchTargetLogs(
+        host,
+        args.targetType,
+        args.targetName,
+        args.tailLines ?? 120,
+        inventory.getRedactSecrets()
+      );
+      audit.record({
+        action: "host_inspect",
+        targets: [host.id],
+        detail: `Read ${args.targetType} logs: ${args.targetName} (${logRes.tailLines} lines)`,
+        safetyTier: "SAFE_READ",
+        status: logRes.ok ? "executed" : "failed"
+      });
+      if (!logRes.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: `\u{1F534} ${scrub(logRes.error ?? "Failed to read logs")}` }]
+        };
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: `### Logs: \`${host.id}\` \xB7 ${args.targetType} \`${args.targetName}\` (last ${logRes.tailLines} lines)
+
+\`\`\`
+${logRes.logs || "(empty log output)"}
+\`\`\``
+          }
+        ]
+      };
+    }
+    if (args.targetType === "service" && args.action === "stop" && /^(ssh|sshd|networking|systemd-networkd|networkmanager)(\.service)?$/i.test(
+      args.targetName.trim()
+    )) {
+      audit.record({
+        action: "lifecycle_control",
+        targets: [host.id],
+        detail: `Blocked stop ${args.targetName}`,
+        safetyTier: "CRITICAL_BLOCKED",
+        status: "blocked",
+        reason: "Protected SSH/network access service"
+      });
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text: `\u{1F6D1} [Fleet Ops Guardrail Blocked] Refusing to stop critical remote access service \`${args.targetName}\`.`
+          }
+        ]
+      };
+    }
+    const writeCheck = checkWriteAllowed([host], locale);
+    if (!writeCheck.ok) {
+      return { isError: true, content: [{ type: "text", text: writeCheck.errorText }] };
+    }
+    if (!args.confirmMutating) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `\u26A0\uFE0F [User Confirmation Required]
+- Host: \`${host.id}\`
+- Action: **${args.action.toUpperCase()}** ${args.targetType} \`${args.targetName}\`
+
+Ask the user for confirmation, then re-call with \`confirmMutating: true\`.`
+          }
+        ]
+      };
+    }
+    const res = await controlTargetLifecycle(
+      host,
+      args.targetType,
+      args.targetName,
+      args.action
+    );
+    audit.record({
+      action: "lifecycle_control",
+      targets: [host.id],
+      detail: `${args.action} ${args.targetType} ${args.targetName}`,
+      safetyTier: "MUTATING_CONFIRM",
+      status: res.ok ? "executed" : "failed",
+      reason: res.error
+    });
+    if (!res.ok) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `\u{1F534} Failed to ${args.action} \`${args.targetName}\`: ${scrub(res.error ?? "")}` }]
+      };
+    }
+    return {
+      content: [
+        {
+          type: "text",
+          text: `\u{1F7E2} Executed **${args.action}** on ${args.targetType} \`${args.targetName}\` (\`${host.id}\`).
+${res.output ? `
+\`\`\`
+${res.output}
+\`\`\`` : ""}`
+        }
+      ]
+    };
+  }
+);
+server.registerTool(
+  "fleet_ssh_doctor",
+  {
+    title: "SSH Key Onboarding & Connection Failure Doctor",
+    description: "Inspect local ~/.ssh public keys and file permissions (never reads private keys), generate a dedicated non-passphrase Ed25519 keypair (~/.ssh/id_ed25519_fleetops) without overwriting existing keys, build copy-ready ssh-copy-id / ~/.ssh/config snippets, or diagnose verbose SSH connection failures for a host.",
+    inputSchema: {
+      action: external_exports.enum(["inspect_local", "generate_key", "diagnose_host"]).describe("SSH Doctor operation."),
+      hostId: external_exports.string().optional().describe("Host ID to diagnose when action='diagnose_host'."),
+      sampleHostname: external_exports.string().optional().describe("Optional server IP/hostname to generate copy-ready ssh-copy-id & ~/.ssh/config commands."),
+      sampleUser: external_exports.string().optional().describe("Optional SSH username (default root)."),
+      samplePort: external_exports.number().int().min(1).max(65535).optional().describe("Optional SSH port (default 22)."),
+      keyComment: external_exports.string().optional().describe("Optional key comment for 'generate_key'.")
+    }
+  },
+  async (args) => {
+    if (args.action === "inspect_local") {
+      const rep = await inspectLocalSshSetup(
+        args.sampleHostname ? {
+          hostname: args.sampleHostname,
+          user: args.sampleUser,
+          port: args.samplePort
+        } : void 0
+      );
+      return {
+        content: [{ type: "text", text: JSON.stringify(rep, null, 2) }]
+      };
+    }
+    if (args.action === "generate_key") {
+      const gen = await generateFleetOpsSshKey(args.keyComment);
+      audit.record({
+        action: "ssh_doctor",
+        targets: ["local"],
+        detail: `SSH key check/gen (${gen.keyName}, created=${gen.created})`,
+        safetyTier: "SAFE_READ",
+        status: gen.ok ? "executed" : "failed"
+      });
+      if (!gen.ok) {
+        return { isError: true, content: [{ type: "text", text: `\u{1F534} ${gen.error}` }] };
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: [
+              gen.created ? `\u{1F7E2} Created new Ed25519 SSH keypair at \`${gen.privateKeyPath}\`.` : `\u2139\uFE0F Existing Fleet Ops Ed25519 keypair preserved at \`${gen.privateKeyPath}\`.`,
+              `- **Public Key (\`${gen.publicKeyPath}\`)**:`,
+              `\`\`\`
+${gen.publicKeyText}
+\`\`\``
+            ].join("\n")
+          }
+        ]
+      };
+    }
+    if (!args.hostId) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: "`hostId` is required for `diagnose_host`." }]
+      };
+    }
+    const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+    if (!host) {
+      return { isError: true, content: [{ type: "text", text: `Host "${args.hostId}" not found.` }] };
+    }
+    const diag = await diagnoseHostSshConnection(host);
+    audit.record({
+      action: "ssh_doctor",
+      targets: [host.id],
+      detail: `Diagnosed SSH connection -> ${diag.category}`,
+      safetyTier: "SAFE_READ",
+      status: diag.ok ? "executed" : "failed"
+    });
+    return {
+      content: [
+        {
+          type: "text",
+          text: [
+            `### SSH Connection Diagnosis: \`${host.id}\` (\`${diag.hostname}:${diag.port}\`)`,
+            `- **Verdict**: ${diag.ok ? "\u{1F7E2} **Connected & Authenticated**" : `\u{1F534} **${diag.category}**`}`,
+            `- **Summary**: ${diag.summary}`,
+            ...diag.suggestedFixes.length > 0 ? ["", "#### Recommended Remediation", ...diag.suggestedFixes.map((f2) => `- ${f2}`)] : [],
+            "",
+            "#### Verbose Handshake Excerpt",
+            `\`\`\`
+${scrub(diag.diagnosticExcerpt)}
+\`\`\``
+          ].join("\n")
+        }
+      ]
+    };
+  }
+);
+server.registerTool(
+  "fleet_cron_manager",
+  {
+    title: "Inspect & Safely Manage Crontab Jobs and Systemd Timers",
+    description: "List user crontab jobs, /etc/crontab + /etc/cron.d/* system jobs, and active systemd timers with human-readable schedule translations, or preview/upsert/remove managed user crontab entries (# [fleetops:<idTag>]) with Unified Diff and automatic ~/.fleetops-crontab.bak backup.",
+    inputSchema: {
+      action: external_exports.enum(["list", "preview_upsert", "upsert", "remove"]).describe("Cron manager operation."),
+      hostId: external_exports.string().describe("Target remote host ID."),
+      idTag: external_exports.string().optional().describe("Managed job identifier (2-48 alphanumeric/hyphen/underscore chars, e.g. 'nightly-db-backup')."),
+      schedule: external_exports.string().optional().describe("5-field cron expression (e.g. '0 3 * * *') or @daily/@hourly macro."),
+      command: external_exports.string().optional().describe("Single-line cron command for 'preview_upsert' or 'upsert'."),
+      confirmMutating: external_exports.boolean().optional().describe("Required true after user confirms the Unified Diff for 'upsert' or 'remove'.")
+    }
+  },
+  async (args) => {
+    const locale = inventory.getLocale();
+    const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+    if (!host) {
+      return { isError: true, content: [{ type: "text", text: `Host "${args.hostId}" not found.` }] };
+    }
+    if (args.action === "list") {
+      const rep = await listHostCronAndTimers(host, locale);
+      audit.record({
+        action: "cron_manage",
+        targets: [host.id],
+        detail: `Listed cron & systemd timers (${rep.userCronJobs.length} user, ${rep.systemCronJobs.length} system, ${rep.systemdTimers.length} timers)`,
+        safetyTier: "SAFE_READ",
+        status: rep.ok ? "executed" : "failed"
+      });
+      if (!rep.ok) {
+        return { isError: true, content: [{ type: "text", text: `\u{1F534} ${scrub(rep.error ?? "Failed")}` }] };
+      }
+      const lines = [`### Scheduled Tasks & Timers on \`${host.id}\``];
+      lines.push(`
+#### User Crontab (${rep.userCronJobs.length})`);
+      if (rep.userCronJobs.length === 0) {
+        lines.push("*(No user crontab entries)*");
+      } else {
+        for (const j2 of rep.userCronJobs) {
+          lines.push(
+            `- \`${j2.schedule}\` (${j2.humanSchedule})${j2.managedTag ? ` **[tag: ${j2.managedTag}]**` : ""} \u2192 \`${scrub(j2.command)}\``
+          );
+        }
+      }
+      lines.push(`
+#### System Cron \`/etc/crontab\` & \`/etc/cron.d/*\` (${rep.systemCronJobs.length})`);
+      if (rep.systemCronJobs.length === 0) {
+        lines.push("*(No system cron entries)*");
+      } else {
+        for (const j2 of rep.systemCronJobs.slice(0, 25)) {
+          lines.push(
+            `- \`${j2.schedule}\` (${j2.humanSchedule}) as \`${j2.runAsUser ?? "root"}\` in \`${j2.sourceFile}\` \u2192 \`${scrub(j2.command)}\``
+          );
+        }
+      }
+      lines.push(`
+#### Active Systemd Timers (${rep.systemdTimers.length})`);
+      if (rep.systemdTimers.length === 0) {
+        lines.push("*(No systemd timers listed)*");
+      } else {
+        for (const tmr of rep.systemdTimers.slice(0, 20)) {
+          lines.push(`- \`${tmr.unit}\` \u2192 activates \`${tmr.activates}\` (Next: ${tmr.nextRun})`);
+        }
+      }
+      return { content: [{ type: "text", text: lines.join("\n") }] };
+    }
+    if (!args.idTag) {
+      return { isError: true, content: [{ type: "text", text: "`idTag` is required." }] };
+    }
+    if (args.action === "preview_upsert") {
+      if (!args.schedule || !args.command) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "`schedule` and `command` are required." }]
+        };
+      }
+      const prev = await mutateUserCronEntry(host, {
+        mode: "preview",
+        op: "upsert",
+        idTag: args.idTag,
+        schedule: args.schedule,
+        command: args.command
+      });
+      if (!prev.ok) {
+        return { isError: true, content: [{ type: "text", text: `\u{1F534} ${prev.error}` }] };
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: `### Crontab Diff Preview (\`${host.id}\`, schedule: ${prev.humanSchedule})
+
+\`\`\`diff
+${scrub(prev.diff ?? "")}
+\`\`\``
+          }
+        ]
+      };
+    }
+    const writeCheck = checkWriteAllowed([host], locale);
+    if (!writeCheck.ok) {
+      return { isError: true, content: [{ type: "text", text: writeCheck.errorText }] };
+    }
+    if (args.action === "upsert") {
+      if (!args.schedule || !args.command) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "`schedule` and `command` are required for `upsert`." }]
+        };
+      }
+      const prev = await mutateUserCronEntry(host, {
+        mode: args.confirmMutating ? "apply" : "preview",
+        op: "upsert",
+        idTag: args.idTag,
+        schedule: args.schedule,
+        command: args.command
+      });
+      if (!prev.ok) {
+        return { isError: true, content: [{ type: "text", text: `\u{1F534} ${prev.error}` }] };
+      }
+      if (!args.confirmMutating) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `\u26A0\uFE0F [User Confirmation Required for Crontab Update]
+- Host: \`${host.id}\`
+- Tag: \`${args.idTag}\`
+- Schedule: \`${args.schedule}\` (${prev.humanSchedule})
+
+\`\`\`diff
+${scrub(prev.diff ?? "")}
+\`\`\`
+
+Present this diff to the user and re-call with \`confirmMutating: true\` once approved.`
+            }
+          ]
+        };
+      }
+      audit.record({
+        action: "cron_manage",
+        targets: [host.id],
+        detail: `Upserted cron [${args.idTag}]: ${args.schedule} ${scrub(args.command)}`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: "executed"
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `\u{1F7E2} Updated managed cron job \`${args.idTag}\` on \`${host.id}\` (${prev.humanSchedule}; previous crontab backed up to \`~/.fleetops-crontab.bak\`).`
+          }
+        ]
+      };
+    }
+    const rem = await mutateUserCronEntry(host, {
+      mode: args.confirmMutating ? "apply" : "preview",
+      op: "remove",
+      idTag: args.idTag
+    });
+    if (!rem.ok) {
+      return { isError: true, content: [{ type: "text", text: `\u{1F534} ${rem.error}` }] };
+    }
+    if (!args.confirmMutating) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `\u26A0\uFE0F [User Confirmation Required to Remove Cron Job \`${args.idTag}\`]
+
+\`\`\`diff
+${scrub(rem.diff ?? "")}
+\`\`\`
+
+Re-call with \`confirmMutating: true\` after user approval.`
+          }
+        ]
+      };
+    }
+    audit.record({
+      action: "cron_manage",
+      targets: [host.id],
+      detail: `Removed managed cron [${args.idTag}]`,
+      safetyTier: "MUTATING_CONFIRM",
+      status: "executed"
+    });
+    return {
+      content: [
+        {
+          type: "text",
+          text: `\u{1F7E2} Removed managed cron job \`${args.idTag}\` from \`${host.id}\` (backup saved at \`~/.fleetops-crontab.bak\`).`
+        }
+      ]
+    };
+  }
+);
+server.registerTool(
+  "fleet_firewall_and_report",
+  {
+    title: "Inspect Host Firewall Rules & Export Fleet Health/Security Report",
+    description: "Parse active host firewall rules (ufw, firewalld, iptables, nftables) with automatic risk alerts on publicly exposed database/VNC/Docker ports, or generate a shareable Markdown/HTML Fleet Health & Security Report across all servers.",
+    inputSchema: {
+      action: external_exports.enum(["inspect_firewall", "export_report"]).describe("'inspect_firewall' for a single host or 'export_report' across the fleet."),
+      hostId: external_exports.string().optional().describe("Target host ID (required for 'inspect_firewall')."),
+      targets: external_exports.array(external_exports.string()).optional().describe("Optional host IDs or tag:<role> selectors for 'export_report'."),
+      format: external_exports.enum(["markdown", "html"]).optional().describe("Export report format (default 'markdown')."),
+      probeFresh: external_exports.boolean().optional().describe("Actively probe live telemetry and security baseline before generating report (default true).")
+    }
+  },
+  async (args) => {
+    if (args.action === "inspect_firewall") {
+      if (!args.hostId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "`hostId` is required for `inspect_firewall`." }]
+        };
+      }
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (!host) {
+        return { isError: true, content: [{ type: "text", text: `Host "${args.hostId}" not found.` }] };
+      }
+      const fw = await inspectHostFirewall(host);
+      audit.record({
+        action: "firewall_inspect",
+        targets: [host.id],
+        detail: `Firewall inspection (${fw.engine}, active=${fw.active}, risky=${fw.riskyRuleCount})`,
+        safetyTier: "SAFE_READ",
+        status: fw.ok ? "executed" : "failed"
+      });
+      if (!fw.ok) {
+        return { isError: true, content: [{ type: "text", text: `\u{1F534} ${scrub(fw.error ?? "Failed")}` }] };
+      }
+      const rows = fw.rules.map(
+        (r2) => `| ${r2.num ?? "-"} | \`${r2.target}\` | **${r2.action}** (${r2.direction}) | \`${r2.source}\` | ${r2.risky ? `\u{1F534} **RISK**: ${r2.riskReason}` : "\u{1F7E2} OK"} |`
+      );
+      return {
+        content: [
+          {
+            type: "text",
+            text: [
+              `### Host Firewall Inspection: \`${host.id}\``,
+              `- **Engine**: \`${fw.engine}\` \xB7 **Active**: **${fw.active ? "YES" : "NO"}** \xB7 **Default Incoming Policy**: \`${fw.defaultIncomingPolicy}\``,
+              `- **Wildcard Exposure Risks**: **${fw.riskyRuleCount}**`,
+              "",
+              "| # | Target / Port | Action | Source | Risk Assessment |",
+              "| :--- | :--- | :--- | :--- | :--- |",
+              ...rows.length > 0 ? rows : ["| - | *(no parsed rules)* | - | - | - |"]
+            ].join("\n")
+          }
+        ]
+      };
+    }
+    const hosts = inventory.resolveTargets({ targets: args.targets });
+    if (hosts.length === 0) {
+      return { isError: true, content: [{ type: "text", text: "No hosts matched for report export." }] };
+    }
+    let securityReports = [];
+    if (args.probeFresh !== false) {
+      const probed = await runAcrossHosts(
+        hosts,
+        6,
+        (h2) => probeHostTelemetry(h2, { timeoutMs: 1e4, connectTimeoutSec: 5 })
+      );
+      for (const p2 of probed) telemetryCache.set(p2.hostId, p2);
+      history.recordBatch(probed);
+      securityReports = await runAcrossHosts(hosts, 6, (h2) => runSecurityAuditOnHost(h2));
+    }
+    const format = args.format ?? "markdown";
+    const report = generateExportableFleetReport({
+      hosts,
+      telemetry: hosts.map((h2) => telemetryCache.get(h2.id)).filter((v2) => Boolean(v2)),
+      securityReports,
+      sslResults: Array.from(sslResultsCache.values()),
+      format,
+      locale: inventory.getLocale()
+    });
+    audit.record({
+      action: "report_export",
+      targets: hosts.map((h2) => h2.id),
+      detail: `Generated ${format} Fleet Health & Security Report (${hosts.length} hosts)`,
+      safetyTier: "SAFE_READ",
+      status: "executed"
+    });
+    return {
+      content: [
+        {
+          type: "text",
+          text: format === "markdown" ? report.content : `Generated HTML report (\`${report.filename}\`):
+
+\`\`\`html
+${report.content}
 \`\`\``
         }
       ]

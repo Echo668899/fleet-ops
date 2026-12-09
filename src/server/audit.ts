@@ -18,7 +18,16 @@ export interface AuditLogEntry {
     | "bg_job"
     | "host_inspect"
     | "security_audit"
-    | "policy_change";
+    | "policy_change"
+    | "file_explorer"
+    | "snippet_run"
+    | "disk_cleanup"
+    | "ssl_radar"
+    | "lifecycle_control"
+    | "ssh_doctor"
+    | "cron_manage"
+    | "firewall_inspect"
+    | "report_export";
   targets: string[];
   detail: string;
   safetyTier: SafetyTier;

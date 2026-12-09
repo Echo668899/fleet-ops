@@ -1,8 +1,8 @@
 {
   "name": "fleet-ops",
   "displayName": "Fleet Ops",
-  "version": "1.1.0",
-  "description": "Agentless multi-host Linux server management over OpenSSH and SFTP with tiered safety guardrails, audit logging, ops skills, and a live fleet status dashboard.",
+  "version": "1.2.0",
+  "description": "Agentless multi-host Linux server management over OpenSSH with visual SFTP diff editor, SSL expiry radar, disk cleanup wizard, container/service controls, safety guardrails, and a live fleet dashboard.",
   "author": {
     "name": "Echo668899",
     "url": "https://github.com/Echo668899"

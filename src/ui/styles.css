@@ -173,7 +173,117 @@ body {
 }
 
 .inspect-dialog:modal {
-  width: min(740px, calc(100vw - 24px));
+  width: min(860px, calc(100vw - 24px));
+}
+
+.ver-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--fo-surface-alt);
+  color: var(--fo-accent);
+  vertical-align: middle;
+}
+
+.tabs-wrap {
+  flex-wrap: wrap;
+}
+
+.panel-bar {
+  background: var(--fo-surface);
+  border: 1px solid var(--fo-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.field-grow {
+  flex: 1 1 220px;
+}
+
+.panel-bar-btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.editor-card {
+  background: var(--fo-surface);
+  border: 1px solid var(--fo-accent);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.editor-card[hidden],
+div[hidden],
+pre[hidden] {
+  display: none !important;
+}
+
+.editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.code-textarea {
+  width: 100%;
+  background: var(--fo-bg);
+  color: var(--fo-text);
+  border: 1px solid var(--fo-border);
+  border-radius: 8px;
+  padding: 9px 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.code-block {
+  margin: 0;
+  background: var(--fo-bg);
+  color: var(--fo-text);
+  border: 1px solid var(--fo-border);
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.logs-pre {
+  max-height: 52vh;
+}
+
+.link-row {
+  cursor: pointer;
+}
+
+.link-row:hover {
+  background: var(--fo-surface-alt);
+}
+
+a.btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
 }
 
 .inspect-content {

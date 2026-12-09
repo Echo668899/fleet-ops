@@ -1,5 +1,6 @@
+import { redactSecrets } from "../shared/redact.js";
 import type { FleetHost } from "./inventory.js";
-import { execOnHost } from "./ssh.js";
+import { execOnHost, shellQuote } from "./ssh.js";
 
 export interface ContainerItem {
   name: string;
@@ -8,6 +9,8 @@ export interface ContainerItem {
   ports: string;
   cpuPercent?: string;
   memUsage?: string;
+  composeProject?: string;
+  composeService?: string;
 }
 
 export interface ServiceItem {
@@ -36,6 +39,44 @@ export interface HostDeepInspection {
   listeningPorts: ListeningPortItem[];
 }
 
+export type LifecycleTargetType = "container" | "service";
+export type LifecycleOperation = "restart" | "start" | "stop" | "reload";
+
+export interface TargetLogsResult {
+  hostId: string;
+  targetType: LifecycleTargetType;
+  targetName: string;
+  ok: boolean;
+  tailLines: number;
+  hasRedactedSecrets: boolean;
+  logs: string;
+  error?: string;
+}
+
+export interface TargetLifecycleResult {
+  hostId: string;
+  targetType: LifecycleTargetType;
+  targetName: string;
+  operation: LifecycleOperation;
+  ok: boolean;
+  output: string;
+  error?: string;
+}
+
+const SAFE_UNIT_NAME_RE = /^[A-Za-z0-9_.@-]{1,128}$/;
+const PROTECTED_STOP_SERVICES = new Set([
+  "ssh",
+  "sshd",
+  "ssh.service",
+  "sshd.service",
+  "networking",
+  "networking.service",
+  "systemd-networkd",
+  "systemd-networkd.service",
+  "networkmanager",
+  "networkmanager.service"
+]);
+
 export const POSIX_DEEP_INSPECT_SCRIPT = `LC_ALL=C
 echo "===SECTION:RUNTIME==="
 RT="none"
@@ -48,7 +89,7 @@ echo "$RT"
 
 echo "===SECTION:CONTAINERS==="
 if [ "$RT" != "none" ]; then
-  $RT ps -a --format '{{.Names}}|{{.Image}}|{{.Status}}|{{.Ports}}' 2>/dev/null | head -n 40
+  $RT ps -a --format '{{.Names}}|{{.Image}}|{{.Status}}|{{.Ports}}|{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.service"}}' 2>/dev/null | head -n 40
 fi
 
 echo "===SECTION:CONTAINER_STATS==="
@@ -127,7 +168,7 @@ export async function inspectHostDeep(host: FleetHost): Promise<HostDeepInspecti
 
   const containers: ContainerItem[] = [];
   for (const row of sections.get("CONTAINERS") ?? []) {
-    const [name, image, status, ports] = row.split("|");
+    const [name, image, status, ports, composeProj, composeSvc] = row.split("|");
     if (!name) continue;
     const st = statsMap.get(name.trim());
     containers.push({
@@ -136,7 +177,9 @@ export async function inspectHostDeep(host: FleetHost): Promise<HostDeepInspecti
       status: (status ?? "").trim(),
       ports: (ports ?? "").trim(),
       cpuPercent: st?.cpu,
-      memUsage: st?.mem
+      memUsage: st?.mem,
+      composeProject: composeProj?.trim() || undefined,
+      composeService: composeSvc?.trim() || undefined
     });
   }
 
@@ -182,5 +225,178 @@ export async function inspectHostDeep(host: FleetHost): Promise<HostDeepInspecti
     initSystem,
     services,
     listeningPorts
+  };
+}
+
+/**
+ * G5: Fetches recent container or init-service logs for the in-panel live log viewer with automatic secret redaction.
+ */
+export async function fetchTargetLogs(
+  host: FleetHost,
+  targetType: LifecycleTargetType,
+  rawName: string,
+  tailLines = 120,
+  redact = true
+): Promise<TargetLogsResult> {
+  const targetName = rawName.trim();
+  if (!SAFE_UNIT_NAME_RE.test(targetName) || targetName.startsWith("-")) {
+    return {
+      hostId: host.id,
+      targetType,
+      targetName,
+      ok: false,
+      tailLines,
+      hasRedactedSecrets: false,
+      logs: "",
+      error: `Invalid ${targetType} identifier: "${targetName}"`
+    };
+  }
+
+  const lines = Math.max(20, Math.min(500, Math.floor(tailLines)));
+  const qName = shellQuote(targetName);
+
+  const script =
+    targetType === "container"
+      ? [
+          `LC_ALL=C`,
+          `if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then`,
+          `  docker logs --tail ${lines} --timestamps ${qName} 2>&1`,
+          `elif command -v podman >/dev/null 2>&1; then`,
+          `  podman logs --tail ${lines} --timestamps ${qName} 2>&1`,
+          `else`,
+          `  echo "No Docker or Podman runtime detected." >&2; exit 2`,
+          `fi`
+        ].join("\n")
+      : [
+          `LC_ALL=C`,
+          `if command -v journalctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then`,
+          `  journalctl -u ${qName} -n ${lines} --no-pager 2>&1`,
+          `elif [ -r /var/log/messages ]; then`,
+          `  grep -i -F ${qName} /var/log/messages | tail -n ${lines}`,
+          `elif command -v logread >/dev/null 2>&1; then`,
+          `  logread | grep -i -F ${qName} | tail -n ${lines}`,
+          `else`,
+          `  echo "No journalctl, /var/log/messages, or logread available." >&2; exit 2`,
+          `fi`
+        ].join("\n");
+
+  const res = await execOnHost(host, script, { timeoutMs: 15_000 });
+  const rawCombined = (res.stdout || res.stderr || "").trim();
+  const scrubbed = redactSecrets(rawCombined, true);
+
+  if (!res.ok) {
+    return {
+      hostId: host.id,
+      targetType,
+      targetName,
+      ok: false,
+      tailLines: lines,
+      hasRedactedSecrets: scrubbed.redactedCount > 0,
+      logs: redact ? scrubbed.text : rawCombined,
+      error: (res.stderr || `Failed to read logs (exit ${res.exitCode})`).trim()
+    };
+  }
+
+  return {
+    hostId: host.id,
+    targetType,
+    targetName,
+    ok: true,
+    tailLines: lines,
+    hasRedactedSecrets: scrubbed.redactedCount > 0,
+    logs: redact ? scrubbed.text : rawCombined
+  };
+}
+
+/**
+ * G5: Guarded start / stop / restart / reload lifecycle control for Docker/Podman containers and systemd/OpenRC services.
+ */
+export async function controlTargetLifecycle(
+  host: FleetHost,
+  targetType: LifecycleTargetType,
+  rawName: string,
+  operation: LifecycleOperation
+): Promise<TargetLifecycleResult> {
+  const targetName = rawName.trim();
+  if (!SAFE_UNIT_NAME_RE.test(targetName) || targetName.startsWith("-")) {
+    return {
+      hostId: host.id,
+      targetType,
+      targetName,
+      operation,
+      ok: false,
+      output: "",
+      error: `Invalid ${targetType} identifier: "${targetName}"`
+    };
+  }
+
+  if (
+    targetType === "service" &&
+    operation === "stop" &&
+    PROTECTED_STOP_SERVICES.has(targetName.toLowerCase())
+  ) {
+    return {
+      hostId: host.id,
+      targetType,
+      targetName,
+      operation,
+      ok: false,
+      output: "",
+      error: `Safety guardrail blocked stopping critical remote access service "${targetName}" to prevent SSH lockout.`
+    };
+  }
+
+  if (targetType === "container" && operation === "reload") {
+    return {
+      hostId: host.id,
+      targetType,
+      targetName,
+      operation,
+      ok: false,
+      output: "",
+      error: "Containers support start, stop, or restart."
+    };
+  }
+
+  const qName = shellQuote(targetName);
+  const plainSvc = targetName.replace(/\.service$/, "");
+  const qPlainSvc = shellQuote(plainSvc);
+
+  const script =
+    targetType === "container"
+      ? [
+          `LC_ALL=C`,
+          `if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then`,
+          `  docker ${operation} ${qName}`,
+          `elif command -v podman >/dev/null 2>&1; then`,
+          `  podman ${operation} ${qName}`,
+          `else`,
+          `  echo "No container runtime detected." >&2; exit 2`,
+          `fi`
+        ].join("\n")
+      : [
+          `LC_ALL=C`,
+          `if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then`,
+          `  systemctl ${operation} ${qName} && systemctl status ${qName} --no-pager -n 5 || true`,
+          `elif command -v rc-service >/dev/null 2>&1; then`,
+          `  rc-service ${qPlainSvc} ${operation}`,
+          `elif [ -x "/etc/init.d/${plainSvc}" ]; then`,
+          `  "/etc/init.d/${plainSvc}" ${operation}`,
+          `else`,
+          `  echo "Unsupported init system for service control." >&2; exit 2`,
+          `fi`
+        ].join("\n");
+
+  const res = await execOnHost(host, script, { timeoutMs: 30_000 });
+  const output = ((res.stdout || "") + (res.stderr ? `\n${res.stderr}` : "")).trim();
+
+  return {
+    hostId: host.id,
+    targetType,
+    targetName,
+    operation,
+    ok: res.ok,
+    output: redactSecrets(output, true).text,
+    error: res.ok ? undefined : (res.stderr || `Exit code ${res.exitCode}`).trim()
   };
 }
