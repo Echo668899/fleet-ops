@@ -412,7 +412,7 @@ export function generateSnippetFromDescription(
           `${dir} 内の ${sizeThresh.display} 以上のファイルを検索`
         ),
         category: "system",
-        command: `find ${qDir} -xdev -type f -size ${sizeThresh.findArg} -exec ls -lh {} + 2>/dev/null | awk '{print $5, $6, $7, $9}' | sort -hr | head -n ${count}`,
+        command: `find ${qDir} -xdev -type f -size ${sizeThresh.findArg} -print0 2>/dev/null | xargs -0 -r ls -lh 2>/dev/null | awk '{print $5, $6, $7, $9}' | sort -hr | head -n ${count}`,
         explanation: l10n(
           locale,
           `Scans ${dir} (single filesystem) for files exceeding ${sizeThresh.display}, sorted largest first.`,
@@ -453,7 +453,7 @@ export function generateSnippetFromDescription(
         `${dir} 内で最近変更されたファイル`
       ),
       category: "system",
-      command: `find ${sq(dir)} -maxdepth 3 -type f -mtime -2 -exec ls -lt {} + 2>/dev/null | head -n ${count}`,
+      command: `find ${sq(dir)} -maxdepth 3 -type f -mtime -2 -print0 2>/dev/null | xargs -0 -r ls -lt 2>/dev/null | head -n ${count}`,
       explanation: l10n(
         locale,
         `Finds files modified within the last 48 hours under ${dir}.`,

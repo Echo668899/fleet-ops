@@ -29218,6 +29218,8 @@ var SAFE_READ_BINARIES = /* @__PURE__ */ new Set([
   "sestatus",
   "aa-status",
   "rc-status",
+  "ifconfig",
+  "pg_isready",
   "true",
   "false",
   "test",
@@ -29632,6 +29634,54 @@ function isSegmentSafeRead(segment, locale) {
     )) {
       return { safe: true };
     }
+  }
+  if (bin === "crontab") {
+    if (args.length === 1 && args[0] === "-l") return { safe: true };
+    return {
+      safe: false,
+      reason: msg(locale, "crontab modifies scheduled jobs.", "crontab \u4F1A\u4FEE\u6539\u5B9A\u65F6\u4EFB\u52A1\u3002")
+    };
+  }
+  if (bin === "openssl") {
+    const sub = args[0];
+    const hasOut = args.includes("-out") || args.includes("-keyout");
+    if (!hasOut && (sub === "s_client" || sub === "x509" || sub === "version")) {
+      return { safe: true };
+    }
+  }
+  if (bin === "redis-cli") {
+    const nonFlags = args.filter((a) => !a.startsWith("-"));
+    const sub = (nonFlags[0] ?? "").toLowerCase();
+    if (sub === "ping" || sub === "info") return { safe: true };
+  }
+  if (bin === "firewall-cmd") {
+    if (args.every((a) => a === "--state" || a === "--list-all" || a === "--list-ports" || a === "--list-services")) {
+      return { safe: true };
+    }
+  }
+  if (bin === "iptables" || bin === "ip6tables") {
+    if (args.length >= 1 && (args[0] === "-S" || args[0] === "-L")) return { safe: true };
+  }
+  if (bin === "nft") {
+    if (args[0] === "list") return { safe: true };
+  }
+  if (bin === "xargs") {
+    let xi = 0;
+    while (xi < args.length) {
+      const a = args[xi];
+      if (a === "-n" || a === "-P" || a === "-L" || a === "-s" || a === "-I") {
+        xi += 2;
+        continue;
+      }
+      if (a.startsWith("-")) {
+        xi += 1;
+        continue;
+      }
+      break;
+    }
+    const innerTokens = args.slice(xi);
+    if (innerTokens.length === 0) return { safe: true };
+    return isSegmentSafeRead(innerTokens.join(" "), locale);
   }
   return {
     safe: false,
@@ -33329,7 +33379,7 @@ function generateSnippetFromDescription(rawPrompt, locale = "en") {
           `${dir} \u5185\u306E ${sizeThresh.display} \u4EE5\u4E0A\u306E\u30D5\u30A1\u30A4\u30EB\u3092\u691C\u7D22`
         ),
         category: "system",
-        command: `find ${qDir} -xdev -type f -size ${sizeThresh.findArg} -exec ls -lh {} + 2>/dev/null | awk '{print $5, $6, $7, $9}' | sort -hr | head -n ${count}`,
+        command: `find ${qDir} -xdev -type f -size ${sizeThresh.findArg} -print0 2>/dev/null | xargs -0 -r ls -lh 2>/dev/null | awk '{print $5, $6, $7, $9}' | sort -hr | head -n ${count}`,
         explanation: l10n(
           locale,
           `Scans ${dir} (single filesystem) for files exceeding ${sizeThresh.display}, sorted largest first.`,
@@ -33368,7 +33418,7 @@ function generateSnippetFromDescription(rawPrompt, locale = "en") {
         `${dir} \u5185\u3067\u6700\u8FD1\u5909\u66F4\u3055\u308C\u305F\u30D5\u30A1\u30A4\u30EB`
       ),
       category: "system",
-      command: `find ${sq(dir)} -maxdepth 3 -type f -mtime -2 -exec ls -lt {} + 2>/dev/null | head -n ${count}`,
+      command: `find ${sq(dir)} -maxdepth 3 -type f -mtime -2 -print0 2>/dev/null | xargs -0 -r ls -lt 2>/dev/null | head -n ${count}`,
       explanation: l10n(
         locale,
         `Finds files modified within the last 48 hours under ${dir}.`,

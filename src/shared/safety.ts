@@ -221,6 +221,8 @@ const SAFE_READ_BINARIES = new Set([
   "sestatus",
   "aa-status",
   "rc-status",
+  "ifconfig",
+  "pg_isready",
   "true",
   "false",
   "test",
@@ -723,6 +725,62 @@ function isSegmentSafeRead(
     ) {
       return { safe: true };
     }
+  }
+
+  if (bin === "crontab") {
+    if (args.length === 1 && args[0] === "-l") return { safe: true };
+    return {
+      safe: false,
+      reason: msg(locale, "crontab modifies scheduled jobs.", "crontab 会修改定时任务。")
+    };
+  }
+
+  if (bin === "openssl") {
+    const sub = args[0];
+    const hasOut = args.includes("-out") || args.includes("-keyout");
+    if (!hasOut && (sub === "s_client" || sub === "x509" || sub === "version")) {
+      return { safe: true };
+    }
+  }
+
+  if (bin === "redis-cli") {
+    const nonFlags = args.filter((a) => !a.startsWith("-"));
+    const sub = (nonFlags[0] ?? "").toLowerCase();
+    if (sub === "ping" || sub === "info") return { safe: true };
+  }
+
+  if (bin === "firewall-cmd") {
+    if (args.every((a) => a === "--state" || a === "--list-all" || a === "--list-ports" || a === "--list-services")) {
+      return { safe: true };
+    }
+  }
+
+  if (bin === "iptables" || bin === "ip6tables") {
+    if (args.length >= 1 && (args[0] === "-S" || args[0] === "-L")) return { safe: true };
+  }
+
+  if (bin === "nft") {
+    if (args[0] === "list") return { safe: true };
+  }
+
+  if (bin === "xargs") {
+    // Recursively verify the target command executed by xargs
+    let xi = 0;
+    while (xi < args.length) {
+      const a = args[xi];
+      if (a === "-n" || a === "-P" || a === "-L" || a === "-s" || a === "-I") {
+        xi += 2;
+        continue;
+      }
+      if (a.startsWith("-")) {
+        xi += 1;
+        continue;
+      }
+      break;
+    }
+    const innerTokens = args.slice(xi);
+    if (innerTokens.length === 0) return { safe: true }; // defaults to echo
+    return isSegmentSafeRead(innerTokens.join(" "), locale);
   }
 
   return {
