@@ -29263,6 +29263,10 @@ function splitShellSegments(command) {
         continue;
       }
       if (ch === "|" || ch === "&") {
+        if (ch === "&" && command[i + 1] !== "&" && (command[i - 1] === ">" || command[i - 1] === "<" || command[i + 1] === ">")) {
+          current += ch;
+          continue;
+        }
         if (command[i + 1] === ch) {
           i++;
         }
@@ -29311,6 +29315,7 @@ function hasUnquotedRedirectionOrSubshell(segment) {
       const rest = segment.slice(i);
       if (/^>&[12]\b/.test(rest)) continue;
       if (/^>+\s*\/dev\/null(\s|$)/.test(rest)) continue;
+      if (segment[i - 1] === "&" && /^>\s*\/dev\/null(\s|$)/.test(rest)) continue;
       hasRedirection = true;
     }
   }
@@ -29606,6 +29611,18 @@ function isSegmentSafeRead(segment, locale) {
       safe: false,
       reason: msg(locale, "nginx command may reload or stop the server.", "nginx \u547D\u4EE4\u53EF\u80FD\u91CD\u8F7D\u6216\u505C\u6B62\u670D\u52A1\u3002")
     };
+  }
+  if (bin === "ufw") {
+    const sub = args.find((a) => !a.startsWith("-"));
+    if (sub === "status" || sub === "version") return { safe: true };
+    return {
+      safe: false,
+      reason: msg(locale, "ufw command modifies firewall rules.", "ufw \u547D\u4EE4\u4F1A\u4FEE\u6539\u9632\u706B\u5899\u89C4\u5219\u3002")
+    };
+  }
+  if (bin === "fail2ban-client") {
+    const sub = args.find((a) => !a.startsWith("-"));
+    if (sub === "status" || sub === "version" || sub === "ping") return { safe: true };
   }
   if (bin === "git") {
     const nonFlags = args.filter((a) => !a.startsWith("-"));
@@ -30831,9 +30848,10 @@ var InventoryManager = class {
         const ordered = [];
         const seen = /* @__PURE__ */ new Set();
         for (const item of normalized) {
+          const hasExactIdMatch = !item.startsWith("tag:") && !item.startsWith("group:") && filtered.some((h2) => h2.id === item);
           for (const h2 of filtered) {
             if (seen.has(h2.id)) continue;
-            const matches = h2.id === item || h2.hostname === item || item.startsWith("tag:") && h2.tags.includes(item.slice(4).toLowerCase()) || item.startsWith("group:") && h2.group.toLowerCase() === item.slice(6).toLowerCase();
+            const matches = item.startsWith("tag:") ? h2.tags.includes(item.slice(4).toLowerCase()) : item.startsWith("group:") ? h2.group.toLowerCase() === item.slice(6).toLowerCase() : hasExactIdMatch ? h2.id === item : h2.hostname === item;
             if (matches) {
               seen.add(h2.id);
               ordered.push(h2);

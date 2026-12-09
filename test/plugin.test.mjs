@@ -27,7 +27,10 @@ test("PreToolUse safety hook gates fleet_exec, fleet_atomic_deploy, fleet_bg_job
     runHookStdin({
       toolCall: {
         name: "fleet-ops_fleet-ops_fleet_exec",
-        args: { targets: ["web-01"], command: "df -Pk && systemctl status nginx" }
+        args: {
+          targets: ["web-01"],
+          command: "docker logs --tail 10 app 2>&1 && ufw status && fail2ban-client status"
+        }
       }
     }).decision,
     "allow"
@@ -106,6 +109,10 @@ test("End-to-end F1-F10 MCP Server suite: redaction, tunnels, diff, atomic deplo
     mockSshConfig,
     [
       "Host web-ubuntu-01",
+      "  HostName 10.10.1.11",
+      "  User ubuntu",
+      "",
+      "Host 10.10.1.11",
       "  HostName 10.10.1.11",
       "  User ubuntu",
       "",
@@ -324,7 +331,14 @@ if (args.includes("-N") && lIdx >= 0) {
       assert.ok(names.includes(expected), `Missing tool ${expected}`);
     }
 
-    // F1: Automatic Secret Redaction on command stdout
+    // F1: Automatic Secret Redaction on command stdout + exact ID resolution (should run on 10.10.1.11 once, not also web-ubuntu-01)
+    const exactIdRes = await client.callTool({
+      name: "fleet_exec",
+      arguments: { targets: ["10.10.1.11"], command: "docker logs --tail 5 api 2>&1" }
+    });
+    assert.ok(!exactIdRes.isError);
+    assert.ok(!exactIdRes.content[0].text.includes("#### `web-ubuntu-01`"), "Exact ID match should not duplicate shared-IP alias");
+
     const envRes = await client.callTool({
       name: "fleet_exec",
       arguments: { targets: ["web-ubuntu-01"], command: "cat /app/.env" }

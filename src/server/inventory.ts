@@ -425,13 +425,19 @@ export class InventoryManager {
         const ordered: FleetHost[] = [];
         const seen = new Set<string>();
         for (const item of normalized) {
+          const hasExactIdMatch =
+            !item.startsWith("tag:") &&
+            !item.startsWith("group:") &&
+            filtered.some((h) => h.id === item);
           for (const h of filtered) {
             if (seen.has(h.id)) continue;
-            const matches =
-              h.id === item ||
-              h.hostname === item ||
-              (item.startsWith("tag:") && h.tags.includes(item.slice(4).toLowerCase())) ||
-              (item.startsWith("group:") && h.group.toLowerCase() === item.slice(6).toLowerCase());
+            const matches = item.startsWith("tag:")
+              ? h.tags.includes(item.slice(4).toLowerCase())
+              : item.startsWith("group:")
+                ? h.group.toLowerCase() === item.slice(6).toLowerCase()
+                : hasExactIdMatch
+                  ? h.id === item
+                  : h.hostname === item;
             if (matches) {
               seen.add(h.id);
               ordered.push(h);

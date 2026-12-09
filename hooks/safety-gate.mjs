@@ -252,6 +252,10 @@ function splitShellSegments(command) {
         continue;
       }
       if (ch === "|" || ch === "&") {
+        if (ch === "&" && command[i + 1] !== "&" && (command[i - 1] === ">" || command[i - 1] === "<" || command[i + 1] === ">")) {
+          current += ch;
+          continue;
+        }
         if (command[i + 1] === ch) {
           i++;
         }
@@ -300,6 +304,7 @@ function hasUnquotedRedirectionOrSubshell(segment) {
       const rest = segment.slice(i);
       if (/^>&[12]\b/.test(rest)) continue;
       if (/^>+\s*\/dev\/null(\s|$)/.test(rest)) continue;
+      if (segment[i - 1] === "&" && /^>\s*\/dev\/null(\s|$)/.test(rest)) continue;
       hasRedirection = true;
     }
   }
@@ -595,6 +600,18 @@ function isSegmentSafeRead(segment, locale) {
       safe: false,
       reason: msg(locale, "nginx command may reload or stop the server.", "nginx \u547D\u4EE4\u53EF\u80FD\u91CD\u8F7D\u6216\u505C\u6B62\u670D\u52A1\u3002")
     };
+  }
+  if (bin === "ufw") {
+    const sub = args.find((a) => !a.startsWith("-"));
+    if (sub === "status" || sub === "version") return { safe: true };
+    return {
+      safe: false,
+      reason: msg(locale, "ufw command modifies firewall rules.", "ufw \u547D\u4EE4\u4F1A\u4FEE\u6539\u9632\u706B\u5899\u89C4\u5219\u3002")
+    };
+  }
+  if (bin === "fail2ban-client") {
+    const sub = args.find((a) => !a.startsWith("-"));
+    if (sub === "status" || sub === "version" || sub === "ping") return { safe: true };
   }
   if (bin === "git") {
     const nonFlags = args.filter((a) => !a.startsWith("-"));

@@ -277,6 +277,15 @@ export function splitShellSegments(command: string): string[] {
         continue;
       }
       if (ch === "|" || ch === "&") {
+        // Do not split on file-descriptor duplication like `2>&1`, `>&2`, `<&0`, or `&>/dev/null`
+        if (
+          ch === "&" &&
+          command[i + 1] !== "&" &&
+          (command[i - 1] === ">" || command[i - 1] === "<" || command[i + 1] === ">")
+        ) {
+          current += ch;
+          continue;
+        }
         if (command[i + 1] === ch) {
           i++;
         }
@@ -330,6 +339,7 @@ function hasUnquotedRedirectionOrSubshell(segment: string): {
       const rest = segment.slice(i);
       if (/^>&[12]\b/.test(rest)) continue;
       if (/^>+\s*\/dev\/null(\s|$)/.test(rest)) continue;
+      if (segment[i - 1] === "&" && /^>\s*\/dev\/null(\s|$)/.test(rest)) continue;
       hasRedirection = true;
     }
   }
@@ -687,6 +697,20 @@ function isSegmentSafeRead(
       safe: false,
       reason: msg(locale, "nginx command may reload or stop the server.", "nginx 命令可能重载或停止服务。")
     };
+  }
+
+  if (bin === "ufw") {
+    const sub = args.find((a) => !a.startsWith("-"));
+    if (sub === "status" || sub === "version") return { safe: true };
+    return {
+      safe: false,
+      reason: msg(locale, "ufw command modifies firewall rules.", "ufw 命令会修改防火墙规则。")
+    };
+  }
+
+  if (bin === "fail2ban-client") {
+    const sub = args.find((a) => !a.startsWith("-"));
+    if (sub === "status" || sub === "version" || sub === "ping") return { safe: true };
   }
 
   if (bin === "git") {
