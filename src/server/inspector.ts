@@ -59,8 +59,8 @@ fi
 echo "===SECTION:SERVICES==="
 if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
   echo "INIT=systemd"
-  systemctl list-units --type=service --state=failed --no-legend --no-pager 2>/dev/null | sed 's/^[* ]*//' | awk '{name=$1; act=$3; subst=$4; desc=""; for(i=5;i<=NF;i++) desc=desc (i==5?"":" ") $i; print name "|" act "|" subst "|" desc "|1"}' | head -n 20
-  systemctl list-units --type=service --state=running --no-legend --no-pager 2>/dev/null | sed 's/^[* ]*//' | awk '{name=$1; act=$3; subst=$4; desc=""; for(i=5;i<=NF;i++) desc=desc (i==5?"":" ") $i; print name "|" act "|" subst "|" desc "|0"}' | head -n 25
+  systemctl list-units --plain --type=service --state=failed --no-legend --no-pager 2>/dev/null | awk '{name=$1; act=$3; subst=$4; desc=""; for(i=5;i<=NF;i++) desc=desc (i==5?"":" ") $i; print name "|" act "|" subst "|" desc "|1"}' | head -n 20
+  systemctl list-units --plain --type=service --state=running --no-legend --no-pager 2>/dev/null | awk '{name=$1; act=$3; subst=$4; desc=""; for(i=5;i<=NF;i++) desc=desc (i==5?"":" ") $i; print name "|" act "|" subst "|" desc "|0"}' | head -n 25
 elif command -v rc-status >/dev/null 2>&1; then
   echo "INIT=openrc"
   rc-status -a 2>/dev/null | awk '/\\[/{gsub(/\\[|\\]/,""); svc=$1; st=$NF; fail=(st=="crashed"||st=="stopped"?(st=="crashed"?1:0):0); print svc "|" st "|" st "|OpenRC service|" fail}' | head -n 30
