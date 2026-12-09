@@ -25,10 +25,11 @@
    - **宿主层 `PreToolUse` 安全钩子（`hooks.json`）**：即使模型尝试通过终端裸调 `ssh`/`scp`，宿主钩子也会在执行前进行拦截或弹窗确认。
    - **全量审计日志**：所有探针、命令、文件传输与拦截记录均写入 `${PLUGIN_DATA}/audit.jsonl`。
 
-4. **交互式多语言仪表盘（MCP App）+ 排障 Skills + 专属子智能体**
-   - **多语言可视化仪表盘（默认英文 `English`，顶栏一键切换 `简体中文` / `日本語`）**：支持在对话内嵌、右侧辅助栏（`+` -> **Fleet Ops**）或左侧全局栏打开，直观展示 CPU / 内存 / 磁盘进度条、只读开关、主机增删改及审计记录。
-   - **内置排障技能**：`fleet-health-audit`（多机健康巡检）、`service-troubleshooter`（服务与容器排障）、`log-forensics`（跨节点日志取证）。
-   - **内置子智能体**：`fleet-operator`（并行多机深度巡检，不占用主对话上下文）。
+4. **交互式多语言仪表盘（MCP App）+ 隧道 + 容器洞察 + 安全体检**
+   - **多语言可视化仪表盘（默认英文 `English`，顶栏一键切换 `简体中文` / `日本語`）**：内置 CPU/内存 **SVG 历史趋势折线微图（Sparkline）**、**SSH 端口转发隧道管理器**（安全绑定 `127.0.0.1`）、**主机详情抽屉**（Docker/Podman 容器实时资源、系统服务、监听端口、一键 **0–100 分 Linux 安全基线体检**）以及 **敏感凭据自动脱敏开关**。
+   - **高级运维工具**：OpenSSH `ControlMaster` 多路复用加速、防失控熔断器、跨机配置漂移对比（`fleet_diff`）、写入前 `diff -u` 变更预览与一键 `.fleetops.bak` 回滚、事务式金丝雀配置热更新（`fleet_atomic_deploy`）以及 `tmux`/`nohup` 远端后台长任务托管（`fleet_bg_job`）。
+   - **内置排障技能**：`fleet-health-audit`、`service-troubleshooter`、`log-forensics`、`security-hardening`。
+   - **内置子智能体**：`fleet-operator`。
 
 ---
 

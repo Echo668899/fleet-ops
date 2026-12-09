@@ -18,15 +18,39 @@ export interface UiDictionary {
   roShieldTiered: string;
   roShieldLocked: string;
   roSwitchTitle: string;
+  redactOnLabel: string;
+  redactOffLabel: string;
+  redactSwitchTitle: string;
   addHostBtn: string;
   probeAllBtn: string;
   probingBtn: string;
   statTotal: string;
   statOnlineOffline: string;
   statReadOnly: string;
+  statTunnels: string;
   statAudit: string;
   tabHosts: string;
+  tabTunnels: string;
   tabAudit: string;
+  btnInspect: string;
+  tunnelHostLabel: string;
+  tunnelLocalPort: string;
+  tunnelRemoteHost: string;
+  tunnelRemotePort: string;
+  tunnelLabel: string;
+  tunnelCreateBtn: string;
+  tunnelCloseBtn: string;
+  emptyTunnels: string;
+  inspectTitle: (id: string) => string;
+  inspectLoading: string;
+  inspectTabContainers: string;
+  inspectTabServices: string;
+  inspectTabPorts: string;
+  inspectTabSecurity: string;
+  inspectRunSecurityBtn: string;
+  inspectScoreLabel: string;
+  btnAiContainerLogs: string;
+  promptContainerLogs: (hostId: string, container: string) => string;
   tagAll: string;
   searchPlaceholder: string;
   selectedCount: (n: number) => string;
@@ -101,15 +125,40 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     roShieldTiered: "🔓 Tiered Guardrails",
     roShieldLocked: "🔒 Global Read-Only",
     roSwitchTitle: "When enabled, blocks all write operations and state-changing commands across every host",
+    redactOnLabel: "🛡️ Redact ON",
+    redactOffLabel: "🛡️ Redact OFF",
+    redactSwitchTitle: "Automatically masks API keys, tokens, private keys, and passwords before sending output to AI",
     addHostBtn: "+ Add Host",
     probeAllBtn: "⚡ Probe Fleet",
     probingBtn: "⏳ Probing...",
     statTotal: "Managed Hosts",
     statOnlineOffline: "Online / Offline",
     statReadOnly: "Read-Only Nodes",
+    statTunnels: "Active Tunnels",
     statAudit: "Audit Entries",
     tabHosts: "Server Fleet",
+    tabTunnels: "SSH Tunnels",
     tabAudit: "Safety Audit Log",
+    btnInspect: "🔎 Inspect",
+    tunnelHostLabel: "Target Host",
+    tunnelLocalPort: "Local Port (127.0.0.1)",
+    tunnelRemoteHost: "Remote Bind Host",
+    tunnelRemotePort: "Remote Port",
+    tunnelLabel: "Label",
+    tunnelCreateBtn: "+ Open Tunnel",
+    tunnelCloseBtn: "Close",
+    emptyTunnels: "No active SSH port-forwarding tunnels. Forward internal remote databases or dashboards safely to 127.0.0.1 above.",
+    inspectTitle: (id) => `Host Deep Inspector: ${id}`,
+    inspectLoading: "Querying live containers, services, and sockets over SSH...",
+    inspectTabContainers: "🐳 Containers",
+    inspectTabServices: "⚙️ Services",
+    inspectTabPorts: "🔌 Ports",
+    inspectTabSecurity: "🛡️ Security Baseline",
+    inspectRunSecurityBtn: "🛡️ Run Read-Only Security Scan",
+    inspectScoreLabel: "Security Score",
+    btnAiContainerLogs: "AI Logs",
+    promptContainerLogs: (hostId, container) =>
+      `Please inspect recent logs and container state for container "${container}" on remote Linux host ${hostId} and diagnose any warnings or errors.`,
     tagAll: "All",
     searchPlaceholder: "Search host ID, IP, OS, tag...",
     selectedCount: (n) => `${n} host${n === 1 ? "" : "s"} selected`,
@@ -187,15 +236,40 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     roShieldTiered: "🔓 分级护栏",
     roShieldLocked: "🔒 全局只读已锁定",
     roSwitchTitle: "开启后将拦截所有远程主机上的写操作与状态变更命令",
+    redactOnLabel: "🛡️ 凭据脱敏开启",
+    redactOffLabel: "🛡️ 凭据脱敏关闭",
+    redactSwitchTitle: "在命令与文件输出进入大模型上下文前自动掩码 API Key、私钥与数据库密码",
     addHostBtn: "+ 添加主机",
     probeAllBtn: "⚡ 并发巡检",
     probingBtn: "⏳ 巡检中...",
     statTotal: "纳管主机",
     statOnlineOffline: "在线 / 离线",
     statReadOnly: "只读保护节点",
+    statTunnels: "活跃 SSH 隧道",
     statAudit: "安全审计记录",
     tabHosts: "服务器集群",
+    tabTunnels: "SSH 端口隧道",
     tabAudit: "安全审计日志",
+    btnInspect: "🔎 详情",
+    tunnelHostLabel: "目标主机",
+    tunnelLocalPort: "本机端口 (127.0.0.1)",
+    tunnelRemoteHost: "远端目标地址",
+    tunnelRemotePort: "远端端口",
+    tunnelLabel: "备注标签",
+    tunnelCreateBtn: "+ 建立隧道",
+    tunnelCloseBtn: "关闭",
+    emptyTunnels: "当前暂无活跃的 SSH 端口转发隧道。可在上方将远端内网数据库或面板安全映射至本机 127.0.0.1。",
+    inspectTitle: (id) => `主机深度洞察：${id}`,
+    inspectLoading: "正在通过无侵入 SSH 采集容器、服务与监听端口...",
+    inspectTabContainers: "🐳 容器",
+    inspectTabServices: "⚙️ 系统服务",
+    inspectTabPorts: "🔌 监听端口",
+    inspectTabSecurity: "🛡️ 安全基线体检",
+    inspectRunSecurityBtn: "🛡️ 执行只读安全基线扫描",
+    inspectScoreLabel: "安全基线得分",
+    btnAiContainerLogs: "AI 看日志",
+    promptContainerLogs: (hostId, container) =>
+      `请帮我查看并分析远程服务器 ${hostId} 上容器 "${container}" 的运行状态与近期日志，排查是否存在报错或重启隐患。`,
     tagAll: "全部",
     searchPlaceholder: "搜索主机 ID / IP / 系统 / 标签...",
     selectedCount: (n) => `已选 ${n} 台主机`,
@@ -272,15 +346,40 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     roShieldTiered: "🔓 段階ガードレール",
     roShieldLocked: "🔒 全体読み取り専用",
     roSwitchTitle: "有効にすると全ホストへの書き込み・状態変更コマンドをブロックします",
+    redactOnLabel: "🛡️ 秘匿マスク ON",
+    redactOffLabel: "🛡️ 秘匿マスク OFF",
+    redactSwitchTitle: "APIキー・秘密鍵・パスワードをAIコンテキスト送信前に自動マスクします",
     addHostBtn: "+ ホスト追加",
     probeAllBtn: "⚡ 一括点検",
     probingBtn: "⏳ 点検中...",
     statTotal: "管理ホスト数",
     statOnlineOffline: "オンライン / オフライン",
     statReadOnly: "読み取り専用ノード",
+    statTunnels: "有効トンネル数",
     statAudit: "監査ログ件数",
     tabHosts: "サーバー一覧",
+    tabTunnels: "SSH トンネル",
     tabAudit: "安全監査ログ",
+    btnInspect: "🔎 詳細",
+    tunnelHostLabel: "対象ホスト",
+    tunnelLocalPort: "ローカルポート (127.0.0.1)",
+    tunnelRemoteHost: "リモート接続先",
+    tunnelRemotePort: "リモートポート",
+    tunnelLabel: "ラベル",
+    tunnelCreateBtn: "+ トンネル作成",
+    tunnelCloseBtn: "切断",
+    emptyTunnels: "有効な SSH ポート転送トンネルはありません。上のフォームから内部 DB や管理画面を 127.0.0.1 に安全に転送できます。",
+    inspectTitle: (id) => `ホスト詳細インスペクタ: ${id}`,
+    inspectLoading: "SSH 経由でコンテナ・サービス・待受ポートを取得中...",
+    inspectTabContainers: "🐳 コンテナ",
+    inspectTabServices: "⚙️ サービス",
+    inspectTabPorts: "🔌 待受ポート",
+    inspectTabSecurity: "🛡️ セキュリティ診断",
+    inspectRunSecurityBtn: "🛡️ 読み取り専用セキュリティ診断を実行",
+    inspectScoreLabel: "セキュリティスコア",
+    btnAiContainerLogs: "AI ログ解析",
+    promptContainerLogs: (hostId, container) =>
+      `リモート Linux ホスト ${hostId} のコンテナ "${container}" の稼働状態と直近ログを確認し、エラーや異常がないか診断してください。`,
     tagAll: "すべて",
     searchPlaceholder: "ホスト ID / IP / OS / タグを検索...",
     selectedCount: (n) => `${n} 台選択中`,

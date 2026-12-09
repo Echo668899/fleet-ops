@@ -25,6 +25,10 @@
           <option value="zh-CN">🌐 中文 · 简体中文</option>
           <option value="ja">🌐 JA · 日本語</option>
         </select>
+        <label class="ro-switch" id="redact-switch-label" title="Automatically masks API keys, tokens, private keys, and passwords before sending output to AI">
+          <input type="checkbox" id="redact-toggle" checked />
+          <span class="ro-pill redact-pill" id="redact-label">🛡️ Redact ON</span>
+        </label>
         <label class="ro-switch" id="ro-switch-label" title="When enabled, blocks all write operations and state-changing commands across every host">
           <input type="checkbox" id="global-ro-toggle" />
           <span class="ro-pill" id="global-ro-label">🔓 Tiered Guardrails</span>
@@ -48,6 +52,10 @@
         <strong class="stat-value" id="stat-readonly">0</strong>
       </div>
       <div class="stat-card">
+        <span class="stat-label" id="lbl-stat-tunnels">Active Tunnels</span>
+        <strong class="stat-value" id="stat-tunnels">0</strong>
+      </div>
+      <div class="stat-card">
         <span class="stat-label" id="lbl-stat-audit">Audit Entries</span>
         <strong class="stat-value" id="stat-audit">0</strong>
       </div>
@@ -56,6 +64,7 @@
     <div class="toolbar">
       <nav class="tabs" aria-label="View Switcher">
         <button type="button" class="tab-btn active" data-tab="hosts" id="tab-hosts">Server Fleet</button>
+        <button type="button" class="tab-btn" data-tab="tunnels" id="tab-tunnels">SSH Tunnels</button>
         <button type="button" class="tab-btn" data-tab="audit" id="tab-audit">Safety Audit Log</button>
       </nav>
 
@@ -79,11 +88,42 @@
       <div id="hosts-grid" class="hosts-grid"></div>
     </main>
 
+    <section id="view-tunnels" class="view-section" hidden>
+      <div class="tunnel-creator">
+        <label class="field">
+          <span id="lbl-tun-host">Target Host</span>
+          <select id="tun-host" class="lang-select"></select>
+        </label>
+        <label class="field">
+          <span id="lbl-tun-lport">Local Port (127.0.0.1)</span>
+          <input type="number" id="tun-lport" min="1024" max="65535" placeholder="15432" />
+        </label>
+        <label class="field">
+          <span id="lbl-tun-rhost">Remote Bind Host</span>
+          <input type="text" id="tun-rhost" value="127.0.0.1" placeholder="127.0.0.1" />
+        </label>
+        <label class="field">
+          <span id="lbl-tun-rport">Remote Port</span>
+          <input type="number" id="tun-rport" min="1" max="65535" placeholder="5432" />
+        </label>
+        <label class="field">
+          <span id="lbl-tun-label">Label</span>
+          <input type="text" id="tun-label" placeholder="prod-postgres" />
+        </label>
+        <div class="tunnel-btn-wrap">
+          <button type="button" class="btn btn-primary" id="create-tunnel-btn">+ Open Tunnel</button>
+        </div>
+      </div>
+      <div id="tunnel-error" class="error-box" hidden></div>
+      <div id="tunnels-list" class="audit-list"></div>
+    </section>
+
     <section id="view-audit" class="view-section" hidden>
       <div id="audit-list" class="audit-list"></div>
     </section>
   </div>
 
+  <!-- Add / Edit Host Modal -->
   <dialog id="host-modal" closedby="any" aria-labelledby="host-modal-title">
     <div id="host-form" class="modal-body">
       <div class="modal-header">
@@ -143,6 +183,25 @@
           <button type="button" id="save-host-btn" class="btn btn-primary">Save Host</button>
         </div>
       </div>
+    </div>
+  </dialog>
+
+  <!-- F7 + F10 Host Deep Inspector Modal -->
+  <dialog id="inspect-modal" class="inspect-dialog" closedby="any" aria-labelledby="inspect-modal-title">
+    <div class="modal-body">
+      <div class="modal-header">
+        <h1 id="inspect-modal-title">Host Deep Inspector</h1>
+        <button type="button" id="close-inspect-btn" class="icon-close" aria-label="Close dialog">✕</button>
+      </div>
+
+      <nav class="tabs" aria-label="Inspector Tabs">
+        <button type="button" class="tab-btn active" id="itab-containers">🐳 Containers</button>
+        <button type="button" class="tab-btn" id="itab-services">⚙️ Services</button>
+        <button type="button" class="tab-btn" id="itab-ports">🔌 Ports</button>
+        <button type="button" class="tab-btn" id="itab-security">🛡️ Security Baseline</button>
+      </nav>
+
+      <div id="inspect-content" class="inspect-content"></div>
     </div>
   </dialog>
 

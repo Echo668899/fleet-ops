@@ -11,19 +11,33 @@ import {
   RESOURCE_MIME_TYPE
 } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
+import { createUnifiedDiff, sha256Hex } from "../shared/diff.js";
 import { normalizeLocale, type SupportedLocale } from "../shared/i18n.js";
+import { redactSecrets } from "../shared/redact.js";
 import { classifyCommand, classifyRemoteWritePath } from "../shared/safety.js";
 import { AuditLogger } from "./audit.js";
+import { MetricsHistoryManager } from "./history.js";
+import { inspectHostDeep } from "./inspector.js";
 import { InventoryManager, type FleetHost } from "./inventory.js";
 import {
+  killRemoteBackgroundJob,
+  listRemoteBackgroundJobs,
+  queryRemoteBackgroundJob,
+  startRemoteBackgroundJob
+} from "./jobs.js";
+import { runSecurityAuditOnHost } from "./security-audit.js";
+import {
+  atomicDeployRemoteFile,
   execOnHost,
   probeHostTelemetry,
   readRemoteFile,
+  rollbackRemoteFile,
   runAcrossHosts,
   transferFileScp,
   writeRemoteFile,
   type HostTelemetry
 } from "./ssh.js";
+import { TunnelManager } from "./tunnels.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -54,6 +68,8 @@ function parseCliArgs(argv: string[]): { dataDir: string; sshConfigPath?: string
 const { dataDir, sshConfigPath } = parseCliArgs(process.argv.slice(2));
 const inventory = new InventoryManager(dataDir, sshConfigPath);
 const audit = new AuditLogger(dataDir);
+const history = new MetricsHistoryManager(dataDir);
+const tunnelMgr = new TunnelManager();
 const telemetryCache = new Map<string, HostTelemetry>();
 
 const DASHBOARD_URI = "ui://fleet-ops/dashboard.html";
@@ -62,6 +78,10 @@ function tr(locale: SupportedLocale, en: string, zh: string, ja?: string): strin
   if (locale === "zh-CN") return zh;
   if (locale === "ja") return ja ?? en;
   return en;
+}
+
+function scrub(text: string): string {
+  return redactSecrets(text, inventory.getRedactSecrets()).text;
 }
 
 function loadDashboardHtml(): string {
@@ -79,7 +99,7 @@ function loadDashboardHtml(): string {
   return "<!doctype html><html><body><p>Fleet Ops UI bundle not found. Run npm run build.</p></body></html>";
 }
 
-function buildDashboardPayload(hosts: FleetHost[]) {
+function buildDashboardPayload(hosts: FleetHost[], extra?: Record<string, unknown>) {
   const telemetry: Record<string, HostTelemetry> = {};
   for (const h of hosts) {
     const cached = telemetryCache.get(h.id);
@@ -90,21 +110,28 @@ function buildDashboardPayload(hosts: FleetHost[]) {
   const onlineCount = probedList.filter((t) => t.reachable).length;
   const offlineCount = probedList.filter((t) => !t.reachable).length;
   const readOnlyCount = hosts.filter((h) => h.readOnly).length;
+  const tunnels = tunnelMgr.list();
 
   return {
     generatedAt: new Date().toISOString(),
     locale: inventory.getLocale(),
     globalReadOnly: inventory.getGlobalReadOnly(),
+    redactSecrets: inventory.getRedactSecrets(),
+    thresholds: inventory.getThresholds(),
     hosts,
     telemetry,
-    recentAudit: audit.queryRecent(30),
+    history: history.getAllSeries(hosts.map((h) => h.id)),
+    tunnels,
+    recentAudit: audit.queryRecent(35),
     summary: {
       totalHosts: hosts.length,
       probedHosts: probedList.length,
       onlineCount,
       offlineCount,
-      readOnlyCount
-    }
+      readOnlyCount,
+      activeTunnels: tunnels.filter((tun) => tun.status === "active").length
+    },
+    ...(extra ?? {})
   };
 }
 
@@ -130,11 +157,12 @@ function formatTelemetryMarkdown(
   }
 
   const globalRo = inventory.getGlobalReadOnly();
+  const redactOn = inventory.getRedactSecrets();
   const lines: string[] = [
     tr(
       locale,
-      `### Fleet Ops Status Overview (${hosts.length} host${hosts.length === 1 ? "" : "s"}, Global Read-Only: ${globalRo ? "ON" : "OFF"})`,
-      `### Fleet Ops 集群状态概览（共 ${hosts.length} 台主机，全局只读：${globalRo ? "开启" : "关闭"}）`
+      `### Fleet Ops Status Overview (${hosts.length} host${hosts.length === 1 ? "" : "s"}, Global Read-Only: ${globalRo ? "ON" : "OFF"}, Secret Redaction: ${redactOn ? "ON" : "OFF"})`,
+      `### Fleet Ops 集群状态概览（共 ${hosts.length} 台主机，全局只读：${globalRo ? "开启" : "关闭"}，凭据脱敏：${redactOn ? "开启" : "关闭"}）`
     ),
     "",
     tr(
@@ -189,9 +217,34 @@ function formatTelemetryMarkdown(
   return lines.join("\n");
 }
 
+function checkWriteAllowed(hosts: FleetHost[], locale: SupportedLocale): { ok: boolean; errorText?: string } {
+  if (inventory.getGlobalReadOnly()) {
+    return {
+      ok: false,
+      errorText: tr(
+        locale,
+        "🔒 [Global Read-Only Lock Active] All state-changing remote operations are currently locked. Unlock Global Read-Only in the Fleet Ops dashboard or via `fleet_manage_host` first.",
+        "🔒 [全局只读保护已开启] 当前已锁定所有远程状态变更与写入操作，请先在仪表盘或通过 `fleet_manage_host` 解除全局只读。"
+      )
+    };
+  }
+  const locked = hosts.filter((h) => h.readOnly);
+  if (locked.length > 0) {
+    return {
+      ok: false,
+      errorText: tr(
+        locale,
+        `🔒 [Host Read-Only Lock Blocked] Target host(s) locked in Read-Only mode: ${locked.map((h) => `\`${h.id}\``).join(", ")}.`,
+        `🔒 [单机只读保护拦截] 以下目标主机处于只读锁定状态：${locked.map((h) => `\`${h.id}\``).join(", ")}。`
+      )
+    };
+  }
+  return { ok: true };
+}
+
 const server = new McpServer({
   name: "fleet-ops",
-  version: "1.0.0"
+  version: "1.1.0"
 });
 
 // 1. Register MCP App UI HTML Resource
@@ -202,7 +255,7 @@ registerAppResource(
   {
     mimeType: RESOURCE_MIME_TYPE,
     description:
-      "Interactive multi-host Linux server telemetry, inventory, and safety audit dashboard.",
+      "Interactive multi-host Linux server telemetry, sparklines, container/service inspector, SSH tunnels, and safety audit dashboard.",
     _meta: {
       ui: {
         prefersBorder: false
@@ -232,7 +285,7 @@ registerAppTool(
   {
     title: "Fleet Ops",
     description:
-      "Open the interactive Fleet Ops multi-host Linux server status dashboard (CPU, memory, disk, uptime, OS/init, read-only locks, and safety audit logs). Every argument is optional.",
+      "Open the interactive Fleet Ops multi-host Linux server dashboard (CPU/RAM/Disk sparklines, Docker/systemd inspector, SSH tunnel manager, read-only locks, secret redaction, and audit logs). Every argument is optional.",
     inputSchema: {
       targets: z
         .array(z.string())
@@ -293,6 +346,7 @@ registerAppTool(
       for (const item of probed) {
         telemetryCache.set(item.hostId, item);
       }
+      history.recordBatch(probed);
       audit.record({
         action: "fleet_probe",
         targets: matched.map((h) => h.id),
@@ -303,7 +357,10 @@ registerAppTool(
       });
     }
 
-    const payload = buildDashboardPayload(allHosts);
+    const payload = buildDashboardPayload(allHosts, {
+      activeFilterTag: args?.tag ?? null,
+      activeTargets: args?.targets ?? null
+    });
     return {
       content: [
         {
@@ -315,11 +372,7 @@ registerAppTool(
           )
         }
       ],
-      structuredContent: {
-        ...payload,
-        activeFilterTag: args?.tag ?? null,
-        activeTargets: args?.targets ?? null
-      }
+      structuredContent: payload
     };
   }
 );
@@ -339,7 +392,13 @@ registerAppTool(
         "remove_host",
         "toggle_host_readonly",
         "set_global_readonly",
-        "set_locale"
+        "set_redact_secrets",
+        "set_locale",
+        "set_thresholds",
+        "create_tunnel",
+        "close_tunnel",
+        "inspect_host",
+        "security_audit"
       ]),
       targets: z.array(z.string()).optional(),
       host: z
@@ -358,7 +417,29 @@ registerAppTool(
         .optional(),
       hostId: z.string().optional(),
       readOnly: z.boolean().optional(),
-      locale: z.enum(["en", "zh-CN", "ja"]).optional()
+      redactSecrets: z.boolean().optional(),
+      locale: z.enum(["en", "zh-CN", "ja"]).optional(),
+      thresholds: z
+        .object({
+          cpuWarn: z.number().optional(),
+          cpuCrit: z.number().optional(),
+          memWarn: z.number().optional(),
+          memCrit: z.number().optional(),
+          diskWarn: z.number().optional(),
+          diskCrit: z.number().optional()
+        })
+        .optional(),
+      tunnel: z
+        .object({
+          hostId: z.string(),
+          localPort: z.number().int(),
+          remoteHost: z.string().optional(),
+          remotePort: z.number().int(),
+          label: z.string().optional(),
+          ttlMinutes: z.number().int().optional()
+        })
+        .optional(),
+      tunnelId: z.string().optional()
     },
     _meta: {
       ui: {
@@ -368,8 +449,21 @@ registerAppTool(
     }
   },
   async (args) => {
+    const extra: Record<string, unknown> = {};
+
     if (args.action === "set_locale" && args.locale) {
       inventory.setLocale(normalizeLocale(args.locale));
+    } else if (args.action === "set_redact_secrets" && typeof args.redactSecrets === "boolean") {
+      inventory.setRedactSecrets(args.redactSecrets);
+      audit.record({
+        action: "policy_change",
+        targets: ["*"],
+        detail: `Set redactSecrets=${args.redactSecrets}`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+    } else if (args.action === "set_thresholds" && args.thresholds) {
+      inventory.setThresholds(args.thresholds);
     } else if (args.action === "upsert_host" && args.host) {
       const saved = inventory.upsertHost(args.host);
       audit.record({
@@ -420,6 +514,7 @@ registerAppTool(
       for (const item of probed) {
         telemetryCache.set(item.hostId, item);
       }
+      history.recordBatch(probed);
       audit.record({
         action: "fleet_probe",
         targets: targets.map((h) => h.id),
@@ -428,10 +523,69 @@ registerAppTool(
         status: "executed",
         durationMs: Date.now() - started
       });
+    } else if (args.action === "create_tunnel" && args.tunnel) {
+      const host = inventory.listHosts().find((h) => h.id === args.tunnel!.hostId);
+      if (!host) {
+        throw new Error(`Host "${args.tunnel.hostId}" not found.`);
+      }
+      const created = await tunnelMgr.create({
+        host,
+        localPort: args.tunnel.localPort,
+        remoteHost: args.tunnel.remoteHost,
+        remotePort: args.tunnel.remotePort,
+        label: args.tunnel.label,
+        ttlMinutes: args.tunnel.ttlMinutes
+      });
+      audit.record({
+        action: "tunnel",
+        targets: [host.id],
+        detail: `Created SSH tunnel 127.0.0.1:${created.localPort} -> ${created.remoteHost}:${created.remotePort}`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+    } else if (args.action === "close_tunnel" && args.tunnelId) {
+      tunnelMgr.close(args.tunnelId);
+      audit.record({
+        action: "tunnel",
+        targets: ["*"],
+        detail: `Closed SSH tunnel ${args.tunnelId}`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+    } else if (args.action === "inspect_host" && args.hostId) {
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (host) {
+        const started = Date.now();
+        const inspection = await inspectHostDeep(host);
+        extra.hostInspection = inspection;
+        audit.record({
+          action: "host_inspect",
+          targets: [host.id],
+          detail: `Deep container/service/port inspection`,
+          safetyTier: "SAFE_READ",
+          status: inspection.ok ? "executed" : "failed",
+          durationMs: Date.now() - started
+        });
+      }
+    } else if (args.action === "security_audit" && args.hostId) {
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (host) {
+        const started = Date.now();
+        const secReport = await runSecurityAuditOnHost(host);
+        extra.securityReport = secReport;
+        audit.record({
+          action: "security_audit",
+          targets: [host.id],
+          detail: `Security baseline audit (score=${secReport.score})`,
+          safetyTier: "SAFE_READ",
+          status: secReport.ok ? "executed" : "failed",
+          durationMs: Date.now() - started
+        });
+      }
     }
 
     const allHosts = inventory.listHosts();
-    const payload = buildDashboardPayload(allHosts);
+    const payload = buildDashboardPayload(allHosts, extra);
     return {
       content: [{ type: "text", text: "OK" }],
       structuredContent: payload
@@ -445,7 +599,7 @@ server.registerTool(
   {
     title: "List Fleet Linux Hosts",
     description:
-      "List all remote Linux hosts discovered from ~/.ssh/config and Fleet Ops inventory, including role tags (web, db, gateway), jump hosts, and read-only lock states.",
+      "List all remote Linux hosts discovered from ~/.ssh/config and Fleet Ops inventory, including role tags (web, db, gateway), jump hosts, read-only locks, and active safety policies.",
     inputSchema: {
       tag: z.string().optional().describe("Filter hosts by tag (e.g., web, db, prod)."),
       group: z.string().optional().describe("Filter hosts by group name.")
@@ -461,6 +615,7 @@ server.registerTool(
             {
               locale: inventory.getLocale(),
               globalReadOnly: inventory.getGlobalReadOnly(),
+              redactSecrets: inventory.getRedactSecrets(),
               count: hosts.length,
               hosts
             },
@@ -473,42 +628,66 @@ server.registerTool(
   }
 );
 
-// 5. Model Tool: Manage Host Inventory & Read-Only Locks
+// 5. Model Tool: Manage Host Inventory & Safety Policies
 server.registerTool(
   "fleet_manage_host",
   {
     title: "Manage Fleet Host & Safety Policy",
     description:
-      "Add or update a remote Linux server in the Fleet Ops inventory (tags, group, user, port, jumpHost, identityFile, readOnly lock), remove a custom host, or toggle per-host / global read-only protection.",
+      "Add or update a remote Linux server in the Fleet Ops inventory (tags, group, user, port, jumpHost, identityFile, readOnly lock), remove a custom host, or toggle per-host / global read-only protection and automatic secret redaction.",
     inputSchema: {
       action: z
-        .enum(["upsert", "remove", "set_readonly", "set_global_readonly"])
+        .enum([
+          "upsert",
+          "remove",
+          "set_readonly",
+          "set_global_readonly",
+          "set_redact_secrets"
+        ])
         .describe("Management operation to perform."),
       id: z
         .string()
         .optional()
-        .describe(
-          "Host alias / identifier (can match an existing ~/.ssh/config Host to attach tags or readOnly locks, or define a new host)."
-        ),
+        .describe("Host alias / identifier."),
       hostname: z.string().optional().describe("IP address or DNS hostname for custom hosts."),
       user: z.string().optional().describe("SSH login username."),
       port: z.number().int().min(1).max(65535).optional().describe("SSH port (default 22)."),
-      identityFile: z
-        .string()
-        .optional()
-        .describe("Optional path to SSH private key (e.g., ~/.ssh/id_ed25519)."),
+      identityFile: z.string().optional().describe("Optional path to SSH private key."),
       jumpHost: z.string().optional().describe("Optional ProxyJump bastion host."),
       tags: z.array(z.string()).optional().describe("Role/environment tags such as ['web', 'prod']."),
-      group: z.string().optional().describe("Logical group name such as 'production' or 'edge'."),
-      readOnly: z
-        .boolean()
-        .optional()
-        .describe("Lock host (or global fleet) into strict read-only inspection mode."),
-      notes: z.string().optional().describe("Short description or operational notes for this host.")
+      group: z.string().optional().describe("Logical group name."),
+      readOnly: z.boolean().optional().describe("Lock host (or global fleet) into strict read-only mode."),
+      redactSecrets: z.boolean().optional().describe("Enable or disable automatic secret redaction on outputs."),
+      notes: z.string().optional().describe("Short operational notes for this host.")
     }
   },
   async (args) => {
     const locale = inventory.getLocale();
+    if (args.action === "set_redact_secrets") {
+      if (typeof args.redactSecrets !== "boolean") {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Boolean parameter `redactSecrets` is required." }]
+        };
+      }
+      inventory.setRedactSecrets(args.redactSecrets);
+      audit.record({
+        action: "policy_change",
+        targets: ["*"],
+        detail: `Set redactSecrets=${args.redactSecrets}`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Automatic Secret Redaction is now ${args.redactSecrets ? "ENABLED 🛡️" : "DISABLED"}.`
+          }
+        ]
+      };
+    }
+
     if (args.action === "set_global_readonly") {
       if (typeof args.readOnly !== "boolean") {
         return {
@@ -667,7 +846,7 @@ server.registerTool(
   {
     title: "Probe Multi-Host Linux Telemetry",
     description:
-      "Run an agentless POSIX /bin/sh health probe over SSH concurrently across one or multiple Linux hosts (compatible with Ubuntu/Debian, RHEL, Alpine musl, BusyBox, OpenWrt, and NAS). Returns CPU, load, RAM, disk, uptime, init system, failed systemd units, and running containers.",
+      "Run an agentless POSIX /bin/sh health probe over SSH (accelerated via OpenSSH ControlMaster multiplexing) across one or multiple Linux hosts. Records samples into the local sparkline metrics history.",
     inputSchema: {
       targets: z
         .array(z.string())
@@ -714,6 +893,7 @@ server.registerTool(
       telemetryCache.set(r.hostId, r);
       resultMap.set(r.hostId, r);
     }
+    history.recordBatch(results);
 
     audit.record({
       action: "fleet_probe",
@@ -750,33 +930,28 @@ server.registerTool(
   async ({ command }) => {
     const verdict = classifyCommand(command, inventory.getLocale());
     return {
-      content: [
-        {
-          type: "text",
-          text: JSON.stringify(verdict, null, 2)
-        }
-      ]
+      content: [{ type: "text", text: JSON.stringify(verdict, null, 2) }]
     };
   }
 );
 
-// 8. Model Tool: Multi-Host SSH Command Execution with Safety Guardrails
+// 8. Model Tool: Multi-Host SSH Command Execution with Safety Guardrails & Secret Redaction (F1, F2, F3)
 server.registerTool(
   "fleet_exec",
   {
     title: "Execute Command Across Remote Linux Hosts",
     description:
-      "Execute a shell command concurrently across one or multiple remote Linux servers over standard OpenSSH with tiered safety guardrails. Read-only commands run immediately; mutating commands require explicit user approval (`confirmMutating: true`) and unlocked hosts; destructive commands (rm -rf /, mkfs, dd to block devices, iptables -F, stopping sshd) are hard-blocked.",
+      "Execute a shell command concurrently across remote Linux servers over OpenSSH with tiered safety guardrails, circuit-breaker protection, and automatic secret redaction.",
     inputSchema: {
       targets: z
         .array(z.string())
         .min(1)
-        .describe("Target host IDs, 'all', or 'tag:<role>' selectors (e.g. ['web-1', 'web-2'] or ['tag:web'])."),
+        .describe("Target host IDs, 'all', or 'tag:<role>' selectors."),
       command: z.string().min(1).describe("POSIX/Bash command to execute on each target host."),
       confirmMutating: z
         .boolean()
         .optional()
-        .describe("Set true ONLY AFTER asking the user and receiving explicit confirmation to run a state-changing command."),
+        .describe("Set true ONLY AFTER asking the user and receiving explicit confirmation."),
       concurrency: z.number().int().min(1).max(20).optional().describe("Max parallel SSH executions (default 6)."),
       timeoutSec: z.number().min(2).max(300).optional().describe("Per-host execution timeout in seconds (default 25).")
     }
@@ -803,7 +978,6 @@ server.registerTool(
     const verdict = classifyCommand(args.command, locale);
     const hostIds = hosts.map((h) => h.id);
 
-    // Tier 1: Hard block critical destructive commands unconditionally
     if (verdict.tier === "CRITICAL_BLOCKED") {
       audit.record({
         action: "ssh_exec",
@@ -828,54 +1002,20 @@ server.registerTool(
       };
     }
 
-    // Tier 2: Check Read-Only locks and confirmation gate for mutating commands
     if (verdict.tier === "MUTATING_CONFIRM") {
-      if (inventory.getGlobalReadOnly()) {
+      const writeCheck = checkWriteAllowed(hosts, locale);
+      if (!writeCheck.ok) {
         audit.record({
           action: "ssh_exec",
           targets: hostIds,
           detail: args.command,
           safetyTier: verdict.tier,
           status: "blocked",
-          reason: "Global Read-Only mode is active"
+          reason: "Read-only lock active"
         });
         return {
           isError: true,
-          content: [
-            {
-              type: "text",
-              text: tr(
-                locale,
-                `🔒 [Global Read-Only Lock Active]\nCommand \`${args.command}\` is classified as state-changing (${verdict.reason}). Global Read-Only protection is currently enabled; unlock it in the Fleet Ops dashboard or via \`fleet_manage_host\` before running mutating operations.`,
-                `🔒 [全局只读保护已开启]\n命令 \`${args.command}\` 被判定为变更操作（${verdict.reason}）。当前插件处于全局只读锁定状态，如需执行写操作，请先在 Fleet Ops 仪表盘或通过 \`fleet_manage_host\` 解除全局只读。`
-              )
-            }
-          ]
-        };
-      }
-
-      const lockedHosts = hosts.filter((h) => h.readOnly);
-      if (lockedHosts.length > 0) {
-        audit.record({
-          action: "ssh_exec",
-          targets: hostIds,
-          detail: args.command,
-          safetyTier: verdict.tier,
-          status: "blocked",
-          reason: `Read-only locked hosts: ${lockedHosts.map((h) => h.id).join(", ")}`
-        });
-        return {
-          isError: true,
-          content: [
-            {
-              type: "text",
-              text: tr(
-                locale,
-                `🔒 [Host Read-Only Lock Blocked]\nThe following target host(s) are locked in Read-Only mode: ${lockedHosts.map((h) => `\`${h.id}\``).join(", ")}.\nReason: ${verdict.reason}\nExclude the read-only host(s) or ask the user for permission to unlock first.`,
-                `🔒 [单机只读保护拦截]\n以下目标主机已开启只读锁定：${lockedHosts.map((h) => `\`${h.id}\``).join(", ")}。\n变更原因：${verdict.reason}\n请在排除只读主机或经用户同意解锁后再执行。`
-              )
-            }
-          ]
+          content: [{ type: "text", text: `${writeCheck.errorText}\nReason: ${verdict.reason}` }]
         };
       }
 
@@ -919,7 +1059,6 @@ server.registerTool(
       }
     }
 
-    // Tier 3: Execute concurrently over OpenSSH
     const started = Date.now();
     const timeoutMs = (args.timeoutSec ?? 25) * 1000;
     const results = await runAcrossHosts(hosts, args.concurrency ?? 6, (h) =>
@@ -927,15 +1066,13 @@ server.registerTool(
     );
 
     const exitCodes: Record<string, number | null> = {};
-    for (const r of results) {
-      exitCodes[r.hostId] = r.exitCode;
-    }
+    for (const r of results) exitCodes[r.hostId] = r.exitCode;
 
     const allOk = results.every((r) => r.ok);
     audit.record({
       action: "ssh_exec",
       targets: hostIds,
-      detail: args.command,
+      detail: scrub(args.command),
       safetyTier: verdict.tier,
       status: allOk ? "executed" : "failed",
       durationMs: Date.now() - started,
@@ -944,8 +1081,8 @@ server.registerTool(
 
     const blocks = results.map((r) => {
       const badge = r.ok ? "🟢 EXIT 0" : `🔴 EXIT ${r.exitCode ?? "ERR"}`;
-      const out = r.stdout.trim();
-      const err = r.stderr.trim();
+      const out = scrub(r.stdout.trim());
+      const err = scrub(r.stderr.trim());
       const parts = [`#### \`${r.hostId}\` (${r.hostname}) — ${badge} (${r.durationMs}ms)`];
       if (out) parts.push(`\`\`\`text\n${out}\n\`\`\``);
       if (err) parts.push(`*stderr:*\n\`\`\`text\n${err}\n\`\`\``);
@@ -960,8 +1097,8 @@ server.registerTool(
           type: "text",
           text: `${tr(
             locale,
-            `### Multi-Host Execution Result (\`${verdict.tier}\`, ${Date.now() - started}ms)\nCommand: \`${args.command}\``,
-            `### 多机命令执行结果（\`${verdict.tier}\`，耗时 ${Date.now() - started}ms）\n命令：\`${args.command}\``
+            `### Multi-Host Execution Result (\`${verdict.tier}\`, ${Date.now() - started}ms)\nCommand: \`${scrub(args.command)}\``,
+            `### 多机命令执行结果（\`${verdict.tier}\`，耗时 ${Date.now() - started}ms）\n命令：\`${scrub(args.command)}\``
           )}\n\n${blocks.join("\n\n")}`
         }
       ]
@@ -969,13 +1106,13 @@ server.registerTool(
   }
 );
 
-// 9. Model Tool: Read Remote File Across Hosts
+// 9. Model Tool: Read Remote File Across Hosts (with F1 Secret Redaction)
 server.registerTool(
   "fleet_sftp_read",
   {
     title: "Read Remote File Across Linux Hosts",
     description:
-      "Read a text configuration or log file from one or multiple remote Linux servers without installing any remote agent (useful for cross-node config diffing).",
+      "Read a text configuration or log file from one or multiple remote Linux servers with automatic secret redaction.",
     inputSchema: {
       targets: z.array(z.string()).min(1).describe("Target host IDs or 'tag:<role>' selectors."),
       remotePath: z.string().min(1).describe("Absolute remote file path (e.g., /etc/nginx/nginx.conf)."),
@@ -1028,38 +1165,195 @@ server.registerTool(
     const formatted = results
       .map((r) =>
         r.ok
-          ? `#### \`${r.hostId}\` — \`${args.remotePath}\`\n\`\`\`text\n${r.stdout}\n\`\`\``
-          : `#### \`${r.hostId}\` — 🔴 ${tr(locale, "Read failed", "读取失败")}\n\`\`\`text\n${r.stderr || `exit ${r.exitCode}`}\n\`\`\``
+          ? `#### \`${r.hostId}\` — \`${args.remotePath}\`\n\`\`\`text\n${scrub(r.stdout)}\n\`\`\``
+          : `#### \`${r.hostId}\` — 🔴 ${tr(locale, "Read failed", "读取失败")}\n\`\`\`text\n${scrub(r.stderr || `exit ${r.exitCode}`)}\n\`\`\``
       )
       .join("\n\n");
 
-    return {
-      content: [{ type: "text", text: formatted }]
-    };
+    return { content: [{ type: "text", text: formatted }] };
   }
 );
 
-// 10. Model Tool: SFTP / SCP File Write, Upload & Multi-Host Download
+// 10. Model Tool: Cross-Host Configuration Drift Diff (F5)
+server.registerTool(
+  "fleet_diff",
+  {
+    title: "Compare Remote Configuration Drift Across Hosts",
+    description:
+      "Compare a remote configuration file across multiple Linux hosts (SHA-256 grouping + Unified Diff `diff -u` against the baseline host), or compare a single host's current file against its `.fleetops.bak` backup or proposed text.",
+    inputSchema: {
+      targets: z
+        .array(z.string())
+        .min(1)
+        .describe("Target host IDs or 'tag:<role>' selectors (pass 2+ hosts for cross-host drift diff, or 1 host with compareBackup/proposedContent)."),
+      remotePath: z.string().min(1).describe("Absolute remote file path (e.g., /etc/nginx/nginx.conf)."),
+      proposedContent: z
+        .string()
+        .optional()
+        .describe("Optional proposed file text to diff against each target host's live file."),
+      compareBackup: z
+        .boolean()
+        .optional()
+        .describe("When true on a single host, diffs `<remotePath>.fleetops.bak` against live `<remotePath>`.")
+    }
+  },
+  async (args) => {
+    const hosts = inventory.resolveTargets({ targets: args.targets });
+    if (hosts.length === 0) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `No hosts matched: ${args.targets.join(", ")}` }]
+      };
+    }
+
+    const started = Date.now();
+    const reads = await runAcrossHosts(hosts, 6, (h) => readRemoteFile(h, args.remotePath, 131_072));
+
+    audit.record({
+      action: "config_diff",
+      targets: hosts.map((h) => h.id),
+      detail: `Diff ${args.remotePath} across ${hosts.length} host(s)`,
+      safetyTier: "SAFE_READ",
+      status: "executed",
+      durationMs: Date.now() - started
+    });
+
+    if (typeof args.proposedContent === "string") {
+      const sections = reads.map((r) => {
+        const oldContent = r.ok ? r.stdout : "";
+        const d = createUnifiedDiff(
+          scrub(oldContent),
+          scrub(args.proposedContent!),
+          `${r.hostId}:${args.remotePath} (live)`,
+          `${r.hostId}:${args.remotePath} (proposed)`
+        );
+        if (d.identical) {
+          return `#### \`${r.hostId}\` — ✅ Identical to proposed content`;
+        }
+        return `#### \`${r.hostId}\` — ⚠️ +${d.added} / -${d.removed} lines\n\`\`\`diff\n${d.diff}\n\`\`\``;
+      });
+      return { content: [{ type: "text", text: sections.join("\n\n") }] };
+    }
+
+    if (hosts.length === 1 && args.compareBackup) {
+      const live = reads[0];
+      const bak = await readRemoteFile(hosts[0], `${args.remotePath}.fleetops.bak`, 131_072);
+      if (!bak.ok) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: `Backup file \`${args.remotePath}.fleetops.bak\` not found or unreadable on \`${hosts[0].id}\`.`
+            }
+          ]
+        };
+      }
+      const d = createUnifiedDiff(
+        scrub(bak.stdout),
+        scrub(live.ok ? live.stdout : ""),
+        `${hosts[0].id}:${args.remotePath}.fleetops.bak`,
+        `${hosts[0].id}:${args.remotePath}`
+      );
+      return {
+        content: [
+          {
+            type: "text",
+            text: d.identical
+              ? `✅ \`${args.remotePath}\` is identical to \`.fleetops.bak\` on \`${hosts[0].id}\`.`
+              : `### Backup vs Live Diff on \`${hosts[0].id}\` (+${d.added} / -${d.removed})\n\`\`\`diff\n${d.diff}\n\`\`\``
+          }
+        ]
+      };
+    }
+
+    if (hosts.length < 2) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: "Provide at least 2 hosts for cross-host drift comparison, or supply `proposedContent` / `compareBackup: true`."
+          }
+        ]
+      };
+    }
+
+    const okReads = reads.filter((r) => r.ok);
+    const failedReads = reads.filter((r) => !r.ok);
+    if (okReads.length === 0) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text: `Failed to read \`${args.remotePath}\` on all targeted hosts:\n${failedReads.map((f) => `- \`${f.hostId}\`: ${f.stderr.trim()}`).join("\n")}`
+          }
+        ]
+      };
+    }
+
+    const baseline = okReads[0];
+    const hashGroups = new Map<string, string[]>();
+    for (const r of okReads) {
+      const hash = sha256Hex(r.stdout).slice(0, 12);
+      const list = hashGroups.get(hash) ?? [];
+      list.push(r.hostId);
+      hashGroups.set(hash, list);
+    }
+
+    const summaryLines: string[] = [
+      `### Cross-Host Configuration Drift Report: \`${args.remotePath}\``,
+      `- Baseline host: \`${baseline.hostId}\``,
+      `- Distinct SHA-256 versions: **${hashGroups.size}**${hashGroups.size === 1 && failedReads.length === 0 ? " (✅ All nodes in sync)" : " (⚠️ Configuration drift detected)"}`
+    ];
+    for (const [hash, ids] of hashGroups.entries()) {
+      summaryLines.push(`  - \`sha256:${hash}\`: ${ids.map((id) => `\`${id}\``).join(", ")}`);
+    }
+    for (const f of failedReads) {
+      summaryLines.push(`  - 🔴 \`${f.hostId}\` (unreadable): ${f.stderr.trim()}`);
+    }
+
+    if (hashGroups.size > 1) {
+      summaryLines.push("");
+      for (const r of okReads.slice(1)) {
+        const d = createUnifiedDiff(
+          scrub(baseline.stdout),
+          scrub(r.stdout),
+          `${baseline.hostId}:${args.remotePath}`,
+          `${r.hostId}:${args.remotePath}`
+        );
+        if (!d.identical) {
+          summaryLines.push(
+            `#### Diff: \`${baseline.hostId}\` vs \`${r.hostId}\` (+${d.added} / -${d.removed})`,
+            `\`\`\`diff\n${d.diff}\n\`\`\``
+          );
+        }
+      }
+    }
+
+    return { content: [{ type: "text", text: summaryLines.join("\n") }] };
+  }
+);
+
+// 11. Model Tool: SFTP / SCP File Write, Upload, Download & Rollback (F5 Pre-Write Diff + Rollback)
 server.registerTool(
   "fleet_sftp_transfer",
   {
-    title: "Transfer or Write Files Over SFTP/SCP",
+    title: "Transfer, Write, or Rollback Files Over SFTP/SCP",
     description:
-      "Download files from remote Linux hosts, or upload/write configuration files across multiple Linux servers with automatic .fleetops.bak backups, read-only host lock checks, and critical system path protection.",
+      "Download files, upload/write configuration files with automatic pre-write Unified Diff preview and `.fleetops.bak` backups, or rollback a remote file from `.fleetops.bak`.",
     inputSchema: {
       operation: z
-        .enum(["download", "upload", "write_text"])
+        .enum(["download", "upload", "write_text", "rollback"])
         .describe(
-          "File transfer mode: 'download' (remote -> local), 'upload' (local file -> remote), or 'write_text' (inline string -> remote file)."
+          "'download' (remote -> local), 'upload' (local -> remote), 'write_text' (inline string -> remote with pre-write diff), or 'rollback' (restore <remotePath>.fleetops.bak)."
         ),
       targets: z.array(z.string()).min(1).describe("Target host IDs or 'tag:<role>' selectors."),
       remotePath: z.string().min(1).describe("Remote file path."),
       localPath: z
         .string()
         .optional()
-        .describe(
-          "Local file path (required for 'upload' and 'download'; when downloading from multiple hosts, each host saves into <localPath>/<hostId>_<basename>)."
-        ),
+        .describe("Local file path (required for 'upload' and 'download')."),
       textContent: z.string().optional().describe("UTF-8 text content when operation is 'write_text'."),
       createBackup: z
         .boolean()
@@ -1068,7 +1362,7 @@ server.registerTool(
       confirmMutating: z
         .boolean()
         .optional()
-        .describe("Required true after user approval for 'upload' and 'write_text' operations.")
+        .describe("Required true after user approval for 'upload', 'write_text', and 'rollback'.")
     }
   },
   async (args) => {
@@ -1095,16 +1389,7 @@ server.registerTool(
       if (!args.localPath) {
         return {
           isError: true,
-          content: [
-            {
-              type: "text",
-              text: tr(
-                locale,
-                "`localPath` is required when `operation` is `download`.",
-                "执行 download 操作时必须提供 localPath。"
-              )
-            }
-          ]
+          content: [{ type: "text", text: "`localPath` is required when `operation` is `download`." }]
         };
       }
       const started = Date.now();
@@ -1132,8 +1417,8 @@ server.registerTool(
             text: results
               .map((r) =>
                 r.ok
-                  ? `- 🟢 \`${r.hostId}\`: ${tr(locale, "Downloaded", "已下载")} \`${args.remotePath}\` (${r.durationMs}ms)`
-                  : `- 🔴 \`${r.hostId}\`: ${tr(locale, "Download failed", "下载失败")} — ${r.stderr.trim()}`
+                  ? `- 🟢 \`${r.hostId}\`: Downloaded \`${args.remotePath}\` (${r.durationMs}ms)`
+                  : `- 🔴 \`${r.hostId}\`: Download failed — ${r.stderr.trim()}`
               )
               .join("\n")
           }
@@ -1141,10 +1426,17 @@ server.registerTool(
       };
     }
 
+    const actionTag =
+      args.operation === "upload"
+        ? "sftp_upload"
+        : args.operation === "rollback"
+          ? "sftp_rollback"
+          : "sftp_write";
+
     const pathVerdict = classifyRemoteWritePath(args.remotePath, locale);
     if (pathVerdict.tier === "CRITICAL_BLOCKED") {
       audit.record({
-        action: args.operation === "upload" ? "sftp_upload" : "sftp_write",
+        action: actionTag,
         targets: hostIds,
         detail: `${args.operation} -> ${args.remotePath}`,
         safetyTier: "CRITICAL_BLOCKED",
@@ -1153,45 +1445,51 @@ server.registerTool(
       });
       return {
         isError: true,
-        content: [
-          {
-            type: "text",
-            text: `🛑 [${tr(locale, "SFTP Critical Path Blocked", "SFTP 高危路径拦截")}] ${pathVerdict.reason}`
-          }
-        ]
+        content: [{ type: "text", text: `🛑 [SFTP Critical Path Blocked] ${pathVerdict.reason}` }]
       };
     }
 
-    if (inventory.getGlobalReadOnly() || hosts.some((h) => h.readOnly)) {
-      const locked = inventory.getGlobalReadOnly()
-        ? [tr(locale, "Global Read-Only", "全局只读")]
-        : hosts.filter((h) => h.readOnly).map((h) => h.id);
+    const writeCheck = checkWriteAllowed(hosts, locale);
+    if (!writeCheck.ok) {
       audit.record({
-        action: args.operation === "upload" ? "sftp_upload" : "sftp_write",
+        action: actionTag,
         targets: hostIds,
         detail: `${args.operation} -> ${args.remotePath}`,
         safetyTier: "MUTATING_CONFIRM",
         status: "blocked",
-        reason: `Read-only locked: ${locked.join(", ")}`
+        reason: "Read-only lock active"
       });
       return {
         isError: true,
-        content: [
-          {
-            type: "text",
-            text: tr(
-              locale,
-              `🔒 [Read-Only Lock Blocked] Target is locked (${locked.join(", ")}); blocked writing to \`${args.remotePath}\`.`,
-              `🔒 [只读保护拦截] 目标处于只读锁定状态（${locked.join(", ")}），已阻止写入远端路径 \`${args.remotePath}\`。`
-            )
-          }
-        ]
+        content: [{ type: "text", text: writeCheck.errorText! }]
       };
     }
 
     if (!args.confirmMutating) {
+      let diffPreviewSection = "";
+      if (args.operation === "write_text" && typeof args.textContent === "string") {
+        // F5: Generate pre-write Unified Diff preview against live remote file
+        const sampleHosts = hosts.slice(0, 3);
+        const existingReads = await runAcrossHosts(sampleHosts, 3, (h) =>
+          readRemoteFile(h, args.remotePath, 131_072)
+        );
+        const previews = existingReads.map((r) => {
+          const oldText = r.ok ? r.stdout : "";
+          const d = createUnifiedDiff(
+            scrub(oldText),
+            scrub(args.textContent!),
+            `${r.hostId}:${args.remotePath}${r.ok ? "" : " (new file)"}`,
+            `${r.hostId}:${args.remotePath} (proposed)`
+          );
+          return d.identical
+            ? `#### \`${r.hostId}\`: No line changes detected`
+            : `#### Pre-Write Unified Diff on \`${r.hostId}\` (+${d.added} / -${d.removed})\n\`\`\`diff\n${d.diff}\n\`\`\``;
+        });
+        diffPreviewSection = `\n\n${previews.join("\n\n")}`;
+      }
+
       audit.record({
-        action: args.operation === "upload" ? "sftp_upload" : "sftp_write",
+        action: actionTag,
         targets: hostIds,
         detail: `${args.operation} -> ${args.remotePath}`,
         safetyTier: "MUTATING_CONFIRM",
@@ -1204,8 +1502,8 @@ server.registerTool(
             type: "text",
             text: tr(
               locale,
-              `⚠️ [User Confirmation Required for Remote File Write]\n- Operation: \`${args.operation}\`\n- Remote path: \`${args.remotePath}\`\n- Target hosts: ${hostIds.map((id) => `\`${id}\``).join(", ")}\n\nAsk the user for confirmation first, then re-call with \`confirmMutating: true\`.`,
-              `⚠️ [需要用户确认远程文件写入]\n- 操作：\`${args.operation}\`\n- 远端路径：\`${args.remotePath}\`\n- 目标主机：${hostIds.map((id) => `\`${id}\``).join(", ")}\n\n请先征得用户同意，随后携带 \`confirmMutating: true\` 重新调用。`
+              `⚠️ [User Confirmation Required for Remote File Operation]\n- Operation: \`${args.operation}\`\n- Remote path: \`${args.remotePath}\`\n- Target hosts: ${hostIds.map((id) => `\`${id}\``).join(", ")}${diffPreviewSection}\n\nPresent the target hosts and diff preview to the user first, then re-call with \`confirmMutating: true\`.`,
+              `⚠️ [需要用户确认远程文件操作]\n- 操作：\`${args.operation}\`\n- 远端路径：\`${args.remotePath}\`\n- 目标主机：${hostIds.map((id) => `\`${id}\``).join(", ")}${diffPreviewSection}\n\n请先向用户展示变更差异并征得同意，随后携带 \`confirmMutating: true\` 重新调用。`
             )
           }
         ]
@@ -1213,20 +1511,40 @@ server.registerTool(
     }
 
     const started = Date.now();
+    if (args.operation === "rollback") {
+      const results = await runAcrossHosts(hosts, 6, (h) =>
+        rollbackRemoteFile(h, args.remotePath)
+      );
+      audit.record({
+        action: "sftp_rollback",
+        targets: hostIds,
+        detail: `Rollback ${args.remotePath} from .fleetops.bak`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: results.every((r) => r.ok) ? "executed" : "failed",
+        durationMs: Date.now() - started
+      });
+      return {
+        isError: results.some((r) => !r.ok),
+        content: [
+          {
+            type: "text",
+            text: results
+              .map((r) =>
+                r.ok
+                  ? `- 🟢 \`${r.hostId}\`: Restored \`${args.remotePath}\` from \`.fleetops.bak\``
+                  : `- 🔴 \`${r.hostId}\`: Rollback failed — ${r.stderr.trim()}`
+              )
+              .join("\n")
+          }
+        ]
+      };
+    }
+
     if (args.operation === "upload") {
       if (!args.localPath || !fs.existsSync(args.localPath)) {
         return {
           isError: true,
-          content: [
-            {
-              type: "text",
-              text: tr(
-                locale,
-                `Local file does not exist: ${args.localPath ?? "(not provided)"}`,
-                `本地文件不存在：${args.localPath ?? "(未提供)"}`
-              )
-            }
-          ]
+          content: [{ type: "text", text: `Local file does not exist: ${args.localPath ?? "(not provided)"}` }]
         };
       }
       const results = await runAcrossHosts(hosts, 4, (h) =>
@@ -1247,8 +1565,8 @@ server.registerTool(
             text: results
               .map((r) =>
                 r.ok
-                  ? `- 🟢 \`${r.hostId}\`: ${tr(locale, "Uploaded to", "已上传至")} \`${args.remotePath}\` (${r.durationMs}ms)`
-                  : `- 🔴 \`${r.hostId}\`: ${tr(locale, "Upload failed", "上传失败")} — ${r.stderr.trim()}`
+                  ? `- 🟢 \`${r.hostId}\`: Uploaded to \`${args.remotePath}\` (${r.durationMs}ms)`
+                  : `- 🔴 \`${r.hostId}\`: Upload failed — ${r.stderr.trim()}`
               )
               .join("\n")
           }
@@ -1259,16 +1577,7 @@ server.registerTool(
     if (typeof args.textContent !== "string") {
       return {
         isError: true,
-        content: [
-          {
-            type: "text",
-            text: tr(
-              locale,
-              "`textContent` string is required when `operation` is `write_text`.",
-              "执行 write_text 时必须提供 textContent 字符串。"
-            )
-          }
-        ]
+        content: [{ type: "text", text: "`textContent` string is required when `operation` is `write_text`." }]
       };
     }
     const results = await runAcrossHosts(hosts, 6, (h) =>
@@ -1289,12 +1598,8 @@ server.registerTool(
           text: results
             .map((r) =>
               r.ok
-                ? `- 🟢 \`${r.hostId}\`: ${tr(locale, "Wrote", "已写入")} \`${args.remotePath}\`${
-                    args.createBackup !== false
-                      ? tr(locale, " (backed up .fleetops.bak)", "（已备份 .fleetops.bak）")
-                      : ""
-                  }`
-                : `- 🔴 \`${r.hostId}\`: ${tr(locale, "Write failed", "写入失败")} — ${r.stderr.trim()}`
+                ? `- 🟢 \`${r.hostId}\`: Wrote \`${args.remotePath}\`${args.createBackup !== false ? " (backed up .fleetops.bak)" : ""}`
+                : `- 🔴 \`${r.hostId}\`: Write failed — ${r.stderr.trim()}`
             )
             .join("\n")
         }
@@ -1303,21 +1608,663 @@ server.registerTool(
   }
 );
 
-// 11. Model Tool: Query Safety Audit Logs
+// 12. Model Tool: Transactional Atomic Config Deploy with Canary & Auto-Rollback (F6)
+server.registerTool(
+  "fleet_atomic_deploy",
+  {
+    title: "Transactional Atomic Config Deploy (Validate & Auto-Rollback)",
+    description:
+      "Deploy a configuration file transactionally across one or multiple Linux hosts: stages to a temp file, backs up `.fleetops.bak`, validates syntax (e.g. `nginx -t` or `docker compose config`), automatically rolls back `.fleetops.bak` if validation or reload fails, and runs on a canary host first for multi-host rollouts.",
+    inputSchema: {
+      targets: z.array(z.string()).min(1).describe("Target host IDs or 'tag:<role>' selectors."),
+      remotePath: z.string().min(1).describe("Destination remote configuration file path."),
+      textContent: z.string().describe("Full UTF-8 configuration file content to deploy."),
+      validateCommand: z
+        .string()
+        .optional()
+        .describe("Syntax validation command run immediately after replacement (e.g. 'nginx -t'); non-zero exit triggers instant auto-rollback."),
+      reloadCommand: z
+        .string()
+        .optional()
+        .describe("Optional service reload command run only after validation succeeds (e.g. 'systemctl reload nginx')."),
+      canaryFirst: z
+        .boolean()
+        .optional()
+        .describe("When deploying to multiple hosts, deploy and verify the first host before rolling out to remaining hosts (default true)."),
+      confirmMutating: z
+        .boolean()
+        .optional()
+        .describe("Set true ONLY after presenting the diff preview and obtaining user confirmation.")
+    }
+  },
+  async (args) => {
+    const locale = inventory.getLocale();
+    const hosts = inventory.resolveTargets({ targets: args.targets });
+    if (hosts.length === 0) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `No hosts matched: ${args.targets.join(", ")}` }]
+      };
+    }
+    const hostIds = hosts.map((h) => h.id);
+
+    const pathVerdict = classifyRemoteWritePath(args.remotePath, locale);
+    if (pathVerdict.tier === "CRITICAL_BLOCKED") {
+      audit.record({
+        action: "atomic_deploy",
+        targets: hostIds,
+        detail: `Atomic deploy -> ${args.remotePath}`,
+        safetyTier: "CRITICAL_BLOCKED",
+        status: "blocked",
+        reason: pathVerdict.reason
+      });
+      return {
+        isError: true,
+        content: [{ type: "text", text: `🛑 [Critical Path Blocked] ${pathVerdict.reason}` }]
+      };
+    }
+
+    for (const [label, cmd] of [
+      ["validateCommand", args.validateCommand],
+      ["reloadCommand", args.reloadCommand]
+    ] as const) {
+      if (cmd) {
+        const cv = classifyCommand(cmd, locale);
+        if (cv.tier === "CRITICAL_BLOCKED") {
+          audit.record({
+            action: "atomic_deploy",
+            targets: hostIds,
+            detail: `${label}: ${cmd}`,
+            safetyTier: "CRITICAL_BLOCKED",
+            status: "blocked",
+            reason: cv.reason
+          });
+          return {
+            isError: true,
+            content: [{ type: "text", text: `🛑 [Blocked ${label}] ${cv.reason}` }]
+          };
+        }
+      }
+    }
+
+    const writeCheck = checkWriteAllowed(hosts, locale);
+    if (!writeCheck.ok) {
+      audit.record({
+        action: "atomic_deploy",
+        targets: hostIds,
+        detail: `Atomic deploy -> ${args.remotePath}`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: "blocked",
+        reason: "Read-only lock active"
+      });
+      return { isError: true, content: [{ type: "text", text: writeCheck.errorText! }] };
+    }
+
+    if (!args.confirmMutating) {
+      const canary = hosts[0];
+      const liveRead = await readRemoteFile(canary, args.remotePath, 131_072);
+      const d = createUnifiedDiff(
+        scrub(liveRead.ok ? liveRead.stdout : ""),
+        scrub(args.textContent),
+        `${canary.id}:${args.remotePath}${liveRead.ok ? "" : " (new)"}`,
+        `${canary.id}:${args.remotePath} (proposed)`
+      );
+      audit.record({
+        action: "atomic_deploy",
+        targets: hostIds,
+        detail: `Atomic deploy preview -> ${args.remotePath}`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: "confirm_required"
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: [
+              "⚠️ [User Confirmation Required for Atomic Config Deploy]",
+              `- Target hosts (${hostIds.length}): ${hostIds.map((id) => `\`${id}\``).join(", ")}${hosts.length > 1 && args.canaryFirst !== false ? ` (Canary first: \`${canary.id}\`)` : ""}`,
+              `- Remote path: \`${args.remotePath}\` (auto-backup & auto-rollback enabled)`,
+              `- Validate command: \`${args.validateCommand || "(none)"}\``,
+              `- Reload command: \`${args.reloadCommand || "(none)"}\``,
+              "",
+              d.identical ? "*(Proposed content is identical to canary host)*" : `\`\`\`diff\n${d.diff}\n\`\`\``,
+              "",
+              "Ask the user to approve this deployment first, then re-call `fleet_atomic_deploy` with `confirmMutating: true`."
+            ].join("\n")
+          }
+        ]
+      };
+    }
+
+    const started = Date.now();
+    const lines: string[] = [];
+    const useCanary = hosts.length > 1 && args.canaryFirst !== false;
+
+    if (useCanary) {
+      const canary = hosts[0];
+      const canaryRes = await atomicDeployRemoteFile(
+        canary,
+        args.remotePath,
+        args.textContent,
+        args.validateCommand,
+        args.reloadCommand
+      );
+      if (!canaryRes.ok) {
+        audit.record({
+          action: "atomic_deploy",
+          targets: hostIds,
+          detail: `Canary failed & auto-rolled back on ${canary.id} (${args.remotePath})`,
+          safetyTier: "MUTATING_CONFIRM",
+          status: "failed",
+          durationMs: Date.now() - started
+        });
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: `🔴 **Canary Deploy Failed on \`${canary.id}\` (Auto-Rolled Back \`.fleetops.bak\`)**\nRemaining ${hosts.length - 1} host(s) were NOT touched.\n\`\`\`text\n${scrub(canaryRes.stderr || canaryRes.stdout)}\n\`\`\``
+            }
+          ]
+        };
+      }
+      lines.push(`- 🟢 \`${canary.id}\` (Canary): Validated & deployed (${canaryRes.durationMs}ms)`);
+      const rest = await runAcrossHosts(hosts.slice(1), 6, (h) =>
+        atomicDeployRemoteFile(
+          h,
+          args.remotePath,
+          args.textContent,
+          args.validateCommand,
+          args.reloadCommand
+        )
+      );
+      for (const r of rest) {
+        lines.push(
+          r.ok
+            ? `- 🟢 \`${r.hostId}\`: Validated & deployed (${r.durationMs}ms)`
+            : `- 🔴 \`${r.hostId}\`: Failed & auto-rolled back — ${scrub(r.stderr.trim())}`
+        );
+      }
+      const allOk = rest.every((r) => r.ok);
+      audit.record({
+        action: "atomic_deploy",
+        targets: hostIds,
+        detail: `Atomic deploy ${args.remotePath}`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: allOk ? "executed" : "failed",
+        durationMs: Date.now() - started
+      });
+      return {
+        isError: !allOk,
+        content: [{ type: "text", text: `### Atomic Config Deployment Summary\n${lines.join("\n")}` }]
+      };
+    }
+
+    const results = await runAcrossHosts(hosts, 6, (h) =>
+      atomicDeployRemoteFile(
+        h,
+        args.remotePath,
+        args.textContent,
+        args.validateCommand,
+        args.reloadCommand
+      )
+    );
+    const allOk = results.every((r) => r.ok);
+    audit.record({
+      action: "atomic_deploy",
+      targets: hostIds,
+      detail: `Atomic deploy ${args.remotePath}`,
+      safetyTier: "MUTATING_CONFIRM",
+      status: allOk ? "executed" : "failed",
+      durationMs: Date.now() - started
+    });
+    return {
+      isError: !allOk,
+      content: [
+        {
+          type: "text",
+          text: results
+            .map((r) =>
+              r.ok
+                ? `- 🟢 \`${r.hostId}\`: Validated & deployed \`${args.remotePath}\` (${r.durationMs}ms)`
+                : `- 🔴 \`${r.hostId}\`: Failed & auto-rolled back \`.fleetops.bak\` — ${scrub(r.stderr.trim())}`
+            )
+            .join("\n")
+        }
+      ]
+    };
+  }
+);
+
+// 13. Model Tool: Managed SSH Port Forwarding Tunnels (F4)
+server.registerTool(
+  "fleet_tunnel",
+  {
+    title: "Manage Local SSH Port-Forwarding Tunnels",
+    description:
+      "Create, list, or close secure local SSH port-forwarding tunnels (bound strictly to 127.0.0.1:<localPort> -> <hostId> -> <remoteHost>:<remotePort>) to access internal remote databases or dashboards without exposing public ports.",
+    inputSchema: {
+      action: z.enum(["list", "create", "close", "close_all"]).describe("Tunnel operation."),
+      hostId: z.string().optional().describe("Target SSH host ID (required for 'create')."),
+      localPort: z
+        .number()
+        .int()
+        .min(1024)
+        .max(65535)
+        .optional()
+        .describe("Local port on 127.0.0.1 to bind (required for 'create')."),
+      remoteHost: z
+        .string()
+        .optional()
+        .describe("Target host relative to the remote server (default '127.0.0.1')."),
+      remotePort: z
+        .number()
+        .int()
+        .min(1)
+        .max(65535)
+        .optional()
+        .describe("Remote service port (required for 'create', e.g. 5432, 3306, 6379)."),
+      label: z.string().optional().describe("Friendly label such as 'prod-postgres'."),
+      ttlMinutes: z
+        .number()
+        .int()
+        .min(1)
+        .max(720)
+        .optional()
+        .describe("Auto-close timeout in minutes (default 60)."),
+      tunnelId: z.string().optional().describe("Tunnel ID to close when action is 'close'.")
+    }
+  },
+  async (args) => {
+    if (args.action === "list") {
+      return {
+        content: [{ type: "text", text: JSON.stringify(tunnelMgr.list(), null, 2) }]
+      };
+    }
+
+    if (args.action === "close_all") {
+      const closed = tunnelMgr.closeAll();
+      audit.record({
+        action: "tunnel",
+        targets: ["*"],
+        detail: `Closed all SSH tunnels (${closed})`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+      return { content: [{ type: "text", text: `Closed ${closed} active SSH tunnel(s).` }] };
+    }
+
+    if (args.action === "close") {
+      if (!args.tunnelId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "`tunnelId` is required for `close`." }]
+        };
+      }
+      const ok = tunnelMgr.close(args.tunnelId);
+      audit.record({
+        action: "tunnel",
+        targets: ["*"],
+        detail: `Closed tunnel ${args.tunnelId}`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: ok ? `Closed tunnel \`${args.tunnelId}\`.` : `Tunnel \`${args.tunnelId}\` was not active.`
+          }
+        ]
+      };
+    }
+
+    if (!args.hostId || !args.localPort || !args.remotePort) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text: "`hostId`, `localPort`, and `remotePort` are required when creating an SSH tunnel."
+          }
+        ]
+      };
+    }
+
+    const host = inventory.listHosts().find((h) => h.id === args.hostId);
+    if (!host) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `Host "${args.hostId}" not found in inventory.` }]
+      };
+    }
+
+    try {
+      const created = await tunnelMgr.create({
+        host,
+        localPort: args.localPort,
+        remoteHost: args.remoteHost,
+        remotePort: args.remotePort,
+        label: args.label,
+        ttlMinutes: args.ttlMinutes
+      });
+      audit.record({
+        action: "tunnel",
+        targets: [host.id],
+        detail: `Opened tunnel 127.0.0.1:${created.localPort} -> ${created.remoteHost}:${created.remotePort}`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `🟢 SSH Tunnel Active: \`127.0.0.1:${created.localPort}\` -> \`${host.id}\` -> \`${created.remoteHost}:${created.remotePort}\` (ID: \`${created.id}\`, auto-expires ${created.expiresAt})`
+          }
+        ]
+      };
+    } catch (err) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text: `🔴 Failed to establish SSH tunnel: ${err instanceof Error ? err.message : String(err)}`
+          }
+        ]
+      };
+    }
+  }
+);
+
+// 14. Model Tool: Deep Host Inspector — Containers, Services & Listening Ports (F7)
+server.registerTool(
+  "fleet_inspect_host",
+  {
+    title: "Inspect Host Containers, System Services & Listening Ports",
+    description:
+      "Perform an agentless deep inspection of a remote Linux server's Docker/Podman containers (with live CPU/RAM usage), systemd/OpenRC services (highlighting failed units), and listening TCP/UDP ports.",
+    inputSchema: {
+      hostId: z.string().describe("Target host ID to inspect.")
+    }
+  },
+  async ({ hostId }) => {
+    const host = inventory.listHosts().find((h) => h.id === hostId);
+    if (!host) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `Host "${hostId}" not found.` }]
+      };
+    }
+
+    const started = Date.now();
+    const report = await inspectHostDeep(host);
+    audit.record({
+      action: "host_inspect",
+      targets: [host.id],
+      detail: `Deep container/service/port inspection`,
+      safetyTier: "SAFE_READ",
+      status: report.ok ? "executed" : "failed",
+      durationMs: Date.now() - started
+    });
+
+    if (!report.ok) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `🔴 Failed to inspect \`${host.id}\`: ${scrub(report.error ?? "")}` }]
+      };
+    }
+
+    const lines: string[] = [
+      `### Deep Host Inspection: \`${host.id}\` (Runtime: \`${report.containerRuntime}\`, Init: \`${report.initSystem}\`)`
+    ];
+
+    lines.push(`\n#### 🐳 Containers (${report.containers.length})`);
+    if (report.containers.length === 0) {
+      lines.push("*(No containers detected)*");
+    } else {
+      lines.push("| Name | Image | Status | CPU | Memory | Ports |", "| :--- | :--- | :--- | :--- | :--- | :--- |");
+      for (const c of report.containers) {
+        lines.push(
+          `| \`${c.name}\` | \`${c.image}\` | ${c.status} | ${c.cpuPercent || "-"} | ${c.memUsage || "-"} | ${c.ports || "-"} |`
+        );
+      }
+    }
+
+    const failedSvcs = report.services.filter((s) => s.failed);
+    lines.push(`\n#### ⚙️ Services (${report.services.length} shown, ${failedSvcs.length} failed)`);
+    if (report.services.length === 0) {
+      lines.push("*(No service manager units listed)*");
+    } else {
+      for (const s of report.services.slice(0, 25)) {
+        lines.push(
+          `- ${s.failed ? "🔴 **[FAILED]**" : "🟢"} \`${s.name}\` (${s.state}/${s.subState}) — ${s.description}`
+        );
+      }
+    }
+
+    lines.push(`\n#### 🔌 Listening Ports (${report.listeningPorts.length})`);
+    if (report.listeningPorts.length === 0) {
+      lines.push("*(No listening sockets reported or requires elevated privileges for PID names)*");
+    } else {
+      for (const p of report.listeningPorts) {
+        lines.push(`- \`${p.proto}\` **${p.localAddress}** ${p.process ? `— \`${p.process}\`` : ""}`);
+      }
+    }
+
+    return { content: [{ type: "text", text: scrub(lines.join("\n")) }] };
+  }
+);
+
+// 15. Model Tool: Persistent Remote Background Jobs via tmux / nohup (F8)
+server.registerTool(
+  "fleet_bg_job",
+  {
+    title: "Manage Persistent Remote Background Jobs (tmux / nohup)",
+    description:
+      "Start, monitor, read incremental logs from, list, or terminate long-running background jobs on a remote Linux host (survives SSH disconnects using tmux or POSIX nohup).",
+    inputSchema: {
+      action: z.enum(["start", "status", "logs", "list", "kill"]).describe("Background job operation."),
+      hostId: z.string().describe("Target remote host ID."),
+      command: z.string().optional().describe("Command to run in background (required for 'start')."),
+      label: z.string().optional().describe("Short label describing the background task."),
+      jobId: z.string().optional().describe("Job ID returned by 'start' (required for 'status', 'logs', 'kill')."),
+      tailLines: z.number().int().min(5).max(400).optional().describe("Number of log lines to fetch (default 80)."),
+      confirmMutating: z
+        .boolean()
+        .optional()
+        .describe("Required true after user approval when starting a mutating command or killing a job.")
+    }
+  },
+  async (args) => {
+    const locale = inventory.getLocale();
+    const host = inventory.listHosts().find((h) => h.id === args.hostId);
+    if (!host) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `Host "${args.hostId}" not found.` }]
+      };
+    }
+
+    if (args.action === "list") {
+      const jobs = await listRemoteBackgroundJobs(host);
+      return {
+        content: [{ type: "text", text: JSON.stringify(jobs, null, 2) }]
+      };
+    }
+
+    if (args.action === "status" || args.action === "logs") {
+      if (!args.jobId) {
+        return { isError: true, content: [{ type: "text", text: "`jobId` is required." }] };
+      }
+      const st = await queryRemoteBackgroundJob(host, args.jobId, args.tailLines ?? 80);
+      if (st.logTail) st.logTail = scrub(st.logTail);
+      return {
+        content: [{ type: "text", text: JSON.stringify(st, null, 2) }]
+      };
+    }
+
+    if (args.action === "kill") {
+      if (!args.jobId) {
+        return { isError: true, content: [{ type: "text", text: "`jobId` is required for `kill`." }] };
+      }
+      const writeCheck = checkWriteAllowed([host], locale);
+      if (!writeCheck.ok) {
+        return { isError: true, content: [{ type: "text", text: writeCheck.errorText! }] };
+      }
+      if (!args.confirmMutating) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `⚠️ Ask the user to confirm terminating background job \`${args.jobId}\` on \`${host.id}\`, then re-call with \`confirmMutating: true\`.`
+            }
+          ]
+        };
+      }
+      const res = await killRemoteBackgroundJob(host, args.jobId);
+      audit.record({
+        action: "bg_job",
+        targets: [host.id],
+        detail: `Kill job ${args.jobId}`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: res.killed ? "executed" : "failed"
+      });
+      return { content: [{ type: "text", text: res.message }] };
+    }
+
+    // action === "start"
+    if (!args.command) {
+      return { isError: true, content: [{ type: "text", text: "`command` is required for `start`." }] };
+    }
+    const verdict = classifyCommand(args.command, locale);
+    if (verdict.tier === "CRITICAL_BLOCKED") {
+      audit.record({
+        action: "bg_job",
+        targets: [host.id],
+        detail: args.command,
+        safetyTier: "CRITICAL_BLOCKED",
+        status: "blocked",
+        reason: verdict.reason
+      });
+      return {
+        isError: true,
+        content: [{ type: "text", text: `🛑 [Fleet Ops Guardrail Blocked] ${verdict.reason}` }]
+      };
+    }
+    if (verdict.tier === "MUTATING_CONFIRM") {
+      const writeCheck = checkWriteAllowed([host], locale);
+      if (!writeCheck.ok) {
+        return { isError: true, content: [{ type: "text", text: writeCheck.errorText! }] };
+      }
+      if (!args.confirmMutating) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `⚠️ [User Confirmation Required for Background Job]\n- Host: \`${host.id}\`\n- Command: \`${args.command}\`\n- Reason: ${verdict.reason}\n\nObtain explicit user confirmation first, then re-call with \`confirmMutating: true\`.`
+            }
+          ]
+        };
+      }
+    }
+
+    const startedJob = await startRemoteBackgroundJob(host, args.command, args.label);
+    audit.record({
+      action: "bg_job",
+      targets: [host.id],
+      detail: `Started ${startedJob.jobId} (${startedJob.runner}): ${scrub(args.command)}`,
+      safetyTier: verdict.tier,
+      status: "executed"
+    });
+    return {
+      content: [
+        {
+          type: "text",
+          text: `🟢 Started background job \`${startedJob.jobId}\` on \`${host.id}\` via \`${startedJob.runner}\` (PID: ${startedJob.pid ?? "pending"}).\nUse \`fleet_bg_job\` with \`action: "status"\` or \`"logs"\` and \`jobId: "${startedJob.jobId}"\` to monitor progress.`
+        }
+      ]
+    };
+  }
+);
+
+// 16. Model Tool: Agentless Linux Security Baseline & Hardening Audit (F10)
+server.registerTool(
+  "fleet_security_audit",
+  {
+    title: "Run Agentless Linux Security Hardening Audit",
+    description:
+      "Perform a 100% read-only security posture assessment across one or multiple Linux servers (SSH daemon hardening, active firewall detection, wildcard public ports, UID-0 accounts, /etc/shadow permissions, fail2ban, and pending security reboots) with a 0-100 security score.",
+    inputSchema: {
+      targets: z
+        .array(z.string())
+        .optional()
+        .describe("Target host IDs, 'all', or 'tag:<role>' selectors. Omit to scan all hosts.")
+    }
+  },
+  async (args) => {
+    const hosts = inventory.resolveTargets({ targets: args.targets });
+    if (hosts.length === 0) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: "No hosts matched for security audit." }]
+      };
+    }
+
+    const started = Date.now();
+    const reports = await runAcrossHosts(hosts, 6, (h) => runSecurityAuditOnHost(h));
+    audit.record({
+      action: "security_audit",
+      targets: hosts.map((h) => h.id),
+      detail: `Security baseline audit on ${hosts.length} host(s)`,
+      safetyTier: "SAFE_READ",
+      status: "executed",
+      durationMs: Date.now() - started
+    });
+
+    const blocks = reports.map((rep) => {
+      if (!rep.ok) {
+        return `#### \`${rep.hostId}\` — 🔴 Scan Failed\n${scrub(rep.error ?? "")}`;
+      }
+      const gradeIcon = rep.score >= 85 ? "🟢" : rep.score >= 65 ? "🟡" : "🔴";
+      const rows = rep.findings.map((f) => {
+        const icon =
+          f.severity === "high"
+            ? "🔴 [HIGH]"
+            : f.severity === "medium"
+              ? "🟠 [MEDIUM]"
+              : f.severity === "low"
+                ? "🟡 [LOW]"
+                : "✅ [PASS]";
+        return `- ${icon} **${f.title}** — \`${f.observed}\`${f.severity !== "pass" ? `\n  *Recommendation:* ${f.recommendation}` : ""}`;
+      });
+      const pubSection =
+        rep.publicPorts.length > 0
+          ? `\n- **Wildcard Public Listeners (\`0.0.0.0\` / \`::\`)**: ${rep.publicPorts.map((p) => `\`${p}\``).join(", ")}`
+          : "\n- **Wildcard Public Listeners**: *(none reported)*";
+      return `#### \`${rep.hostId}\` — ${gradeIcon} Security Score: **${rep.score} / 100**\n${rows.join("\n")}${pubSection}`;
+    });
+
+    return {
+      content: [
+        {
+          type: "text",
+          text: `### Fleet Ops Linux Security Baseline Report\n\n${blocks.join("\n\n")}`
+        }
+      ]
+    };
+  }
+);
+
+// 17. Model Tool: Query Safety Audit Logs
 server.registerTool(
   "fleet_audit_logs",
   {
     title: "Query Fleet Ops Safety & Execution Audit Logs",
     description:
-      "Read recent SSH command executions, SFTP transfers, policy changes, and blocked destructive command attempts from the persistent Fleet Ops audit log.",
+      "Read recent SSH command executions, SFTP transfers, atomic deployments, tunnels, background jobs, security scans, and blocked command attempts from the persistent Fleet Ops audit log.",
     inputSchema: {
-      limit: z
-        .number()
-        .int()
-        .min(1)
-        .max(200)
-        .optional()
-        .describe("Number of most recent entries (default 30)."),
+      limit: z.number().int().min(1).max(200).optional().describe("Number of most recent entries (default 30)."),
       hostId: z.string().optional().describe("Optional host ID to filter logs.")
     }
   },

@@ -13,21 +13,24 @@
    - Overlays role tags (`web`, `db`, `gateway`, `prod`), logical groups, custom SSH ports/keys, and per-host Read-Only locks in `${PLUGIN_DATA}/inventory.json`.
    - Executes commands, health probes, and config reads concurrently across host sets (`targets: ["web-1", "web-2"]` or `targets: ["tag:web"]`).
 
-2. **100% Agentless & Universal Linux Compatibility**
-   - Uses standard OpenSSH (`ssh` / `scp` SFTP mode) and a pure POSIX `/bin/sh` telemetry probe reading `/proc` and `df -Pk`.
+2. **100% Agentless, Multiplexed & Universal Linux Compatibility**
+   - Uses standard OpenSSH (`ssh` / `scp` SFTP mode) accelerated with **`ControlMaster` connection multiplexing** (~10x faster repeat probes/commands) and a pure POSIX `/bin/sh` telemetry probe reading `/proc` and `df -Pk`.
    - Works out-of-the-box on **Ubuntu/Debian, RHEL/Rocky, Alpine Linux (`musl` + OpenRC), OpenWrt (`procd` + BusyBox), Synology/QNAP NAS, and minimal containers**.
 
-3. **Defense-in-Depth Safety Guardrails & Audit Logging**
+3. **Defense-in-Depth Safety Guardrails, Secret Redaction & Audit Logging**
+   - **Automatic Secret & Credential Redaction**: Scrubs PEM private keys, AWS/GitHub/OpenAI/Google API keys, JWTs, database URI passwords, and `.env` secrets before outputs enter the LLM context window.
+   - **Sliding-Window Circuit Breaker & Orphan Process Cleanup**: Protects servers against runaway LLM loops and reaps timed-out remote child processes.
    - **Three-Tier Command & SFTP Classification**:
      - `SAFE_READ`: Read-only diagnostics (`df`, `ps`, `systemctl status`, `rc-status`, `journalctl`, `docker ps`, `ss`, etc.) execute without friction.
-     - `MUTATING_CONFIRM`: State-changing commands (`systemctl restart`, package installs, file writes) require unlocked hosts and explicit user approval (`confirmMutating: true`), plus `.fleetops.bak` automatic file backups.
+     - `MUTATING_CONFIRM`: State-changing commands (`systemctl restart`, package installs, file writes) require unlocked hosts and explicit user approval (`confirmMutating: true`), with **pre-write Unified Diff (`diff -u`) previews** and one-click `.fleetops.bak` rollback.
      - `CRITICAL_BLOCKED`: Destructive operations (`rm -rf /`, `mkfs`, `dd of=/dev/*`, `iptables -F`, `curl | sh`, `systemctl stop sshd`, `poweroff`, overwriting `/etc/shadow`) are hard-blocked unconditionally.
-   - **Host-Level `PreToolUse` Hook (`hooks.json`)**: Even if the model attempts raw `ssh`/`scp` via `run_command` or sets `confirmMutating: true`, Antigravity's native `PreToolUse` hook enforces hard blocks and prompts user confirmation.
-   - **Per-Host & Global Read-Only Locks + Persistent Audit Log**: Every command, probe, SFTP transfer, and blocked attempt is recorded to `${PLUGIN_DATA}/audit.jsonl`.
+   - **Transactional Atomic Deploy (`fleet_atomic_deploy`)**: Stages config edits, backs up `.fleetops.bak`, runs validation (`nginx -t`, `sshd -t`, `docker compose config`), automatically rolls back on validation/reload failure, and enforces canary-first multi-host rollouts.
+   - **Host-Level `PreToolUse` Hook (`hooks.json`) + Persistent Audit Log (`audit.jsonl`)**.
 
-4. **Interactive MCP App Dashboard + SRE Skills + Fleet Subagent**
-   - **MCP App UI (`ui://fleet-ops/dashboard.html`)**: Open inline in chat, in the side pane (`+` -> **Fleet Ops**), or full-page from the left sidebar to view live CPU/RAM/Disk bars, toggle Read-Only locks, edit hosts, attach selected nodes to model context, inspect safety audit logs, and switch UI language on the fly (**English** default, **简体中文**, **日本語**).
-   - **Bundled Skills**: `fleet-health-audit`, `service-troubleshooter`, and `log-forensics`.
+4. **Interactive Multi-Language MCP App Dashboard + Tunnels + Jobs + Security Baseline**
+   - **MCP App UI (`ui://fleet-ops/dashboard.html`)**: Live CPU/RAM/Disk progress bars with **SVG Sparkline trends**, **Host Deep Inspector Drawer** (Docker/Podman containers, `systemd`/`OpenRC` services, listening ports, and 0–100 **Linux Security Baseline Audit**), **Managed SSH Tunnels Tab** (`127.0.0.1` port forwarding), Read-Only & Secret-Redaction toggles, and instant language switching (**English** default, **简体中文**, **日本語**).
+   - **Persistent Background Jobs (`fleet_bg_job`)**: Run and monitor long-running tasks via `tmux` or POSIX `nohup`.
+   - **Bundled Skills**: `fleet-health-audit`, `service-troubleshooter`, `log-forensics`, and `security-hardening`.
    - **Bundled Subagent**: `fleet-operator` for large parallel multi-host audits without cluttering main chat context.
 
 ---

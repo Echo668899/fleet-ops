@@ -52,6 +52,39 @@ interface HostTelemetry {
   failedUnits?: number | null;
 }
 
+interface TelemetryHistoryPoint {
+  ts: string;
+  cpu?: number;
+  mem?: number;
+  disk?: number;
+  load1?: number;
+  latencyMs: number;
+}
+
+interface AlertThresholds {
+  cpuWarn: number;
+  cpuCrit: number;
+  memWarn: number;
+  memCrit: number;
+  diskWarn: number;
+  diskCrit: number;
+}
+
+interface ManagedTunnel {
+  id: string;
+  hostId: string;
+  localHost: string;
+  localPort: number;
+  remoteHost: string;
+  remotePort: number;
+  label: string;
+  pid: number | null;
+  startedAt: string;
+  expiresAt: string;
+  status: "active" | "exited";
+  lastError?: string;
+}
+
 interface AuditLogEntry {
   timestamp: string;
   action: string;
@@ -63,21 +96,81 @@ interface AuditLogEntry {
   durationMs?: number;
 }
 
+interface HostDeepInspection {
+  hostId: string;
+  checkedAt: string;
+  ok: boolean;
+  error?: string;
+  containerRuntime: "docker" | "podman" | "none";
+  containers: Array<{
+    name: string;
+    image: string;
+    status: string;
+    ports: string;
+    cpuPercent?: string;
+    memUsage?: string;
+  }>;
+  initSystem: string;
+  services: Array<{
+    name: string;
+    state: string;
+    subState: string;
+    description: string;
+    failed: boolean;
+  }>;
+  listeningPorts: Array<{
+    proto: string;
+    localAddress: string;
+    process: string;
+  }>;
+}
+
+interface HostSecurityAuditReport {
+  hostId: string;
+  checkedAt: string;
+  ok: boolean;
+  error?: string;
+  score: number;
+  findings: Array<{
+    id: string;
+    severity: "high" | "medium" | "low" | "pass";
+    title: string;
+    observed: string;
+    recommendation: string;
+  }>;
+  publicPorts: string[];
+}
+
 interface DashboardPayload {
   generatedAt: string;
   locale?: SupportedLocale;
   globalReadOnly: boolean;
+  redactSecrets?: boolean;
+  thresholds?: AlertThresholds;
   hosts: FleetHost[];
   telemetry: Record<string, HostTelemetry>;
+  history?: Record<string, TelemetryHistoryPoint[]>;
+  tunnels?: ManagedTunnel[];
   recentAudit: AuditLogEntry[];
   activeFilterTag?: string | null;
+  hostInspection?: HostDeepInspection;
+  securityReport?: HostSecurityAuditReport;
 }
+
+const DEFAULT_THRESH: AlertThresholds = {
+  cpuWarn: 75,
+  cpuCrit: 90,
+  memWarn: 80,
+  memCrit: 92,
+  diskWarn: 80,
+  diskCrit: 90
+};
 
 const state: {
   locale: SupportedLocale;
   userManuallyPickedLocale: boolean;
   payload: DashboardPayload;
-  activeTab: "hosts" | "audit";
+  activeTab: "hosts" | "tunnels" | "audit";
   selectedTag: string;
   searchQuery: string;
   selectedHosts: Set<string>;
@@ -85,6 +178,11 @@ const state: {
   canMessage: boolean;
   canUpdateContext: boolean;
   editingHostId: string | null;
+  inspectingHostId: string | null;
+  inspectSubTab: "containers" | "services" | "ports" | "security";
+  inspectLoading: boolean;
+  inspections: Record<string, HostDeepInspection>;
+  securityReports: Record<string, HostSecurityAuditReport>;
 } = {
   locale: DEFAULT_LOCALE,
   userManuallyPickedLocale: false,
@@ -92,8 +190,12 @@ const state: {
     generatedAt: "",
     locale: DEFAULT_LOCALE,
     globalReadOnly: false,
+    redactSecrets: true,
+    thresholds: DEFAULT_THRESH,
     hosts: [],
     telemetry: {},
+    history: {},
+    tunnels: [],
     recentAudit: []
   },
   activeTab: "hosts",
@@ -103,10 +205,15 @@ const state: {
   probingHosts: new Set(),
   canMessage: false,
   canUpdateContext: false,
-  editingHostId: null
+  editingHostId: null,
+  inspectingHostId: null,
+  inspectSubTab: "containers",
+  inspectLoading: false,
+  inspections: {},
+  securityReports: {}
 };
 
-const app = new App({ name: "Fleet Ops", version: "1.0.0" }, {});
+const app = new App({ name: "Fleet Ops", version: "1.1.0" }, {});
 
 function t(): UiDictionary {
   return UI_MESSAGES[state.locale] ?? UI_MESSAGES.en;
@@ -122,11 +229,30 @@ function escapeHtml(text: string): string {
   return div.innerHTML;
 }
 
-function barLevelClass(pct?: number): string {
+function barLevelClass(pct: number | undefined, warn: number, crit: number): string {
   if (pct === undefined) return "";
-  if (pct >= 88) return "crit";
-  if (pct >= 72) return "warn";
+  if (pct >= crit) return "crit";
+  if (pct >= warn) return "warn";
   return "";
+}
+
+/**
+ * F9: Renders an inline SVG sparkline polyline from recent telemetry history samples.
+ */
+function renderSparklineSvg(values: number[], color = "#38bdf8"): string {
+  if (values.length < 2) return "";
+  const w = 68;
+  const h = 16;
+  const step = w / (values.length - 1);
+  const pts = values
+    .map((v, idx) => {
+      const clamped = Math.max(0, Math.min(100, v));
+      const x = (idx * step).toFixed(1);
+      const y = (h - (clamped / 100) * (h - 2) - 1).toFixed(1);
+      return `${x},${y}`;
+    })
+    .join(" ");
+  return `<svg class="sparkline-svg" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/></svg>`;
 }
 
 function applyStaticTranslations() {
@@ -136,6 +262,7 @@ function applyStaticTranslations() {
 
   el("subtitle-text").textContent = dict.subtitleDefault;
   el("ro-switch-label").title = dict.roSwitchTitle;
+  el("redact-switch-label").title = dict.redactSwitchTitle;
   el("add-host-btn").textContent = dict.addHostBtn;
   const probeBtn = el<HTMLButtonElement>("probe-all-btn");
   probeBtn.textContent = state.probingHosts.size > 0 ? dict.probingBtn : dict.probeAllBtn;
@@ -143,9 +270,11 @@ function applyStaticTranslations() {
   el("lbl-stat-total").textContent = dict.statTotal;
   el("lbl-stat-online").textContent = dict.statOnlineOffline;
   el("lbl-stat-readonly").textContent = dict.statReadOnly;
+  el("lbl-stat-tunnels").textContent = dict.statTunnels;
   el("lbl-stat-audit").textContent = dict.statAudit;
 
   el("tab-hosts").textContent = dict.tabHosts;
+  el("tab-tunnels").textContent = dict.tabTunnels;
   el("tab-audit").textContent = dict.tabAudit;
   el<HTMLInputElement>("search-input").placeholder = dict.searchPlaceholder;
   el<HTMLInputElement>("search-input").setAttribute("aria-label", dict.searchPlaceholder);
@@ -155,7 +284,15 @@ function applyStaticTranslations() {
   el("compare-chat-btn").textContent = dict.compareChatBtn;
   el("clear-selection-btn").textContent = dict.clearSelectionBtn;
 
-  // Modal static labels & placeholders
+  // Tunnel form labels
+  el("lbl-tun-host").textContent = dict.tunnelHostLabel;
+  el("lbl-tun-lport").textContent = dict.tunnelLocalPort;
+  el("lbl-tun-rhost").textContent = dict.tunnelRemoteHost;
+  el("lbl-tun-rport").textContent = dict.tunnelRemotePort;
+  el("lbl-tun-label").textContent = dict.tunnelLabel;
+  el("create-tunnel-btn").textContent = dict.tunnelCreateBtn;
+
+  // Host modal labels
   el("host-modal-title").textContent = state.editingHostId
     ? dict.modalEditTitle(state.editingHostId)
     : dict.modalAddTitle;
@@ -183,6 +320,16 @@ function applyStaticTranslations() {
   el("delete-host-btn").textContent = dict.btnDeleteHost;
   el("cancel-host-btn").textContent = dict.btnCancel;
   el("save-host-btn").textContent = dict.btnSaveHost;
+
+  // Inspector modal tabs
+  el("itab-containers").textContent = dict.inspectTabContainers;
+  el("itab-services").textContent = dict.inspectTabServices;
+  el("itab-ports").textContent = dict.inspectTabPorts;
+  el("itab-security").textContent = dict.inspectTabSecurity;
+  el("close-inspect-btn").setAttribute("aria-label", dict.modalCloseAria);
+  if (state.inspectingHostId) {
+    el("inspect-modal-title").textContent = dict.inspectTitle(state.inspectingHostId);
+  }
 }
 
 function applyPayload(raw: unknown) {
@@ -191,12 +338,22 @@ function applyPayload(raw: unknown) {
   if (data.locale && !state.userManuallyPickedLocale) {
     state.locale = normalizeLocale(data.locale);
   }
+  if (data.hostInspection) {
+    state.inspections[data.hostInspection.hostId] = data.hostInspection;
+  }
+  if (data.securityReport) {
+    state.securityReports[data.securityReport.hostId] = data.securityReport;
+  }
   state.payload = {
     generatedAt: data.generatedAt ?? new Date().toISOString(),
     locale: state.locale,
     globalReadOnly: Boolean(data.globalReadOnly),
+    redactSecrets: data.redactSecrets !== undefined ? Boolean(data.redactSecrets) : true,
+    thresholds: { ...DEFAULT_THRESH, ...(data.thresholds ?? {}) },
     hosts: Array.isArray(data.hosts) ? data.hosts : [],
     telemetry: data.telemetry && typeof data.telemetry === "object" ? data.telemetry : {},
+    history: data.history && typeof data.history === "object" ? data.history : state.payload.history,
+    tunnels: Array.isArray(data.tunnels) ? data.tunnels : state.payload.tunnels,
     recentAudit: Array.isArray(data.recentAudit) ? data.recentAudit : []
   };
   if (data.activeFilterTag) {
@@ -215,19 +372,20 @@ async function callAction(params: Record<string, unknown>, silentOnError = false
     if (res?.structuredContent) {
       applyPayload(res.structuredContent);
     }
+    return res;
   } catch (err) {
     if (!silentOnError) {
-      const sub = el("subtitle-text");
-      sub.textContent = `${t().opFailedPrefix}${err instanceof Error ? err.message : String(err)}`;
+      el("subtitle-text").textContent = `${t().opFailedPrefix}${
+        err instanceof Error ? err.message : String(err)
+      }`;
     }
+    throw err;
   }
 }
 
 async function probeTargets(targets?: string[]) {
   const ids =
-    targets && targets.length > 0
-      ? targets
-      : state.payload.hosts.map((h) => h.id);
+    targets && targets.length > 0 ? targets : state.payload.hosts.map((h) => h.id);
   if (ids.length === 0) return;
 
   for (const id of ids) state.probingHosts.add(id);
@@ -251,21 +409,27 @@ async function probeTargets(targets?: string[]) {
 
 function renderSummaryAndToolbar() {
   const dict = t();
-  const { hosts, telemetry, recentAudit, globalReadOnly } = state.payload;
+  const { hosts, telemetry, recentAudit, globalReadOnly, redactSecrets, tunnels = [] } = state.payload;
   const probed = hosts.map((h) => telemetry[h.id]).filter(Boolean);
-  const online = probed.filter((tItem) => tItem.reachable).length;
-  const offline = probed.filter((tItem) => !tItem.reachable).length;
+  const online = probed.filter((item) => item.reachable).length;
+  const offline = probed.filter((item) => !item.reachable).length;
   const roCount = globalReadOnly ? hosts.length : hosts.filter((h) => h.readOnly).length;
+  const activeTunCount = tunnels.filter((tun) => tun.status === "active").length;
 
   el("stat-total").textContent = String(hosts.length);
   el("stat-online").textContent = String(online);
   el("stat-offline").textContent = String(offline);
   el("stat-readonly").textContent = String(roCount);
+  el("stat-tunnels").textContent = String(activeTunCount);
   el("stat-audit").textContent = String(recentAudit.length);
 
   const roToggle = el<HTMLInputElement>("global-ro-toggle");
   roToggle.checked = globalReadOnly;
   el("global-ro-label").textContent = globalReadOnly ? dict.roShieldLocked : dict.roShieldTiered;
+
+  const redactToggle = el<HTMLInputElement>("redact-toggle");
+  redactToggle.checked = redactSecrets !== false;
+  el("redact-label").textContent = redactSecrets !== false ? dict.redactOnLabel : dict.redactOffLabel;
 
   const allTags = new Set<string>();
   for (const h of hosts) {
@@ -281,6 +445,16 @@ function renderSummaryAndToolbar() {
         }</button>`
     )
     .join("");
+
+  // Populate tunnel host select
+  const tunHostSelect = el<HTMLSelectElement>("tun-host");
+  const prevVal = tunHostSelect.value;
+  tunHostSelect.innerHTML = hosts
+    .map((h) => `<option value="${escapeHtml(h.id)}">${escapeHtml(h.id)} (${escapeHtml(h.hostname)})</option>`)
+    .join("");
+  if (prevVal && hosts.some((h) => h.id === prevVal)) {
+    tunHostSelect.value = prevVal;
+  }
 
   const selBar = el("selection-bar");
   const count = state.selectedHosts.size;
@@ -316,6 +490,7 @@ function getFilteredHosts(): FleetHost[] {
 
 function renderHostsGrid() {
   const dict = t();
+  const thresh = state.payload.thresholds ?? DEFAULT_THRESH;
   const grid = el("hosts-grid");
   const filtered = getFilteredHosts();
 
@@ -336,6 +511,7 @@ function renderHostsGrid() {
   grid.innerHTML = filtered
     .map((h) => {
       const tel = state.payload.telemetry[h.id];
+      const series = state.payload.history?.[h.id] ?? [];
       const isProbing = state.probingHosts.has(h.id);
       const isSelected = state.selectedHosts.has(h.id);
       const isRo = state.payload.globalReadOnly || h.readOnly;
@@ -369,6 +545,9 @@ function renderHostsGrid() {
         chips.push(`<span class="chip chip-alert">${escapeHtml(dict.chipFailedUnits(tel.failedUnits))}</span>`);
       }
 
+      const cpuSeries = series.map((p) => p.cpu).filter((v): v is number => typeof v === "number");
+      const memSeries = series.map((p) => p.mem).filter((v): v is number => typeof v === "number");
+
       let bodyHtml = "";
       if (tel && !tel.reachable) {
         bodyHtml = `<div class="error-box">${escapeHtml(tel.error ?? "SSH connection failed")}</div>`;
@@ -379,25 +558,27 @@ function renderHostsGrid() {
         bodyHtml = `
           <div class="metrics">
             <div class="metric-row">
-              <div class="metric-header">
+              <div class="metric-header sparkline-row">
                 <span>${escapeHtml(dict.metricCpu(tel.cpuCores ?? 1, tel.load1 ?? "-"))}</span>
+                ${renderSparklineSvg(cpuSeries, "#38bdf8")}
                 <span>${tel.cpuPercent !== undefined ? `${tel.cpuPercent}%` : "-"}</span>
               </div>
-              <div class="metric-bar"><div class="metric-fill ${barLevelClass(tel.cpuPercent)}" style="width:${Math.min(100, cpuPct)}%"></div></div>
+              <div class="metric-bar"><div class="metric-fill ${barLevelClass(tel.cpuPercent, thresh.cpuWarn, thresh.cpuCrit)}" style="width:${Math.min(100, cpuPct)}%"></div></div>
             </div>
             <div class="metric-row">
-              <div class="metric-header">
+              <div class="metric-header sparkline-row">
                 <span>${escapeHtml(dict.metricMem(tel.memUsedMb ?? "-", tel.memTotalMb ?? "-"))}</span>
+                ${renderSparklineSvg(memSeries, "#10b981")}
                 <span>${tel.memPercent !== undefined ? `${tel.memPercent}%` : "-"}</span>
               </div>
-              <div class="metric-bar"><div class="metric-fill ${barLevelClass(tel.memPercent)}" style="width:${Math.min(100, memPct)}%"></div></div>
+              <div class="metric-bar"><div class="metric-fill ${barLevelClass(tel.memPercent, thresh.memWarn, thresh.memCrit)}" style="width:${Math.min(100, memPct)}%"></div></div>
             </div>
             <div class="metric-row">
               <div class="metric-header">
                 <span>${escapeHtml(dict.metricDisk(tel.diskUsedGb ?? "-", tel.diskTotalGb ?? "-"))}</span>
                 <span>${tel.diskPercent !== undefined ? `${tel.diskPercent}%` : "-"}</span>
               </div>
-              <div class="metric-bar"><div class="metric-fill ${barLevelClass(tel.diskPercent)}" style="width:${Math.min(100, diskPct)}%"></div></div>
+              <div class="metric-bar"><div class="metric-fill ${barLevelClass(tel.diskPercent, thresh.diskWarn, thresh.diskCrit)}" style="width:${Math.min(100, diskPct)}%"></div></div>
             </div>
           </div>`;
       } else {
@@ -428,6 +609,7 @@ function renderHostsGrid() {
             <span class="host-addr">${tel?.uptimeHuman ? escapeHtml(dict.uptimePrefix(tel.uptimeHuman)) : ""}</span>
             <div class="card-actions">
               <button type="button" class="btn btn-sm btn-secondary act-probe" data-id="${escapeHtml(h.id)}">${escapeHtml(dict.btnProbe)}</button>
+              <button type="button" class="btn btn-sm btn-secondary act-inspect" data-id="${escapeHtml(h.id)}">${escapeHtml(dict.btnInspect)}</button>
               <button type="button" class="btn btn-sm btn-secondary act-ro" data-id="${escapeHtml(h.id)}" data-ro="${
                 h.readOnly ? "1" : "0"
               }" title="${escapeHtml(dict.btnRoTitle)}">${escapeHtml(
@@ -443,6 +625,32 @@ function renderHostsGrid() {
           </div>
         </article>`;
     })
+    .join("");
+}
+
+function renderTunnelsList() {
+  const dict = t();
+  const container = el("tunnels-list");
+  const tunnels = state.payload.tunnels ?? [];
+  if (tunnels.length === 0) {
+    container.innerHTML = `<div class="empty-state"><p>${escapeHtml(dict.emptyTunnels)}</p></div>`;
+    return;
+  }
+
+  container.innerHTML = tunnels
+    .map(
+      (tun) => `
+      <div class="audit-item">
+        <div class="audit-top">
+          <span><strong>${escapeHtml(tun.label)}</strong> · <span class="${
+            tun.status === "active" ? "txt-ok" : "txt-err"
+          }">● ${escapeHtml(tun.status.toUpperCase())}</span> (PID ${tun.pid ?? "-"})</span>
+          <button type="button" class="btn btn-sm btn-danger act-close-tunnel" data-tid="${escapeHtml(tun.id)}">${escapeHtml(dict.tunnelCloseBtn)}</button>
+        </div>
+        <div class="audit-cmd">127.0.0.1:${tun.localPort} ──▶ ${escapeHtml(tun.hostId)} ──▶ ${escapeHtml(tun.remoteHost)}:${tun.remotePort}</div>
+        <div class="host-addr">Auto-expires: ${escapeHtml(tun.expiresAt.replace("T", " ").slice(0, 19))}</div>
+      </div>`
+    )
     .join("");
 }
 
@@ -485,18 +693,192 @@ function renderAuditList() {
     .join("");
 }
 
+function renderInspectorContent() {
+  const dict = t();
+  const hostId = state.inspectingHostId;
+  if (!hostId) return;
+
+  el("itab-containers").classList.toggle("active", state.inspectSubTab === "containers");
+  el("itab-services").classList.toggle("active", state.inspectSubTab === "services");
+  el("itab-ports").classList.toggle("active", state.inspectSubTab === "ports");
+  el("itab-security").classList.toggle("active", state.inspectSubTab === "security");
+
+  const box = el("inspect-content");
+  if (state.inspectLoading) {
+    box.innerHTML = `<div class="empty-state"><p>⏳ ${escapeHtml(dict.inspectLoading)}</p></div>`;
+    return;
+  }
+
+  if (state.inspectSubTab === "security") {
+    const rep = state.securityReports[hostId];
+    if (!rep) {
+      box.innerHTML = `
+        <div class="empty-state">
+          <p><button type="button" class="btn btn-primary" id="run-sec-scan-btn">${escapeHtml(dict.inspectRunSecurityBtn)}</button></p>
+        </div>`;
+      return;
+    }
+    if (!rep.ok) {
+      box.innerHTML = `<div class="error-box">${escapeHtml(rep.error ?? "Scan failed")}</div>`;
+      return;
+    }
+    const scoreClass = rep.score >= 85 ? "txt-ok" : rep.score >= 65 ? "txt-warn" : "txt-err";
+    box.innerHTML = `
+      <div class="score-banner">
+        <span><strong>${escapeHtml(dict.inspectScoreLabel)}</strong></span>
+        <strong class="stat-value ${scoreClass}">${rep.score} / 100</strong>
+      </div>
+      ${rep.findings
+        .map(
+          (f) => `
+        <div class="audit-item">
+          <div class="audit-top">
+            <strong>${
+              f.severity === "high"
+                ? "🔴 HIGH"
+                : f.severity === "medium"
+                  ? "🟠 MEDIUM"
+                  : f.severity === "low"
+                    ? "🟡 LOW"
+                    : "✅ PASS"
+            } · ${escapeHtml(f.title)}</strong>
+            <code>${escapeHtml(f.observed)}</code>
+          </div>
+          ${f.severity !== "pass" ? `<div class="host-addr">${escapeHtml(f.recommendation)}</div>` : ""}
+        </div>`
+        )
+        .join("")}`;
+    return;
+  }
+
+  const ins = state.inspections[hostId];
+  if (!ins) {
+    box.innerHTML = `<div class="empty-state"><p>${escapeHtml(dict.inspectLoading)}</p></div>`;
+    return;
+  }
+  if (!ins.ok) {
+    box.innerHTML = `<div class="error-box">${escapeHtml(ins.error ?? "Inspection failed")}</div>`;
+    return;
+  }
+
+  if (state.inspectSubTab === "containers") {
+    if (ins.containers.length === 0) {
+      box.innerHTML = `<div class="empty-state"><p>No containers detected (runtime: ${escapeHtml(ins.containerRuntime)}).</p></div>`;
+      return;
+    }
+    box.innerHTML = `
+      <table class="mini-table">
+        <thead><tr><th>Name</th><th>Image</th><th>Status</th><th>CPU / Mem</th><th></th></tr></thead>
+        <tbody>
+          ${ins.containers
+            .map(
+              (c) => `
+            <tr>
+              <td><strong>${escapeHtml(c.name)}</strong><div class="host-addr">${escapeHtml(c.ports)}</div></td>
+              <td><code>${escapeHtml(c.image)}</code></td>
+              <td>${escapeHtml(c.status)}</td>
+              <td>${escapeHtml(c.cpuPercent || "-")} / ${escapeHtml(c.memUsage || "-")}</td>
+              <td>${
+                state.canMessage
+                  ? `<button type="button" class="btn btn-sm btn-primary act-container-logs" data-cname="${escapeHtml(c.name)}">${escapeHtml(dict.btnAiContainerLogs)}</button>`
+                  : ""
+              }</td>
+            </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>`;
+    return;
+  }
+
+  if (state.inspectSubTab === "services") {
+    if (ins.services.length === 0) {
+      box.innerHTML = `<div class="empty-state"><p>No services reported (${escapeHtml(ins.initSystem)}).</p></div>`;
+      return;
+    }
+    box.innerHTML = `
+      <table class="mini-table">
+        <thead><tr><th>Unit</th><th>State</th><th>Description</th></tr></thead>
+        <tbody>
+          ${ins.services
+            .map(
+              (s) => `
+            <tr>
+              <td><strong class="${s.failed ? "txt-err" : ""}">${s.failed ? "🔴 " : "🟢 "}${escapeHtml(s.name)}</strong></td>
+              <td><code>${escapeHtml(s.state)}/${escapeHtml(s.subState)}</code></td>
+              <td>${escapeHtml(s.description)}</td>
+            </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>`;
+    return;
+  }
+
+  // Ports tab
+  if (ins.listeningPorts.length === 0) {
+    box.innerHTML = `<div class="empty-state"><p>No listening ports reported.</p></div>`;
+    return;
+  }
+  box.innerHTML = `
+    <table class="mini-table">
+      <thead><tr><th>Proto</th><th>Local Address</th><th>Process</th></tr></thead>
+      <tbody>
+        ${ins.listeningPorts
+          .map(
+            (p) => `
+          <tr>
+            <td><code>${escapeHtml(p.proto)}</code></td>
+            <td><strong>${escapeHtml(p.localAddress)}</strong></td>
+            <td><code>${escapeHtml(p.process || "-")}</code></td>
+          </tr>`
+          )
+          .join("")}
+      </tbody>
+    </table>`;
+}
+
 function renderAll() {
   el("view-hosts").hidden = state.activeTab !== "hosts";
+  el("view-tunnels").hidden = state.activeTab !== "tunnels";
   el("view-audit").hidden = state.activeTab !== "audit";
   el("host-filters").style.display = state.activeTab === "hosts" ? "flex" : "none";
   el("tab-hosts").classList.toggle("active", state.activeTab === "hosts");
+  el("tab-tunnels").classList.toggle("active", state.activeTab === "tunnels");
   el("tab-audit").classList.toggle("active", state.activeTab === "audit");
 
   renderSummaryAndToolbar();
   if (state.activeTab === "hosts") {
     renderHostsGrid();
+  } else if (state.activeTab === "tunnels") {
+    renderTunnelsList();
   } else {
     renderAuditList();
+  }
+  if (state.inspectingHostId && el<HTMLDialogElement>("inspect-modal").open) {
+    renderInspectorContent();
+  }
+}
+
+async function openInspectModal(hostId: string) {
+  state.inspectingHostId = hostId;
+  state.inspectSubTab = "containers";
+  el("inspect-modal-title").textContent = t().inspectTitle(hostId);
+  const dialog = el<HTMLDialogElement>("inspect-modal");
+  dialog.returnValue = "";
+  dialog.showModal();
+
+  if (!state.inspections[hostId]) {
+    state.inspectLoading = true;
+    renderInspectorContent();
+    try {
+      await callAction({ action: "inspect_host", hostId });
+    } finally {
+      state.inspectLoading = false;
+      renderInspectorContent();
+    }
+  } else {
+    renderInspectorContent();
   }
 }
 
@@ -581,8 +963,7 @@ async function submitHostModal() {
   });
 }
 
-function wireEvents() {
-  const dialog = el<HTMLDialogElement>("host-modal");
+function installLightDismissFallback(dialog: HTMLDialogElement) {
   if (!("closedBy" in HTMLDialogElement.prototype)) {
     dialog.addEventListener("click", (event) => {
       if (event.target !== dialog) return;
@@ -595,12 +976,21 @@ function wireEvents() {
       if (!isInside) dialog.close("cancel");
     });
   }
+}
 
-  el("close-modal-x-btn").addEventListener("click", () => dialog.close("cancel"));
-  el("cancel-host-btn").addEventListener("click", () => dialog.close("cancel"));
+function wireEvents() {
+  const hostDialog = el<HTMLDialogElement>("host-modal");
+  const inspectDialog = el<HTMLDialogElement>("inspect-modal");
+  installLightDismissFallback(hostDialog);
+  installLightDismissFallback(inspectDialog);
+
+  el("close-modal-x-btn").addEventListener("click", () => hostDialog.close("cancel"));
+  el("cancel-host-btn").addEventListener("click", () => hostDialog.close("cancel"));
+  el("close-inspect-btn").addEventListener("click", () => inspectDialog.close("cancel"));
+
   el("delete-host-btn").addEventListener("click", async () => {
     const targetId = state.editingHostId;
-    dialog.close("delete");
+    hostDialog.close("delete");
     if (targetId) {
       await callAction({ action: "remove_host", hostId: targetId });
     }
@@ -616,8 +1006,53 @@ function wireEvents() {
     }
   });
 
-  dialog.addEventListener("close", () => {
-    dialog.returnValue = "";
+  hostDialog.addEventListener("close", () => {
+    hostDialog.returnValue = "";
+  });
+  inspectDialog.addEventListener("close", () => {
+    inspectDialog.returnValue = "";
+  });
+
+  // Inspector sub-tabs & actions
+  for (const [btnId, tab] of [
+    ["itab-containers", "containers"],
+    ["itab-services", "services"],
+    ["itab-ports", "ports"],
+    ["itab-security", "security"]
+  ] as const) {
+    el(btnId).addEventListener("click", () => {
+      state.inspectSubTab = tab;
+      renderInspectorContent();
+    });
+  }
+
+  el("inspect-content").addEventListener("click", async (e) => {
+    const target = e.target as HTMLElement;
+    if (target.closest("#run-sec-scan-btn") && state.inspectingHostId) {
+      state.inspectLoading = true;
+      renderInspectorContent();
+      try {
+        await callAction({ action: "security_audit", hostId: state.inspectingHostId });
+      } finally {
+        state.inspectLoading = false;
+        renderInspectorContent();
+      }
+      return;
+    }
+
+    const logBtn = target.closest<HTMLButtonElement>(".act-container-logs");
+    if (logBtn?.dataset.cname && state.inspectingHostId && state.canMessage) {
+      inspectDialog.close("cancel");
+      await app.sendMessage({
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text: t().promptContainerLogs(state.inspectingHostId, logBtn.dataset.cname)
+          }
+        ]
+      });
+    }
   });
 
   el<HTMLSelectElement>("lang-select").addEventListener("change", (e) => {
@@ -637,13 +1072,68 @@ function wireEvents() {
     await callAction({ action: "set_global_readonly", readOnly: checked });
   });
 
+  el<HTMLInputElement>("redact-toggle").addEventListener("change", async (e) => {
+    const checked = (e.currentTarget as HTMLInputElement).checked;
+    state.payload.redactSecrets = checked;
+    renderSummaryAndToolbar();
+    await callAction({ action: "set_redact_secrets", redactSecrets: checked }, true);
+  });
+
   el("tab-hosts").addEventListener("click", () => {
     state.activeTab = "hosts";
+    renderAll();
+  });
+  el("tab-tunnels").addEventListener("click", () => {
+    state.activeTab = "tunnels";
     renderAll();
   });
   el("tab-audit").addEventListener("click", () => {
     state.activeTab = "audit";
     renderAll();
+  });
+
+  // F4: Tunnel creation & closing
+  el("create-tunnel-btn").addEventListener("click", async () => {
+    const errBox = el("tunnel-error");
+    errBox.hidden = true;
+    const hostId = el<HTMLSelectElement>("tun-host").value;
+    const localPort = Number.parseInt(el<HTMLInputElement>("tun-lport").value.trim(), 10);
+    const remoteHost = el<HTMLInputElement>("tun-rhost").value.trim() || "127.0.0.1";
+    const remotePort = Number.parseInt(el<HTMLInputElement>("tun-rport").value.trim(), 10);
+    const label = el<HTMLInputElement>("tun-label").value.trim() || undefined;
+
+    if (!hostId || !Number.isFinite(localPort) || !Number.isFinite(remotePort)) {
+      errBox.textContent = "Please provide a valid host, local port (1024-65535), and remote port.";
+      errBox.hidden = false;
+      return;
+    }
+
+    const btn = el<HTMLButtonElement>("create-tunnel-btn");
+    btn.disabled = true;
+    try {
+      await callAction(
+        {
+          action: "create_tunnel",
+          tunnel: { hostId, localPort, remoteHost, remotePort, label }
+        },
+        true
+      );
+      el<HTMLInputElement>("tun-lport").value = "";
+      el<HTMLInputElement>("tun-rport").value = "";
+      el<HTMLInputElement>("tun-label").value = "";
+    } catch (err) {
+      errBox.textContent = err instanceof Error ? err.message : String(err);
+      errBox.hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  el("tunnels-list").addEventListener("click", async (e) => {
+    const closeBtn = (e.target as HTMLElement).closest<HTMLButtonElement>(".act-close-tunnel");
+    if (closeBtn?.dataset.tid) {
+      await callAction({ action: "close_tunnel", tunnelId: closeBtn.dataset.tid });
+    }
   });
 
   el("tag-pills").addEventListener("click", (e) => {
@@ -691,12 +1181,7 @@ function wireEvents() {
     if (ids.length === 0) return;
     await app.sendMessage({
       role: "user",
-      content: [
-        {
-          type: "text",
-          text: t().promptCompareHosts(ids.join(", "))
-        }
-      ]
+      content: [{ type: "text", text: t().promptCompareHosts(ids.join(", ")) }]
     });
   });
 
@@ -715,6 +1200,12 @@ function wireEvents() {
     const probeBtn = target.closest<HTMLButtonElement>(".act-probe");
     if (probeBtn?.dataset.id) {
       await probeTargets([probeBtn.dataset.id]);
+      return;
+    }
+
+    const inspectBtn = target.closest<HTMLButtonElement>(".act-inspect");
+    if (inspectBtn?.dataset.id) {
+      await openInspectModal(inspectBtn.dataset.id);
       return;
     }
 
@@ -740,12 +1231,7 @@ function wireEvents() {
     if (diagBtn?.dataset.id && state.canMessage) {
       await app.sendMessage({
         role: "user",
-        content: [
-          {
-            type: "text",
-            text: t().promptDiagnoseHost(diagBtn.dataset.id)
-          }
-        ]
+        content: [{ type: "text", text: t().promptDiagnoseHost(diagBtn.dataset.id) }]
       });
     }
   });
@@ -789,5 +1275,7 @@ async function bootstrap() {
 }
 
 bootstrap().catch((err) => {
-  el("subtitle-text").textContent = `${t().initErrorPrefix}${err instanceof Error ? err.message : String(err)}`;
+  el("subtitle-text").textContent = `${t().initErrorPrefix}${
+    err instanceof Error ? err.message : String(err)
+  }`;
 });

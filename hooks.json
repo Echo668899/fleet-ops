@@ -2,7 +2,7 @@
   "fleet-ops-safety-gate": {
     "PreToolUse": [
       {
-        "matcher": "run_command|call_mcp_tool|.*fleet_exec|.*fleet_sftp_transfer",
+        "matcher": "run_command|call_mcp_tool|.*fleet_exec|.*fleet_sftp_transfer|.*fleet_atomic_deploy|.*fleet_bg_job",
         "hooks": [
           {
             "type": "command",

@@ -240,10 +240,10 @@ function assignProp(target, prop, value) {
     configurable: true
   });
 }
-function getElementAtPath(obj, path5) {
-  if (!path5)
+function getElementAtPath(obj, path6) {
+  if (!path6)
     return obj;
-  return path5.reduce((acc, key) => acc?.[key], obj);
+  return path6.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -492,11 +492,11 @@ function aborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path5, issues) {
+function prefixIssues(path6, issues) {
   return issues.map((iss) => {
     var _a;
     (_a = iss).path ?? (_a.path = []);
-    iss.path.unshift(path5);
+    iss.path.unshift(path6);
     return iss;
   });
 }
@@ -685,7 +685,7 @@ function treeifyError(error40, _mapper) {
     return issue2.message;
   };
   const result = { errors: [] };
-  const processError = (error41, path5 = []) => {
+  const processError = (error41, path6 = []) => {
     var _a, _b;
     for (const issue2 of error41.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
@@ -695,7 +695,7 @@ function treeifyError(error40, _mapper) {
       } else if (issue2.code === "invalid_element") {
         processError({ issues: issue2.issues }, issue2.path);
       } else {
-        const fullpath = [...path5, ...issue2.path];
+        const fullpath = [...path6, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -725,9 +725,9 @@ function treeifyError(error40, _mapper) {
   processError(error40);
   return result;
 }
-function toDotPath(path5) {
+function toDotPath(path6) {
   const segs = [];
-  for (const seg of path5) {
+  for (const seg of path6) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -14877,8 +14877,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path5) {
-      let input = path5;
+    function removeDotSegments(path6) {
+      let input = path6;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -14952,11 +14952,11 @@ var require_utils = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path5) {
-      if (path5 === "" || path5[0] === "/") {
-        return removeDotSegments(path5);
+    function removeDotSegmentsRelative(path6) {
+      if (path6 === "" || path6[0] === "/") {
+        return removeDotSegments(path6);
       }
-      const segments = path5.split("/");
+      const segments = path6.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -15319,8 +15319,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path5 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path5 && path5 !== "/" ? path5 : void 0;
+        const path6 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path6 && path6 !== "/" ? path6 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -18857,12 +18857,12 @@ var require_dist = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f2;
     };
-    function addFormats(ajv, list, fs5, exportName) {
+    function addFormats(ajv, list, fs6, exportName) {
       var _a;
       var _b;
       (_a = (_b = ajv.opts.code).formats) !== null && _a !== void 0 ? _a : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f2 of list)
-        ajv.addFormat(f2, fs5[f2]);
+        ajv.addFormat(f2, fs6[f2]);
     }
     module.exports = exports = formatsPlugin;
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -18871,9 +18871,9 @@ var require_dist = __commonJS({
 });
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/index.ts
-import fs4 from "node:fs";
-import os2 from "node:os";
-import path4 from "node:path";
+import fs5 from "node:fs";
+import os3 from "node:os";
+import path5 from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/node_modules/zod/v3/external.js
@@ -19354,8 +19354,8 @@ function getErrorMap() {
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path5, errorMaps, issueData } = params;
-  const fullPath = [...path5, ...issueData.path || []];
+  const { data, path: path6, errorMaps, issueData } = params;
+  const fullPath = [...path6, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -19471,11 +19471,11 @@ var errorUtil;
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path5, key) {
+  constructor(parent, value, path6, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path5;
+    this._path = path6;
     this._key = key;
   }
   get path() {
@@ -23059,11 +23059,11 @@ function normalizeObjectSchema(schema) {
   }
   return void 0;
 }
-function getDotPath(path5) {
-  if (path5.length === 0) {
+function getDotPath(path6) {
+  if (path6.length === 0) {
     return "object root";
   }
-  return path5.reduce((acc, seg, index) => {
+  return path6.reduce((acc, seg, index) => {
     if (index === 0) {
       return String(seg);
     }
@@ -28792,6 +28792,144 @@ function N3(Z, $, J, X, V) {
   return Z.registerResource($, J, { mimeType: p, ...X }, V);
 }
 
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/shared/diff.ts
+import crypto from "node:crypto";
+function sha256Hex(content) {
+  return crypto.createHash("sha256").update(content, "utf8").digest("hex");
+}
+function createUnifiedDiff(oldText, newText, oldLabel = "a/remote", newLabel = "b/proposed", contextLines = 3) {
+  const normOld = oldText.replace(/\r\n/g, "\n");
+  const normNew = newText.replace(/\r\n/g, "\n");
+  if (normOld === normNew) {
+    return { identical: true, diff: "", added: 0, removed: 0 };
+  }
+  const a = normOld === "" ? [] : normOld.split("\n");
+  const b = normNew === "" ? [] : normNew.split("\n");
+  if (a.length > 0 && a[a.length - 1] === "") a.pop();
+  if (b.length > 0 && b[b.length - 1] === "") b.pop();
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) {
+    start++;
+  }
+  let endA = a.length - 1;
+  let endB = b.length - 1;
+  while (endA >= start && endB >= start && a[endA] === b[endB]) {
+    endA--;
+    endB--;
+  }
+  const midA = a.slice(start, endA + 1);
+  const midB = b.slice(start, endB + 1);
+  const ops = [];
+  for (let idx = 0; idx < start; idx++) {
+    ops.push({ type: "equal", line: a[idx], oldLineNo: idx + 1, newLineNo: idx + 1 });
+  }
+  const m2 = midA.length;
+  const n = midB.length;
+  if (m2 * n <= 12e5) {
+    const dp = new Uint32Array((m2 + 1) * (n + 1));
+    const width = n + 1;
+    for (let i2 = m2 - 1; i2 >= 0; i2--) {
+      for (let j3 = n - 1; j3 >= 0; j3--) {
+        if (midA[i2] === midB[j3]) {
+          dp[i2 * width + j3] = dp[(i2 + 1) * width + (j3 + 1)] + 1;
+        } else {
+          const down = dp[(i2 + 1) * width + j3];
+          const right = dp[i2 * width + (j3 + 1)];
+          dp[i2 * width + j3] = down >= right ? down : right;
+        }
+      }
+    }
+    let i = 0;
+    let j2 = 0;
+    while (i < m2 && j2 < n) {
+      if (midA[i] === midB[j2]) {
+        ops.push({
+          type: "equal",
+          line: midA[i],
+          oldLineNo: start + i + 1,
+          newLineNo: start + j2 + 1
+        });
+        i++;
+        j2++;
+      } else if (dp[(i + 1) * width + j2] >= dp[i * width + (j2 + 1)]) {
+        ops.push({ type: "delete", line: midA[i], oldLineNo: start + i + 1 });
+        i++;
+      } else {
+        ops.push({ type: "insert", line: midB[j2], newLineNo: start + j2 + 1 });
+        j2++;
+      }
+    }
+    while (i < m2) {
+      ops.push({ type: "delete", line: midA[i], oldLineNo: start + i + 1 });
+      i++;
+    }
+    while (j2 < n) {
+      ops.push({ type: "insert", line: midB[j2], newLineNo: start + j2 + 1 });
+      j2++;
+    }
+  } else {
+    for (let i = 0; i < m2; i++) {
+      ops.push({ type: "delete", line: midA[i], oldLineNo: start + i + 1 });
+    }
+    for (let j2 = 0; j2 < n; j2++) {
+      ops.push({ type: "insert", line: midB[j2], newLineNo: start + j2 + 1 });
+    }
+  }
+  for (let offset = 0; endA + 1 + offset < a.length; offset++) {
+    ops.push({
+      type: "equal",
+      line: a[endA + 1 + offset],
+      oldLineNo: endA + 2 + offset,
+      newLineNo: endB + 2 + offset
+    });
+  }
+  let added = 0;
+  let removed = 0;
+  const changeIndices = [];
+  ops.forEach((op, idx) => {
+    if (op.type === "insert") {
+      added++;
+      changeIndices.push(idx);
+    } else if (op.type === "delete") {
+      removed++;
+      changeIndices.push(idx);
+    }
+  });
+  if (changeIndices.length === 0) {
+    return { identical: true, diff: "", added: 0, removed: 0 };
+  }
+  const hunks = [];
+  for (const idx of changeIndices) {
+    const s = Math.max(0, idx - contextLines);
+    const e = Math.min(ops.length - 1, idx + contextLines);
+    const prev = hunks[hunks.length - 1];
+    if (prev && s <= prev.endIdx + 1) {
+      prev.endIdx = Math.max(prev.endIdx, e);
+    } else {
+      hunks.push({ startIdx: s, endIdx: e });
+    }
+  }
+  const out = [`--- ${oldLabel}`, `+++ ${newLabel}`];
+  for (const h2 of hunks) {
+    const slice = ops.slice(h2.startIdx, h2.endIdx + 1);
+    const oldCount = slice.filter((o) => o.type !== "insert").length;
+    const newCount = slice.filter((o) => o.type !== "delete").length;
+    const firstOld = slice.find((o) => o.oldLineNo !== void 0)?.oldLineNo ?? 1;
+    const firstNew = slice.find((o) => o.newLineNo !== void 0)?.newLineNo ?? 1;
+    out.push(`@@ -${oldCount === 0 ? 0 : firstOld},${oldCount} +${newCount === 0 ? 0 : firstNew},${newCount} @@`);
+    for (const op of slice) {
+      const prefix = op.type === "equal" ? " " : op.type === "delete" ? "-" : "+";
+      out.push(`${prefix}${op.line}`);
+    }
+  }
+  return {
+    identical: false,
+    diff: out.join("\n"),
+    added,
+    removed
+  };
+}
+
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/shared/i18n.ts
 var DEFAULT_LOCALE = "en";
 function normalizeLocale(input) {
@@ -28800,6 +28938,78 @@ function normalizeLocale(input) {
   if (lower.startsWith("zh")) return "zh-CN";
   if (lower.startsWith("ja")) return "ja";
   return "en";
+}
+
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/shared/redact.ts
+var REDACTION_RULES = [
+  {
+    category: "PRIVATE_KEY",
+    regex: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g,
+    replace: "[REDACTED:PRIVATE_KEY]"
+  },
+  {
+    category: "AWS_KEY",
+    regex: /\b(A3T[A-Z0-9]|AKIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA|ASIA)[A-Z0-9]{16}\b/g,
+    replace: "[REDACTED:AWS_ACCESS_KEY]"
+  },
+  {
+    category: "GITHUB_TOKEN",
+    regex: /\b(gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g,
+    replace: "[REDACTED:GITHUB_TOKEN]"
+  },
+  {
+    category: "API_KEY",
+    regex: /\b(sk-(?:proj-|ant-|live_|test_)?[A-Za-z0-9_-]{20,}|rk_(?:live|test)_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{16,}|AIza[0-9A-Za-z_-]{35})\b/g,
+    replace: "[REDACTED:API_KEY]"
+  },
+  {
+    category: "JWT",
+    regex: /\b(Bearer\s+)eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/gi,
+    replace: "$1[REDACTED:JWT]"
+  },
+  {
+    category: "URI_PASSWORD",
+    regex: /\b(postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqp|amqps|http|https):\/\/([^:\s/@]+):([^@\s/]{3,})@/gi,
+    replace: "$1://$2:[REDACTED:URI_PASSWORD]@"
+  },
+  {
+    category: "ENV_SECRET",
+    regex: /\b([A-Za-z0-9_]*(?:PASSWORD|PASSWD|SECRET|API_KEY|ACCESS_KEY|SECRET_KEY|PRIVATE_KEY|AUTH_TOKEN|ACCESS_TOKEN|REFRESH_TOKEN|CLIENT_SECRET|DB_PASS|MYSQL_PWD|PGPASSWORD|REDIS_PASS)[A-Za-z0-9_]*)\s*([=:])\s*(['"]?)([^\s'"#;,]{4,})\3/gi,
+    replace: (_full, key, sep, quote) => `${key}${sep}${quote}[REDACTED:SECRET]${quote}`
+  }
+];
+function redactSecrets(input, enabled = true) {
+  if (!enabled || !input) {
+    return { text: input, redactedCount: 0, categories: [] };
+  }
+  let output = input;
+  let totalCount = 0;
+  const matchedCategories = /* @__PURE__ */ new Set();
+  for (const rule of REDACTION_RULES) {
+    let ruleHits = 0;
+    if (typeof rule.replace === "string") {
+      const replacement = rule.replace;
+      output = output.replace(rule.regex, (...args) => {
+        ruleHits++;
+        return replacement.replace("$1", args[1] ?? "").replace("$2", args[2] ?? "");
+      });
+    } else {
+      const fn = rule.replace;
+      output = output.replace(rule.regex, (sub, ...args) => {
+        ruleHits++;
+        return fn(sub, ...args.map(String));
+      });
+    }
+    if (ruleHits > 0) {
+      totalCount += ruleHits;
+      matchedCategories.add(rule.category);
+    }
+  }
+  return {
+    text: output,
+    redactedCount: totalCount,
+    categories: Array.from(matchedCategories)
+  };
 }
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/shared/safety.ts
@@ -29556,301 +29766,128 @@ var AuditLogger = class {
   }
 };
 
-// Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/inventory.ts
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/history.ts
 import fs2 from "node:fs";
-import os from "node:os";
 import path2 from "node:path";
-function expandHome(filepath) {
-  if (filepath === "~") return os.homedir();
-  if (filepath.startsWith("~/")) return path2.join(os.homedir(), filepath.slice(2));
-  return filepath;
-}
-function parseSshConfigContent(content, sourceFile = "~/.ssh/config", baseDir = path2.join(os.homedir(), ".ssh")) {
-  const hostsMap = /* @__PURE__ */ new Map();
-  const includes = [];
-  let currentAliases = [];
-  const lines = content.split(/\r?\n/);
-  for (const rawLine of lines) {
-    const stripped = rawLine.replace(/#.*$/, "").trim();
-    if (!stripped) continue;
-    const match = stripped.match(/^([A-Za-z][A-Za-z0-9]*)\s*(?:=|\s+)\s*(.+)$/);
-    if (!match) continue;
-    const key = match[1].toLowerCase();
-    const rawVal = match[2].trim().replace(/^"(.*)"$/, "$1");
-    if (key === "include") {
-      for (const token of rawVal.split(/\s+/)) {
-        const expanded = expandHome(token);
-        const resolved = path2.isAbsolute(expanded) ? expanded : path2.join(baseDir, expanded);
-        includes.push(resolved);
-      }
-      continue;
-    }
-    if (key === "match") {
-      currentAliases = [];
-      continue;
-    }
-    if (key === "host") {
-      const patterns = rawVal.split(/\s+/).filter(Boolean);
-      currentAliases = patterns.filter(
-        (p2) => !p2.includes("*") && !p2.includes("?") && !p2.startsWith("!")
-      );
-      for (const alias of currentAliases) {
-        if (!hostsMap.has(alias)) {
-          hostsMap.set(alias, { alias, sourceFile });
-        }
-      }
-      continue;
-    }
-    if (currentAliases.length === 0) continue;
-    for (const alias of currentAliases) {
-      const entry = hostsMap.get(alias);
-      if (!entry) continue;
-      if (key === "hostname" && !entry.hostname) {
-        entry.hostname = rawVal;
-      } else if (key === "user" && !entry.user) {
-        entry.user = rawVal;
-      } else if (key === "port" && !entry.port) {
-        const parsed = Number.parseInt(rawVal, 10);
-        if (Number.isFinite(parsed) && parsed > 0 && parsed <= 65535) {
-          entry.port = parsed;
-        }
-      } else if (key === "identityfile" && !entry.identityFile) {
-        entry.identityFile = expandHome(rawVal);
-      } else if (key === "proxyjump" && !entry.proxyJump) {
-        entry.proxyJump = rawVal;
-      }
-    }
-  }
-  return { hosts: Array.from(hostsMap.values()), includes };
-}
-function expandSimpleGlob(pattern) {
-  const dir = path2.dirname(pattern);
-  const base = path2.basename(pattern);
-  if (!fs2.existsSync(dir)) return [];
-  if (!base.includes("*") && !base.includes("?")) {
-    return fs2.existsSync(pattern) ? [pattern] : [];
-  }
-  const regexStr = "^" + base.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$";
-  const regex = new RegExp(regexStr);
-  try {
-    return fs2.readdirSync(dir).filter((name) => !name.startsWith(".") && regex.test(name)).sort().map((name) => path2.join(dir, name));
-  } catch {
-    return [];
-  }
-}
-function discoverSshConfigHosts(sshConfigPath2) {
-  const mainPath = sshConfigPath2 ?? path2.join(os.homedir(), ".ssh", "config");
-  if (!fs2.existsSync(mainPath)) return [];
-  const visited = /* @__PURE__ */ new Set();
-  const orderedResults = /* @__PURE__ */ new Map();
-  const loadFile = (filePath, depth) => {
-    if (depth > 2) return;
-    let real;
-    try {
-      real = fs2.realpathSync(filePath);
-    } catch {
-      return;
-    }
-    if (visited.has(real)) return;
-    visited.add(real);
-    let content;
-    try {
-      const stat = fs2.statSync(real);
-      if (!stat.isFile()) return;
-      content = fs2.readFileSync(real, "utf8");
-    } catch {
-      return;
-    }
-    const { hosts, includes } = parseSshConfigContent(content, filePath, path2.dirname(real));
-    for (const incPattern of includes) {
-      for (const matchedFile of expandSimpleGlob(incPattern)) {
-        loadFile(matchedFile, depth + 1);
-      }
-    }
-    for (const host of hosts) {
-      const existing = orderedResults.get(host.alias);
-      if (!existing) {
-        orderedResults.set(host.alias, host);
-      } else {
-        orderedResults.set(host.alias, {
-          ...host,
-          ...existing,
-          hostname: existing.hostname ?? host.hostname,
-          user: existing.user ?? host.user,
-          port: existing.port ?? host.port,
-          identityFile: existing.identityFile ?? host.identityFile,
-          proxyJump: existing.proxyJump ?? host.proxyJump
-        });
-      }
-    }
-  };
-  loadFile(mainPath, 0);
-  return Array.from(orderedResults.values());
-}
-var InventoryManager = class {
-  storePath;
-  sshConfigPath;
-  constructor(dataDir2, sshConfigPath2) {
+var DEFAULT_THRESHOLDS = {
+  cpuWarn: 75,
+  cpuCrit: 90,
+  memWarn: 80,
+  memCrit: 92,
+  diskWarn: 80,
+  diskCrit: 90
+};
+var MAX_POINTS = 24;
+var MetricsHistoryManager = class {
+  filePath;
+  cache = null;
+  constructor(dataDir2) {
     fs2.mkdirSync(dataDir2, { recursive: true });
-    this.storePath = path2.join(dataDir2, "inventory.json");
-    this.sshConfigPath = sshConfigPath2;
+    this.filePath = path2.join(dataDir2, "metrics-history.json");
   }
-  readStore() {
-    if (!fs2.existsSync(this.storePath)) {
-      return { version: 1, globalReadOnly: false, locale: DEFAULT_LOCALE, hosts: {} };
+  load() {
+    if (this.cache) return this.cache;
+    if (!fs2.existsSync(this.filePath)) {
+      this.cache = { version: 1, maxPointsPerHost: MAX_POINTS, series: {} };
+      return this.cache;
     }
     try {
-      const raw = JSON.parse(fs2.readFileSync(this.storePath, "utf8"));
-      return {
+      const raw = JSON.parse(fs2.readFileSync(this.filePath, "utf8"));
+      this.cache = {
         version: 1,
-        globalReadOnly: Boolean(raw.globalReadOnly),
-        locale: raw.locale ? normalizeLocale(raw.locale) : DEFAULT_LOCALE,
-        hosts: raw.hosts && typeof raw.hosts === "object" ? raw.hosts : {}
+        maxPointsPerHost: MAX_POINTS,
+        series: raw.series && typeof raw.series === "object" ? raw.series : {}
       };
+      return this.cache;
     } catch {
-      return { version: 1, globalReadOnly: false, locale: DEFAULT_LOCALE, hosts: {} };
+      this.cache = { version: 1, maxPointsPerHost: MAX_POINTS, series: {} };
+      return this.cache;
     }
   }
-  writeStore(store) {
-    const tmp = `${this.storePath}.tmp.${process.pid}`;
-    fs2.writeFileSync(tmp, JSON.stringify(store, null, 2) + "\n", { mode: 384 });
-    fs2.renameSync(tmp, this.storePath);
-  }
-  getGlobalReadOnly() {
-    return this.readStore().globalReadOnly;
-  }
-  setGlobalReadOnly(enabled) {
-    const store = this.readStore();
-    store.globalReadOnly = enabled;
-    this.writeStore(store);
-    return store;
-  }
-  getLocale() {
-    return this.readStore().locale;
-  }
-  setLocale(locale) {
-    const store = this.readStore();
-    store.locale = normalizeLocale(locale);
-    this.writeStore(store);
-    return store;
-  }
-  upsertHost(input) {
-    const id = input.id.trim();
-    if (!id || !/^[A-Za-z0-9._-]+$/.test(id)) {
-      throw new Error(
-        `Invalid host ID "${input.id}": only letters, numbers, dots, underscores, and hyphens are allowed.`
-      );
+  flush() {
+    if (!this.cache) return;
+    try {
+      const tmp = `${this.filePath}.tmp.${process.pid}`;
+      fs2.writeFileSync(tmp, JSON.stringify(this.cache) + "\n", { mode: 384 });
+      fs2.renameSync(tmp, this.filePath);
+    } catch {
     }
-    const store = this.readStore();
-    const prev = store.hosts[id] ?? { id };
-    store.hosts[id] = {
-      ...prev,
-      ...input,
-      id,
-      tags: input.tags ? Array.from(new Set(input.tags.map((t) => t.trim().toLowerCase()).filter(Boolean))) : prev.tags
-    };
-    this.writeStore(store);
-    const resolved = this.listHosts().find((h2) => h2.id === id);
-    if (!resolved) {
-      throw new Error(`Host "${id}" is marked disabled or could not be resolved.`);
-    }
-    return resolved;
   }
-  setHostReadOnly(id, readOnly) {
-    return this.upsertHost({ id, readOnly });
-  }
-  removeHost(id) {
-    const store = this.readStore();
-    const existed = Boolean(store.hosts[id]);
-    delete store.hosts[id];
-    this.writeStore(store);
-    const stillInSshConfig = discoverSshConfigHosts(this.sshConfigPath).some((h2) => h2.alias === id);
-    return { removedFromInventory: existed, stillInSshConfig };
-  }
-  listHosts() {
-    const store = this.readStore();
-    const sshHosts = discoverSshConfigHosts(this.sshConfigPath);
-    const sshMap = new Map(sshHosts.map((h2) => [h2.alias, h2]));
-    const allIds = /* @__PURE__ */ new Set([
-      ...sshHosts.map((h2) => h2.alias),
-      ...Object.keys(store.hosts)
-    ]);
-    const fleet = [];
-    for (const id of allIds) {
-      const sshEntry = sshMap.get(id);
-      const custom3 = store.hosts[id];
-      if (custom3?.disabled) continue;
-      const hostname2 = custom3?.hostname || sshEntry?.hostname || id;
-      const user = custom3?.user || sshEntry?.user;
-      const port = custom3?.port || sshEntry?.port || 22;
-      const identityFile = custom3?.identityFile ? expandHome(custom3.identityFile) : sshEntry?.identityFile;
-      const jumpHost = custom3?.jumpHost || sshEntry?.proxyJump;
-      const defaultTags = sshEntry ? ["ssh-config"] : ["custom"];
-      const tags = Array.from(
-        new Set([...custom3?.tags ?? [], ...defaultTags].map((t) => t.toLowerCase()))
-      );
-      const group = custom3?.group?.trim() || (sshEntry ? "ssh-config" : "default");
-      const readOnly = Boolean(custom3?.readOnly);
-      const notes = custom3?.notes?.trim() || "";
-      const source = sshEntry && custom3 ? "merged" : sshEntry ? "ssh_config" : "inventory";
-      fleet.push({
-        id,
-        hostname: hostname2,
-        user,
-        port,
-        identityFile,
-        jumpHost,
-        tags,
-        group,
-        readOnly,
-        notes,
-        source
+  recordBatch(items) {
+    const store = this.load();
+    let changed = false;
+    for (const item of items) {
+      if (!item.reachable) continue;
+      const arr = store.series[item.hostId] ?? [];
+      arr.push({
+        ts: item.checkedAt,
+        cpu: item.cpuPercent,
+        mem: item.memPercent,
+        disk: item.diskPercent,
+        load1: item.load1,
+        latencyMs: item.latencyMs
       });
-    }
-    return fleet.sort((a, b) => a.id.localeCompare(b.id));
-  }
-  /**
-   * Resolves hosts matching specific IDs, tag filter, or group filter.
-   */
-  resolveTargets(opts) {
-    const all = this.listHosts();
-    let filtered = all;
-    if (opts?.tag) {
-      const wantedTag = opts.tag.trim().toLowerCase();
-      filtered = filtered.filter((h2) => h2.tags.includes(wantedTag));
-    }
-    if (opts?.group) {
-      const wantedGroup = opts.group.trim().toLowerCase();
-      filtered = filtered.filter((h2) => h2.group.toLowerCase() === wantedGroup);
-    }
-    if (opts?.targets && opts.targets.length > 0) {
-      const normalized = opts.targets.map((t) => t.trim()).filter(Boolean);
-      if (!normalized.includes("*") && !normalized.includes("all")) {
-        const wantedSet = new Set(normalized);
-        filtered = filtered.filter((h2) => {
-          if (wantedSet.has(h2.id) || wantedSet.has(h2.hostname)) return true;
-          for (const item of wantedSet) {
-            if (item.startsWith("tag:") && h2.tags.includes(item.slice(4).toLowerCase())) {
-              return true;
-            }
-            if (item.startsWith("group:") && h2.group.toLowerCase() === item.slice(6).toLowerCase()) {
-              return true;
-            }
-          }
-          return false;
-        });
+      if (arr.length > MAX_POINTS) {
+        arr.splice(0, arr.length - MAX_POINTS);
       }
+      store.series[item.hostId] = arr;
+      changed = true;
     }
-    return filtered;
+    if (changed) this.flush();
+  }
+  getAllSeries(hostIds) {
+    const store = this.load();
+    if (!hostIds) return { ...store.series };
+    const out = {};
+    for (const id of hostIds) {
+      if (store.series[id]) out[id] = store.series[id];
+    }
+    return out;
   }
 };
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/ssh.ts
 import { spawn } from "node:child_process";
 import fs3 from "node:fs";
+import os from "node:os";
 import path3 from "node:path";
 var MAX_OUTPUT_BYTES = 128 * 1024;
-function buildSshArgs(host, connectTimeoutSec = 8) {
+var CIRCUIT_WINDOW_MS = 6e4;
+var hostCallTimestamps = /* @__PURE__ */ new Map();
+function checkCircuitBreaker(hostId) {
+  const limit = Number.parseInt(process.env.FLEET_OPS_CIRCUIT_LIMIT ?? "60", 10) || 60;
+  const now = Date.now();
+  const prev = hostCallTimestamps.get(hostId) ?? [];
+  const active = prev.filter((ts) => now - ts < CIRCUIT_WINDOW_MS);
+  if (active.length >= limit) {
+    hostCallTimestamps.set(hostId, active);
+    return { allowed: false, count: active.length, limit };
+  }
+  active.push(now);
+  hostCallTimestamps.set(hostId, active);
+  return { allowed: true, count: active.length, limit };
+}
+var muxDirCache = null;
+function getControlSocketPattern(customSshBin) {
+  if (process.env.FLEET_OPS_DISABLE_MUX === "1") return null;
+  const bin = customSshBin ?? process.env.FLEET_OPS_SSH_BIN ?? "ssh";
+  if (bin !== "ssh" && !bin.endsWith("/ssh")) {
+    return null;
+  }
+  if (!muxDirCache) {
+    const uid = typeof process.getuid === "function" ? process.getuid() : process.pid;
+    const candidate = path3.join(os.tmpdir(), `fo-mux-${uid}`);
+    try {
+      fs3.mkdirSync(candidate, { recursive: true, mode: 448 });
+      fs3.chmodSync(candidate, 448);
+      muxDirCache = candidate;
+    } catch {
+      return null;
+    }
+  }
+  return path3.join(muxDirCache, "%C");
+}
+function buildSshArgs(host, connectTimeoutSec = 8, options) {
   const baseArgs = [
     "-o",
     "BatchMode=yes",
@@ -29863,6 +29900,19 @@ function buildSshArgs(host, connectTimeoutSec = 8) {
     "-o",
     "ServerAliveCountMax=2"
   ];
+  if (options?.enableMux !== false) {
+    const sockPattern = getControlSocketPattern(options?.sshBinary);
+    if (sockPattern && sockPattern.length < 92) {
+      baseArgs.push(
+        "-o",
+        "ControlMaster=auto",
+        "-o",
+        "ControlPersist=120",
+        "-o",
+        `ControlPath=${sockPattern}`
+      );
+    }
+  }
   const useAliasDestination = host.source === "ssh_config";
   if (!useAliasDestination) {
     if (host.port && host.port !== 22) {
@@ -29877,10 +29927,8 @@ function buildSshArgs(host, connectTimeoutSec = 8) {
     if (host.jumpHost) {
       baseArgs.push("-J", host.jumpHost);
     }
-  } else {
-    if (host.identityFile) {
-      baseArgs.push("-i", host.identityFile);
-    }
+  } else if (host.identityFile) {
+    baseArgs.push("-i", host.identityFile);
   }
   const destination = host.source === "inventory" ? host.hostname : host.id;
   return { destination, baseArgs };
@@ -29894,6 +29942,17 @@ function buildScpSftpArgs(host, portFlag, connectTimeoutSec = 10) {
     "-o",
     "StrictHostKeyChecking=accept-new"
   ];
+  const sockPattern = getControlSocketPattern();
+  if (sockPattern && sockPattern.length < 92) {
+    baseArgs.push(
+      "-o",
+      "ControlMaster=auto",
+      "-o",
+      "ControlPersist=120",
+      "-o",
+      `ControlPath=${sockPattern}`
+    );
+  }
   const useAlias = host.source !== "inventory";
   if (!useAlias) {
     if (host.port && host.port !== 22) {
@@ -29910,17 +29969,41 @@ function buildScpSftpArgs(host, portFlag, connectTimeoutSec = 10) {
   const destination = !useAlias && host.user ? `${host.user}@${targetHost}` : targetHost;
   return { destination, baseArgs };
 }
+function shellQuote(value) {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
 async function execOnHost(host, remoteCommand, options) {
+  if (!options?.bypassCircuitBreaker) {
+    const cb = checkCircuitBreaker(host.id);
+    if (!cb.allowed) {
+      return {
+        hostId: host.id,
+        hostname: host.hostname,
+        ok: false,
+        exitCode: null,
+        stdout: "",
+        stderr: `Circuit breaker tripped for host "${host.id}": exceeded ${cb.limit} SSH operations within 60 seconds. Wait briefly before retrying.`,
+        durationMs: 0,
+        timedOut: false,
+        circuitBroken: true
+      };
+    }
+  }
   const timeoutMs = options?.timeoutMs ?? 25e3;
   const connectTimeoutSec = options?.connectTimeoutSec ?? 8;
   const sshBin = options?.sshBinary ?? process.env.FLEET_OPS_SSH_BIN ?? "ssh";
-  const { destination, baseArgs } = buildSshArgs(host, connectTimeoutSec);
+  const { destination, baseArgs } = buildSshArgs(host, connectTimeoutSec, {
+    sshBinary: sshBin
+  });
+  const isRealSsh = sshBin === "ssh" || sshBin.endsWith("/ssh");
+  const execTag = isRealSsh ? `FO_TAG_${process.pid}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}` : null;
+  const effectiveRemoteCmd = execTag ? `${execTag}=1; export ${execTag}; ${remoteCommand}` : remoteCommand;
   const args = [
     ...baseArgs,
     ...options?.stdinData !== void 0 ? [] : ["-n"],
     "--",
     destination,
-    remoteCommand
+    effectiveRemoteCmd
   ];
   const started = Date.now();
   return new Promise((resolve) => {
@@ -29937,6 +30020,13 @@ async function execOnHost(host, remoteCommand, options) {
       timedOut = true;
       child.kill("SIGTERM");
       setTimeout(() => child.kill("SIGKILL"), 1500).unref();
+      if (execTag) {
+        const cleanupCmd = `for p in /proc/[0-9]*/environ; do [ -r "$p" ] && tr '\\0' '\\n' < "$p" 2>/dev/null | grep -q '^${execTag}=1$' && kill -TERM "\${p#/proc/}" 2>/dev/null || true; done`;
+        const reaper = spawn(sshBin, [...baseArgs, "-n", "--", destination, cleanupCmd], {
+          stdio: "ignore"
+        });
+        setTimeout(() => reaper.kill("SIGKILL"), 4e3).unref();
+      }
     }, timeoutMs);
     child.stdout.on("data", (chunk) => {
       if (stdoutBuf.length < MAX_OUTPUT_BYTES) {
@@ -29975,7 +30065,7 @@ async function execOnHost(host, remoteCommand, options) {
 ${errMessage}` : errMessage;
       if (timedOut) {
         stderr = stderr ? `${stderr}
-SSH command timed out after ${timeoutMs}ms.` : `SSH command timed out after ${timeoutMs}ms.`;
+SSH command timed out after ${timeoutMs}ms (remote child processes signaled for cleanup).` : `SSH command timed out after ${timeoutMs}ms (remote child processes signaled for cleanup).`;
       }
       resolve({
         hostId: host.id,
@@ -30176,9 +30266,6 @@ async function probeHostTelemetry(host, options) {
   });
   return parseTelemetryOutput(host, res);
 }
-function shellQuote(value) {
-  return `'${value.replace(/'/g, `'\\''`)}'`;
-}
 async function readRemoteFile(host, remotePath, maxBytes = 65536) {
   const capped = Math.max(512, Math.min(262144, maxBytes));
   const cmd = `head -c ${capped} -- ${shellQuote(remotePath)}`;
@@ -30190,6 +30277,48 @@ async function writeRemoteFile(host, remotePath, content, createBackup = true) {
   const cmd = `${backupSnippet}cat > ${quoted}`;
   return execOnHost(host, cmd, {
     timeoutMs: 2e4,
+    stdinData: Buffer.from(content, "utf8")
+  });
+}
+async function rollbackRemoteFile(host, remotePath) {
+  const quoted = shellQuote(remotePath);
+  const bakQuoted = shellQuote(`${remotePath}.fleetops.bak`);
+  const cmd = `if [ ! -f ${bakQuoted} ]; then echo "Backup file not found: ${remotePath}.fleetops.bak" >&2; exit 44; fi && cp -p ${bakQuoted} ${quoted} && echo "ROLLED_BACK_OK"`;
+  return execOnHost(host, cmd, { timeoutMs: 15e3 });
+}
+async function atomicDeployRemoteFile(host, remotePath, content, validateCommand, reloadCommand) {
+  const qTarget = shellQuote(remotePath);
+  const qBak = shellQuote(`${remotePath}.fleetops.bak`);
+  const scriptLines = [
+    `set -e`,
+    `TMP_FILE="${remotePath}.fleetops.tmp.$$"`,
+    `HAD_ORIG=0`,
+    `if [ -f ${qTarget} ]; then HAD_ORIG=1; cp -p ${qTarget} ${qBak}; fi`,
+    `cat > "$TMP_FILE"`,
+    `if [ "$HAD_ORIG" = "1" ]; then chmod --reference=${qBak} "$TMP_FILE" 2>/dev/null || true; chown --reference=${qBak} "$TMP_FILE" 2>/dev/null || true; fi`,
+    `mv -f "$TMP_FILE" ${qTarget}`
+  ];
+  if (validateCommand && validateCommand.trim()) {
+    scriptLines.push(
+      `if ! (${validateCommand}); then`,
+      `  echo "VALIDATION_FAILED: auto-rolling back ${remotePath}" >&2`,
+      `  if [ "$HAD_ORIG" = "1" ]; then cp -p ${qBak} ${qTarget}; else rm -f ${qTarget}; fi`,
+      `  exit 65`,
+      `fi`
+    );
+  }
+  if (reloadCommand && reloadCommand.trim()) {
+    scriptLines.push(
+      `if ! (${reloadCommand}); then`,
+      `  echo "RELOAD_FAILED: auto-rolling back ${remotePath}" >&2`,
+      `  if [ "$HAD_ORIG" = "1" ]; then cp -p ${qBak} ${qTarget}; fi`,
+      `  exit 66`,
+      `fi`
+    );
+  }
+  scriptLines.push(`echo "ATOMIC_DEPLOY_OK"`);
+  return execOnHost(host, scriptLines.join("\n"), {
+    timeoutMs: 35e3,
     stdinData: Buffer.from(content, "utf8")
   });
 }
@@ -30247,12 +30376,1043 @@ Transfer timed out.` : stderr,
   });
 }
 
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/inspector.ts
+var POSIX_DEEP_INSPECT_SCRIPT = `LC_ALL=C
+echo "===SECTION:RUNTIME==="
+RT="none"
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  RT="docker"
+elif command -v podman >/dev/null 2>&1; then
+  RT="podman"
+fi
+echo "$RT"
+
+echo "===SECTION:CONTAINERS==="
+if [ "$RT" != "none" ]; then
+  $RT ps -a --format '{{.Names}}|{{.Image}}|{{.Status}}|{{.Ports}}' 2>/dev/null | head -n 40
+fi
+
+echo "===SECTION:CONTAINER_STATS==="
+if [ "$RT" != "none" ]; then
+  $RT stats --no-stream --format '{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}' 2>/dev/null | head -n 40
+fi
+
+echo "===SECTION:SERVICES==="
+if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+  echo "INIT=systemd"
+  systemctl list-units --type=service --state=failed --no-legend --no-pager 2>/dev/null | sed 's/^[* ]*//' | awk '{name=$1; act=$3; sub=$4; desc=""; for(i=5;i<=NF;i++) desc=desc (i==5?"":" ") $i; print name "|" act "|" sub "|" desc "|1"}' | head -n 20
+  systemctl list-units --type=service --state=running --no-legend --no-pager 2>/dev/null | sed 's/^[* ]*//' | awk '{name=$1; act=$3; sub=$4; desc=""; for(i=5;i<=NF;i++) desc=desc (i==5?"":" ") $i; print name "|" act "|" sub "|" desc "|0"}' | head -n 25
+elif command -v rc-status >/dev/null 2>&1; then
+  echo "INIT=openrc"
+  rc-status -a 2>/dev/null | awk '/\\[/{gsub(/\\[|\\]/,""); svc=$1; st=$NF; fail=(st=="crashed"||st=="stopped"?(st=="crashed"?1:0):0); print svc "|" st "|" st "|OpenRC service|" fail}' | head -n 30
+else
+  echo "INIT=other"
+fi
+
+echo "===SECTION:PORTS==="
+if command -v ss >/dev/null 2>&1; then
+  ss -tulpnH 2>/dev/null | awk '{proto=$1; local=$5; proc=$7; print proto "|" local "|" proc}' | head -n 35
+elif command -v netstat >/dev/null 2>&1; then
+  netstat -tulpn 2>/dev/null | awk 'NR>2 {proto=$1; local=$4; proc=$7; print proto "|" local "|" proc}' | head -n 35
+fi
+`;
+async function inspectHostDeep(host) {
+  const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
+  const res = await execOnHost(host, POSIX_DEEP_INSPECT_SCRIPT, {
+    timeoutMs: 18e3,
+    connectTimeoutSec: 6
+  });
+  if (!res.ok) {
+    return {
+      hostId: host.id,
+      checkedAt,
+      ok: false,
+      error: (res.stderr || `SSH exited with code ${res.exitCode ?? "unknown"}`).trim(),
+      containerRuntime: "none",
+      containers: [],
+      initSystem: "unknown",
+      services: [],
+      listeningPorts: []
+    };
+  }
+  const sections = /* @__PURE__ */ new Map();
+  let current = "";
+  for (const rawLine of res.stdout.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const match = line.match(/^===SECTION:([A-Z_]+)===$/);
+    if (match) {
+      current = match[1];
+      sections.set(current, []);
+      continue;
+    }
+    if (current) {
+      sections.get(current).push(line);
+    }
+  }
+  const rtRaw = (sections.get("RUNTIME")?.[0] ?? "none").trim();
+  const containerRuntime = rtRaw === "docker" || rtRaw === "podman" ? rtRaw : "none";
+  const statsMap = /* @__PURE__ */ new Map();
+  for (const row of sections.get("CONTAINER_STATS") ?? []) {
+    const [name, cpu, mem] = row.split("|");
+    if (name) {
+      statsMap.set(name.trim(), { cpu: (cpu ?? "").trim(), mem: (mem ?? "").trim() });
+    }
+  }
+  const containers = [];
+  for (const row of sections.get("CONTAINERS") ?? []) {
+    const [name, image, status, ports] = row.split("|");
+    if (!name) continue;
+    const st = statsMap.get(name.trim());
+    containers.push({
+      name: name.trim(),
+      image: (image ?? "").trim(),
+      status: (status ?? "").trim(),
+      ports: (ports ?? "").trim(),
+      cpuPercent: st?.cpu,
+      memUsage: st?.mem
+    });
+  }
+  let initSystem = "unknown";
+  const services = [];
+  for (const row of sections.get("SERVICES") ?? []) {
+    if (row.startsWith("INIT=")) {
+      initSystem = row.slice(5);
+      continue;
+    }
+    const [name, state, subState, desc, failFlag] = row.split("|");
+    if (!name) continue;
+    services.push({
+      name: name.trim(),
+      state: (state ?? "").trim(),
+      subState: (subState ?? "").trim(),
+      description: (desc ?? "").trim(),
+      failed: failFlag === "1"
+    });
+  }
+  const listeningPorts = [];
+  const seenPortKeys = /* @__PURE__ */ new Set();
+  for (const row of sections.get("PORTS") ?? []) {
+    const [proto, localAddress, proc] = row.split("|");
+    if (!proto || !localAddress) continue;
+    const key = `${proto}|${localAddress}`;
+    if (seenPortKeys.has(key)) continue;
+    seenPortKeys.add(key);
+    listeningPorts.push({
+      proto: proto.trim(),
+      localAddress: localAddress.trim(),
+      process: (proc ?? "").trim()
+    });
+  }
+  return {
+    hostId: host.id,
+    checkedAt,
+    ok: true,
+    containerRuntime,
+    containers,
+    initSystem,
+    services,
+    listeningPorts
+  };
+}
+
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/inventory.ts
+import fs4 from "node:fs";
+import os2 from "node:os";
+import path4 from "node:path";
+function expandHome(filepath) {
+  if (filepath === "~") return os2.homedir();
+  if (filepath.startsWith("~/")) return path4.join(os2.homedir(), filepath.slice(2));
+  return filepath;
+}
+function parseSshConfigContent(content, sourceFile = "~/.ssh/config", baseDir = path4.join(os2.homedir(), ".ssh")) {
+  const hostsMap = /* @__PURE__ */ new Map();
+  const includes = [];
+  let currentAliases = [];
+  const lines = content.split(/\r?\n/);
+  for (const rawLine of lines) {
+    const stripped = rawLine.replace(/#.*$/, "").trim();
+    if (!stripped) continue;
+    const match = stripped.match(/^([A-Za-z][A-Za-z0-9]*)\s*(?:=|\s+)\s*(.+)$/);
+    if (!match) continue;
+    const key = match[1].toLowerCase();
+    const rawVal = match[2].trim().replace(/^"(.*)"$/, "$1");
+    if (key === "include") {
+      for (const token of rawVal.split(/\s+/)) {
+        const expanded = expandHome(token);
+        const resolved = path4.isAbsolute(expanded) ? expanded : path4.join(baseDir, expanded);
+        includes.push(resolved);
+      }
+      continue;
+    }
+    if (key === "match") {
+      currentAliases = [];
+      continue;
+    }
+    if (key === "host") {
+      const patterns = rawVal.split(/\s+/).filter(Boolean);
+      currentAliases = patterns.filter(
+        (p2) => !p2.includes("*") && !p2.includes("?") && !p2.startsWith("!")
+      );
+      for (const alias of currentAliases) {
+        if (!hostsMap.has(alias)) {
+          hostsMap.set(alias, { alias, sourceFile });
+        }
+      }
+      continue;
+    }
+    if (currentAliases.length === 0) continue;
+    for (const alias of currentAliases) {
+      const entry = hostsMap.get(alias);
+      if (!entry) continue;
+      if (key === "hostname" && !entry.hostname) {
+        entry.hostname = rawVal;
+      } else if (key === "user" && !entry.user) {
+        entry.user = rawVal;
+      } else if (key === "port" && !entry.port) {
+        const parsed = Number.parseInt(rawVal, 10);
+        if (Number.isFinite(parsed) && parsed > 0 && parsed <= 65535) {
+          entry.port = parsed;
+        }
+      } else if (key === "identityfile" && !entry.identityFile) {
+        entry.identityFile = expandHome(rawVal);
+      } else if (key === "proxyjump" && !entry.proxyJump) {
+        entry.proxyJump = rawVal;
+      }
+    }
+  }
+  return { hosts: Array.from(hostsMap.values()), includes };
+}
+function expandSimpleGlob(pattern) {
+  const dir = path4.dirname(pattern);
+  const base = path4.basename(pattern);
+  if (!fs4.existsSync(dir)) return [];
+  if (!base.includes("*") && !base.includes("?")) {
+    return fs4.existsSync(pattern) ? [pattern] : [];
+  }
+  const regexStr = "^" + base.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$";
+  const regex = new RegExp(regexStr);
+  try {
+    return fs4.readdirSync(dir).filter((name) => !name.startsWith(".") && regex.test(name)).sort().map((name) => path4.join(dir, name));
+  } catch {
+    return [];
+  }
+}
+function discoverSshConfigHosts(sshConfigPath2) {
+  const mainPath = sshConfigPath2 ?? path4.join(os2.homedir(), ".ssh", "config");
+  if (!fs4.existsSync(mainPath)) return [];
+  const visited = /* @__PURE__ */ new Set();
+  const orderedResults = /* @__PURE__ */ new Map();
+  const loadFile = (filePath, depth) => {
+    if (depth > 2) return;
+    let real;
+    try {
+      real = fs4.realpathSync(filePath);
+    } catch {
+      return;
+    }
+    if (visited.has(real)) return;
+    visited.add(real);
+    let content;
+    try {
+      const stat = fs4.statSync(real);
+      if (!stat.isFile()) return;
+      content = fs4.readFileSync(real, "utf8");
+    } catch {
+      return;
+    }
+    const { hosts, includes } = parseSshConfigContent(content, filePath, path4.dirname(real));
+    for (const incPattern of includes) {
+      for (const matchedFile of expandSimpleGlob(incPattern)) {
+        loadFile(matchedFile, depth + 1);
+      }
+    }
+    for (const host of hosts) {
+      const existing = orderedResults.get(host.alias);
+      if (!existing) {
+        orderedResults.set(host.alias, host);
+      } else {
+        orderedResults.set(host.alias, {
+          ...host,
+          ...existing,
+          hostname: existing.hostname ?? host.hostname,
+          user: existing.user ?? host.user,
+          port: existing.port ?? host.port,
+          identityFile: existing.identityFile ?? host.identityFile,
+          proxyJump: existing.proxyJump ?? host.proxyJump
+        });
+      }
+    }
+  };
+  loadFile(mainPath, 0);
+  return Array.from(orderedResults.values());
+}
+var InventoryManager = class {
+  storePath;
+  sshConfigPath;
+  constructor(dataDir2, sshConfigPath2) {
+    fs4.mkdirSync(dataDir2, { recursive: true });
+    this.storePath = path4.join(dataDir2, "inventory.json");
+    this.sshConfigPath = sshConfigPath2;
+  }
+  readStore() {
+    if (!fs4.existsSync(this.storePath)) {
+      return {
+        version: 1,
+        globalReadOnly: false,
+        redactSecrets: true,
+        locale: DEFAULT_LOCALE,
+        thresholds: { ...DEFAULT_THRESHOLDS },
+        hosts: {}
+      };
+    }
+    try {
+      const raw = JSON.parse(fs4.readFileSync(this.storePath, "utf8"));
+      return {
+        version: 1,
+        globalReadOnly: Boolean(raw.globalReadOnly),
+        redactSecrets: raw.redactSecrets !== void 0 ? Boolean(raw.redactSecrets) : true,
+        locale: raw.locale ? normalizeLocale(raw.locale) : DEFAULT_LOCALE,
+        thresholds: { ...DEFAULT_THRESHOLDS, ...raw.thresholds ?? {} },
+        hosts: raw.hosts && typeof raw.hosts === "object" ? raw.hosts : {}
+      };
+    } catch {
+      return {
+        version: 1,
+        globalReadOnly: false,
+        redactSecrets: true,
+        locale: DEFAULT_LOCALE,
+        thresholds: { ...DEFAULT_THRESHOLDS },
+        hosts: {}
+      };
+    }
+  }
+  writeStore(store) {
+    const tmp = `${this.storePath}.tmp.${process.pid}`;
+    fs4.writeFileSync(tmp, JSON.stringify(store, null, 2) + "\n", { mode: 384 });
+    fs4.renameSync(tmp, this.storePath);
+  }
+  getGlobalReadOnly() {
+    return this.readStore().globalReadOnly;
+  }
+  setGlobalReadOnly(enabled) {
+    const store = this.readStore();
+    store.globalReadOnly = enabled;
+    this.writeStore(store);
+    return store;
+  }
+  getLocale() {
+    return this.readStore().locale;
+  }
+  setLocale(locale) {
+    const store = this.readStore();
+    store.locale = normalizeLocale(locale);
+    this.writeStore(store);
+    return store;
+  }
+  getRedactSecrets() {
+    return this.readStore().redactSecrets;
+  }
+  setRedactSecrets(enabled) {
+    const store = this.readStore();
+    store.redactSecrets = enabled;
+    this.writeStore(store);
+    return store;
+  }
+  getThresholds() {
+    return this.readStore().thresholds;
+  }
+  setThresholds(partial2) {
+    const store = this.readStore();
+    store.thresholds = { ...store.thresholds, ...partial2 };
+    this.writeStore(store);
+    return store;
+  }
+  upsertHost(input) {
+    const id = input.id.trim();
+    if (!id || !/^[A-Za-z0-9._-]+$/.test(id)) {
+      throw new Error(
+        `Invalid host ID "${input.id}": only letters, numbers, dots, underscores, and hyphens are allowed.`
+      );
+    }
+    const store = this.readStore();
+    const prev = store.hosts[id] ?? { id };
+    store.hosts[id] = {
+      ...prev,
+      ...input,
+      id,
+      tags: input.tags ? Array.from(new Set(input.tags.map((t) => t.trim().toLowerCase()).filter(Boolean))) : prev.tags
+    };
+    this.writeStore(store);
+    const resolved = this.listHosts().find((h2) => h2.id === id);
+    if (!resolved) {
+      throw new Error(`Host "${id}" is marked disabled or could not be resolved.`);
+    }
+    return resolved;
+  }
+  setHostReadOnly(id, readOnly) {
+    return this.upsertHost({ id, readOnly });
+  }
+  removeHost(id) {
+    const store = this.readStore();
+    const existed = Boolean(store.hosts[id]);
+    delete store.hosts[id];
+    this.writeStore(store);
+    const stillInSshConfig = discoverSshConfigHosts(this.sshConfigPath).some((h2) => h2.alias === id);
+    return { removedFromInventory: existed, stillInSshConfig };
+  }
+  listHosts() {
+    const store = this.readStore();
+    const sshHosts = discoverSshConfigHosts(this.sshConfigPath);
+    const sshMap = new Map(sshHosts.map((h2) => [h2.alias, h2]));
+    const allIds = /* @__PURE__ */ new Set([
+      ...sshHosts.map((h2) => h2.alias),
+      ...Object.keys(store.hosts)
+    ]);
+    const fleet = [];
+    for (const id of allIds) {
+      const sshEntry = sshMap.get(id);
+      const custom3 = store.hosts[id];
+      if (custom3?.disabled) continue;
+      const hostname2 = custom3?.hostname || sshEntry?.hostname || id;
+      const user = custom3?.user || sshEntry?.user;
+      const port = custom3?.port || sshEntry?.port || 22;
+      const identityFile = custom3?.identityFile ? expandHome(custom3.identityFile) : sshEntry?.identityFile;
+      const jumpHost = custom3?.jumpHost || sshEntry?.proxyJump;
+      const defaultTags = sshEntry ? ["ssh-config"] : ["custom"];
+      const tags = Array.from(
+        new Set([...custom3?.tags ?? [], ...defaultTags].map((t) => t.toLowerCase()))
+      );
+      const group = custom3?.group?.trim() || (sshEntry ? "ssh-config" : "default");
+      const readOnly = Boolean(custom3?.readOnly);
+      const notes = custom3?.notes?.trim() || "";
+      const source = sshEntry && custom3 ? "merged" : sshEntry ? "ssh_config" : "inventory";
+      fleet.push({
+        id,
+        hostname: hostname2,
+        user,
+        port,
+        identityFile,
+        jumpHost,
+        tags,
+        group,
+        readOnly,
+        notes,
+        source
+      });
+    }
+    return fleet.sort((a, b) => a.id.localeCompare(b.id));
+  }
+  /**
+   * Resolves hosts matching specific IDs, tag filter, or group filter.
+   */
+  resolveTargets(opts) {
+    const all = this.listHosts();
+    let filtered = all;
+    if (opts?.tag) {
+      const wantedTag = opts.tag.trim().toLowerCase();
+      filtered = filtered.filter((h2) => h2.tags.includes(wantedTag));
+    }
+    if (opts?.group) {
+      const wantedGroup = opts.group.trim().toLowerCase();
+      filtered = filtered.filter((h2) => h2.group.toLowerCase() === wantedGroup);
+    }
+    if (opts?.targets && opts.targets.length > 0) {
+      const normalized = opts.targets.map((t) => t.trim()).filter(Boolean);
+      if (!normalized.includes("*") && !normalized.includes("all")) {
+        const ordered = [];
+        const seen = /* @__PURE__ */ new Set();
+        for (const item of normalized) {
+          for (const h2 of filtered) {
+            if (seen.has(h2.id)) continue;
+            const matches = h2.id === item || h2.hostname === item || item.startsWith("tag:") && h2.tags.includes(item.slice(4).toLowerCase()) || item.startsWith("group:") && h2.group.toLowerCase() === item.slice(6).toLowerCase();
+            if (matches) {
+              seen.add(h2.id);
+              ordered.push(h2);
+            }
+          }
+        }
+        filtered = ordered;
+      }
+    }
+    return filtered;
+  }
+};
+
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/jobs.ts
+function sanitizeJobId(raw) {
+  const cleaned = raw.trim().replace(/[^A-Za-z0-9_-]/g, "");
+  if (!cleaned) {
+    throw new Error("Invalid jobId.");
+  }
+  return cleaned.slice(0, 48);
+}
+async function startRemoteBackgroundJob(host, command, label) {
+  const jobId = `job_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const jobDir = `/tmp/.fleetops-jobs/${jobId}`;
+  const safeLabel = (label?.trim() || command.slice(0, 60)).replace(/[\r\n]/g, " ");
+  const runnerScript = [
+    `#!/bin/sh`,
+    `echo $$ > ${shellQuote(`${jobDir}/pid`)}`,
+    `(${command}) >> ${shellQuote(`${jobDir}/out.log`)} 2>&1`,
+    `EC=$?`,
+    `echo "$EC" > ${shellQuote(`${jobDir}/exit_code`)}`,
+    `exit "$EC"`
+  ].join("\n");
+  const bootstrapCmd = [
+    `mkdir -p -m 700 /tmp/.fleetops-jobs ${shellQuote(jobDir)}`,
+    `cat > ${shellQuote(`${jobDir}/run.sh`)}`,
+    `chmod 700 ${shellQuote(`${jobDir}/run.sh`)}`,
+    `printf '%s\\n' ${shellQuote((/* @__PURE__ */ new Date()).toISOString())} > ${shellQuote(`${jobDir}/started_at`)}`,
+    `printf '%s\\n' ${shellQuote(safeLabel)} > ${shellQuote(`${jobDir}/label`)}`,
+    `if command -v tmux >/dev/null 2>&1; then`,
+    `  echo "tmux" > ${shellQuote(`${jobDir}/runner`)}`,
+    `  tmux new-session -d -s ${shellQuote(`fo_${jobId}`)} "sh ${jobDir}/run.sh"`,
+    `  sleep 0.1 2>/dev/null || true`,
+    `else`,
+    `  echo "nohup" > ${shellQuote(`${jobDir}/runner`)}`,
+    `  nohup sh ${shellQuote(`${jobDir}/run.sh`)} </dev/null >/dev/null 2>&1 &`,
+    `  sleep 0.1 2>/dev/null || true`,
+    `fi`,
+    `PID=$(cat ${shellQuote(`${jobDir}/pid`)} 2>/dev/null || echo "")`,
+    `RUNNER=$(cat ${shellQuote(`${jobDir}/runner`)} 2>/dev/null || echo "nohup")`,
+    `echo "JOB_STARTED|$PID|$RUNNER"`
+  ].join("\n");
+  const res = await execOnHost(host, bootstrapCmd, {
+    timeoutMs: 15e3,
+    stdinData: Buffer.from(runnerScript, "utf8")
+  });
+  if (!res.ok) {
+    throw new Error(res.stderr.trim() || `Failed to launch background job on ${host.id}`);
+  }
+  const line = res.stdout.split(/\r?\n/).find((l) => l.startsWith("JOB_STARTED|"));
+  const parts = line ? line.split("|") : [];
+  const pid = parts[1] ? Number.parseInt(parts[1], 10) || void 0 : void 0;
+  const runner = parts[2] === "tmux" ? "tmux" : "nohup";
+  return {
+    jobId,
+    hostId: host.id,
+    state: "running",
+    pid,
+    runner,
+    startedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    label: safeLabel
+  };
+}
+async function queryRemoteBackgroundJob(host, rawJobId, tailLines = 60) {
+  const jobId = sanitizeJobId(rawJobId);
+  const jobDir = `/tmp/.fleetops-jobs/${jobId}`;
+  const lines = Math.max(5, Math.min(400, tailLines));
+  const cmd = [
+    `if [ ! -d ${shellQuote(jobDir)} ]; then echo "STATE=not_found"; exit 0; fi`,
+    `PID=$(cat ${shellQuote(`${jobDir}/pid`)} 2>/dev/null || echo "")`,
+    `EC=$(cat ${shellQuote(`${jobDir}/exit_code`)} 2>/dev/null || echo "")`,
+    `RUNNER=$(cat ${shellQuote(`${jobDir}/runner`)} 2>/dev/null || echo "nohup")`,
+    `STARTED=$(cat ${shellQuote(`${jobDir}/started_at`)} 2>/dev/null || echo "")`,
+    `LABEL=$(cat ${shellQuote(`${jobDir}/label`)} 2>/dev/null || echo "")`,
+    `ALIVE=0`,
+    `if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then ALIVE=1; fi`,
+    `echo "PID=$PID"`,
+    `echo "EC=$EC"`,
+    `echo "ALIVE=$ALIVE"`,
+    `echo "RUNNER=$RUNNER"`,
+    `echo "STARTED=$STARTED"`,
+    `echo "LABEL=$LABEL"`,
+    `echo "===LOG==="`,
+    `tail -n ${lines} ${shellQuote(`${jobDir}/out.log`)} 2>/dev/null || true`
+  ].join("\n");
+  const res = await execOnHost(host, cmd, { timeoutMs: 12e3 });
+  if (!res.ok) {
+    throw new Error(res.stderr.trim() || `Failed to query job ${jobId} on ${host.id}`);
+  }
+  if (res.stdout.includes("STATE=not_found")) {
+    return { jobId, hostId: host.id, state: "not_found" };
+  }
+  const [headerPart, logPart = ""] = res.stdout.split("===LOG===\n");
+  const kv = /* @__PURE__ */ new Map();
+  for (const row of headerPart.split(/\r?\n/)) {
+    const idx = row.indexOf("=");
+    if (idx > 0) kv.set(row.slice(0, idx), row.slice(idx + 1));
+  }
+  const pid = kv.get("PID") ? Number.parseInt(kv.get("PID"), 10) || void 0 : void 0;
+  const ecStr = kv.get("EC") ?? "";
+  const exitCode = ecStr !== "" ? Number.parseInt(ecStr, 10) : null;
+  const alive = kv.get("ALIVE") === "1";
+  let state = "running";
+  if (!alive) {
+    if (exitCode === 0) state = "completed";
+    else state = "failed";
+  }
+  return {
+    jobId,
+    hostId: host.id,
+    state,
+    pid,
+    runner: kv.get("RUNNER") === "tmux" ? "tmux" : "nohup",
+    startedAt: kv.get("STARTED") || void 0,
+    exitCode,
+    label: kv.get("LABEL") || void 0,
+    logTail: logPart.trimEnd()
+  };
+}
+async function listRemoteBackgroundJobs(host) {
+  const cmd = [
+    `if [ ! -d /tmp/.fleetops-jobs ]; then exit 0; fi`,
+    `for d in /tmp/.fleetops-jobs/job_*; do`,
+    `  [ -d "$d" ] || continue`,
+    `  JID=$(basename "$d")`,
+    `  PID=$(cat "$d/pid" 2>/dev/null || echo "")`,
+    `  EC=$(cat "$d/exit_code" 2>/dev/null || echo "")`,
+    `  RUNNER=$(cat "$d/runner" 2>/dev/null || echo "nohup")`,
+    `  STARTED=$(cat "$d/started_at" 2>/dev/null || echo "")`,
+    `  LABEL=$(cat "$d/label" 2>/dev/null || echo "")`,
+    `  ALIVE=0`,
+    `  if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then ALIVE=1; fi`,
+    `  echo "$JID|$PID|$EC|$ALIVE|$RUNNER|$STARTED|$LABEL"`,
+    `done`
+  ].join("\n");
+  const res = await execOnHost(host, cmd, { timeoutMs: 12e3 });
+  if (!res.ok) return [];
+  const items = [];
+  for (const line of res.stdout.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const [jobId, pidStr, ecStr, aliveStr, runner, startedAt, label] = line.split("|");
+    if (!jobId) continue;
+    const exitCode = ecStr !== "" ? Number.parseInt(ecStr, 10) : null;
+    const alive = aliveStr === "1";
+    const state = alive ? "running" : exitCode === 0 ? "completed" : "failed";
+    items.push({
+      jobId,
+      hostId: host.id,
+      state,
+      pid: pidStr ? Number.parseInt(pidStr, 10) || void 0 : void 0,
+      runner: runner === "tmux" ? "tmux" : "nohup",
+      startedAt: startedAt || void 0,
+      exitCode,
+      label: label || void 0
+    });
+  }
+  return items.reverse();
+}
+async function killRemoteBackgroundJob(host, rawJobId) {
+  const jobId = sanitizeJobId(rawJobId);
+  const jobDir = `/tmp/.fleetops-jobs/${jobId}`;
+  const cmd = [
+    `if [ ! -d ${shellQuote(jobDir)} ]; then echo "NOT_FOUND"; exit 0; fi`,
+    `if command -v tmux >/dev/null 2>&1; then tmux kill-session -t ${shellQuote(`fo_${jobId}`)} 2>/dev/null || true; fi`,
+    `PID=$(cat ${shellQuote(`${jobDir}/pid`)} 2>/dev/null || echo "")`,
+    `if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then kill -TERM "$PID" 2>/dev/null || true; fi`,
+    `echo "143" > ${shellQuote(`${jobDir}/exit_code`)}`,
+    `echo "KILLED_OK"`
+  ].join("\n");
+  const res = await execOnHost(host, cmd, { timeoutMs: 1e4 });
+  if (!res.ok) {
+    return { killed: false, message: res.stderr.trim() || "Failed to terminate job." };
+  }
+  if (res.stdout.includes("NOT_FOUND")) {
+    return { killed: false, message: `Job ${jobId} not found on ${host.id}.` };
+  }
+  return { killed: true, message: `Terminated background job ${jobId} on ${host.id}.` };
+}
+
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/security-audit.ts
+var POSIX_SECURITY_AUDIT_SCRIPT = `LC_ALL=C
+SSHD_CFG=""
+if command -v sshd >/dev/null 2>&1; then
+  SSHD_CFG=$(sshd -T 2>/dev/null || true)
+fi
+if [ -z "$SSHD_CFG" ] && [ -r /etc/ssh/sshd_config ]; then
+  SSHD_CFG=$(grep -v '^[[:space:]]*#' /etc/ssh/sshd_config 2>/dev/null || true)
+fi
+ROOT_LOGIN=$(printf '%s\\n' "$SSHD_CFG" | awk 'tolower($1)=="permitrootlogin"{print tolower($2)}' | tail -n 1)
+PASS_AUTH=$(printf '%s\\n' "$SSHD_CFG" | awk 'tolower($1)=="passwordauthentication"{print tolower($2)}' | tail -n 1)
+EMPTY_PASS=$(printf '%s\\n' "$SSHD_CFG" | awk 'tolower($1)=="permitemptypasswords"{print tolower($2)}' | tail -n 1)
+echo "PERMIT_ROOT_LOGIN=\${ROOT_LOGIN:-unknown}"
+echo "PASSWORD_AUTH=\${PASS_AUTH:-unknown}"
+echo "EMPTY_PASSWORDS=\${EMPTY_PASS:-no}"
+
+FW="none"
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi "Status: active"; then
+  FW="ufw-active"
+elif command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state 2>/dev/null | grep -qi "running"; then
+  FW="firewalld-active"
+elif command -v nft >/dev/null 2>&1 && [ "$(nft list ruleset 2>/dev/null | wc -l)" -gt 5 ]; then
+  FW="nftables-active"
+elif command -v iptables >/dev/null 2>&1 && [ "$(iptables -S 2>/dev/null | grep -v '^-P ' | wc -l)" -gt 0 ]; then
+  FW="iptables-active"
+fi
+echo "FIREWALL=$FW"
+
+UID0_EXTRA=$(awk -F: '($3 == 0 && $1 != "root") {print $1}' /etc/passwd 2>/dev/null | tr '\\n' ',' | sed 's/,$//')
+echo "UID0_EXTRA=$UID0_EXTRA"
+
+SHADOW_PERM="ok"
+if [ -e /etc/shadow ]; then
+  SP=$(stat -c '%a' /etc/shadow 2>/dev/null || echo "640")
+  case "$SP" in
+    0|400|600|640) SHADOW_PERM="ok ($SP)" ;;
+    *) SHADOW_PERM="weak ($SP)" ;;
+  esac
+fi
+echo "SHADOW_PERM=$SHADOW_PERM"
+
+F2B="inactive"
+if command -v fail2ban-client >/dev/null 2>&1 && fail2ban-client status >/dev/null 2>&1; then
+  F2B="active"
+fi
+echo "FAIL2BAN=$F2B"
+
+REBOOT_REQ="no"
+if [ -f /var/run/reboot-required ]; then
+  REBOOT_REQ="yes"
+fi
+echo "REBOOT_REQUIRED=$REBOOT_REQ"
+
+echo "===PUBLIC_PORTS==="
+if command -v ss >/dev/null 2>&1; then
+  ss -tulpnH 2>/dev/null | awk '$5 ~ /^(0\\.0\\.0\\.0|\\*|\\[::\\]|:::)/ {print $1 ":" $5 " (" $7 ")"}' | head -n 30
+elif command -v netstat >/dev/null 2>&1; then
+  netstat -tulpn 2>/dev/null | awk 'NR>2 && $4 ~ /^(0\\.0\\.0\\.0|:::)/ {print $1 ":" $4 " (" $7 ")"}' | head -n 30
+fi
+`;
+async function runSecurityAuditOnHost(host) {
+  const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
+  const res = await execOnHost(host, POSIX_SECURITY_AUDIT_SCRIPT, {
+    timeoutMs: 18e3,
+    connectTimeoutSec: 6
+  });
+  if (!res.ok) {
+    return {
+      hostId: host.id,
+      checkedAt,
+      ok: false,
+      error: (res.stderr || `SSH exited with code ${res.exitCode ?? "unknown"}`).trim(),
+      score: 0,
+      findings: [],
+      publicPorts: []
+    };
+  }
+  const [kvPart, portsPart = ""] = res.stdout.split("===PUBLIC_PORTS===");
+  const kv = /* @__PURE__ */ new Map();
+  for (const line of kvPart.split(/\r?\n/)) {
+    const idx = line.indexOf("=");
+    if (idx > 0) kv.set(line.slice(0, idx).trim(), line.slice(idx + 1).trim());
+  }
+  const publicPorts = portsPart.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  let score = 100;
+  const findings = [];
+  const passAuth = kv.get("PASSWORD_AUTH") ?? "unknown";
+  if (passAuth === "yes") {
+    score -= 22;
+    findings.push({
+      id: "ssh-password-auth",
+      severity: "high",
+      title: "SSH Password Authentication Enabled",
+      observed: `PasswordAuthentication=${passAuth}`,
+      recommendation: "Verify SSH key login works first, then set `PasswordAuthentication no` in sshd_config to eliminate brute-force password risk."
+    });
+  } else if (passAuth === "no") {
+    findings.push({
+      id: "ssh-password-auth",
+      severity: "pass",
+      title: "SSH Password Authentication Disabled",
+      observed: "PasswordAuthentication=no (key-only authentication)",
+      recommendation: "Compliant."
+    });
+  }
+  const rootLogin = kv.get("PERMIT_ROOT_LOGIN") ?? "unknown";
+  if (rootLogin === "yes") {
+    score -= passAuth === "yes" ? 20 : 8;
+    findings.push({
+      id: "ssh-root-login",
+      severity: passAuth === "yes" ? "high" : "medium",
+      title: "Direct Root SSH Login Permitted",
+      observed: `PermitRootLogin=${rootLogin}`,
+      recommendation: "Set `PermitRootLogin prohibit-password` (or `no` after configuring a sudo user) in `/etc/ssh/sshd_config`."
+    });
+  } else if (rootLogin === "no" || rootLogin === "prohibit-password" || rootLogin === "without-password") {
+    findings.push({
+      id: "ssh-root-login",
+      severity: "pass",
+      title: "Root SSH Password Login Restricted",
+      observed: `PermitRootLogin=${rootLogin}`,
+      recommendation: "Compliant."
+    });
+  }
+  const emptyPass = kv.get("EMPTY_PASSWORDS") ?? "no";
+  if (emptyPass === "yes") {
+    score -= 30;
+    findings.push({
+      id: "ssh-empty-passwords",
+      severity: "high",
+      title: "SSH Permits Empty Passwords",
+      observed: "PermitEmptyPasswords=yes",
+      recommendation: "Immediately set `PermitEmptyPasswords no` in `/etc/ssh/sshd_config`."
+    });
+  }
+  const fw = kv.get("FIREWALL") ?? "none";
+  if (fw === "none") {
+    score -= 18;
+    findings.push({
+      id: "host-firewall",
+      severity: "medium",
+      title: "No Active Host Firewall Detected",
+      observed: "ufw / firewalld / nftables / iptables rules not detected (or requires root privilege to inspect)",
+      recommendation: "Ensure cloud security groups or host firewall (`ufw` / `nftables`) restrict ingress to required ports (ensure SSH port stays allowed before enabling!)."
+    });
+  } else {
+    findings.push({
+      id: "host-firewall",
+      severity: "pass",
+      title: "Host Firewall Active",
+      observed: fw,
+      recommendation: "Compliant."
+    });
+  }
+  const uid0Extra = kv.get("UID0_EXTRA") ?? "";
+  if (uid0Extra) {
+    score -= 25;
+    findings.push({
+      id: "uid0-accounts",
+      severity: "high",
+      title: "Non-root Accounts with UID 0 Detected",
+      observed: uid0Extra,
+      recommendation: "Audit `/etc/passwd` immediately; only `root` should have UID 0."
+    });
+  } else {
+    findings.push({
+      id: "uid0-accounts",
+      severity: "pass",
+      title: "Single Root UID 0 Account",
+      observed: "Only `root` holds UID 0",
+      recommendation: "Compliant."
+    });
+  }
+  const shadowPerm = kv.get("SHADOW_PERM") ?? "ok";
+  if (shadowPerm.startsWith("weak")) {
+    score -= 20;
+    findings.push({
+      id: "shadow-permissions",
+      severity: "high",
+      title: "Weak /etc/shadow File Permissions",
+      observed: shadowPerm,
+      recommendation: "Restrict `/etc/shadow` permissions to `0640` or `0600` (`chmod 640 /etc/shadow`)."
+    });
+  }
+  const riskyPortRegex = /:(3306|5432|6379|27017|9200|2375|11211)\b/;
+  const exposedRisky = publicPorts.filter((p2) => riskyPortRegex.test(p2));
+  if (exposedRisky.length > 0) {
+    score -= 20;
+    findings.push({
+      id: "exposed-db-ports",
+      severity: "high",
+      title: "Sensitive Database / Daemon Port Bound to All Interfaces",
+      observed: exposedRisky.join("; "),
+      recommendation: "Bind internal databases/caches to `127.0.0.1` and use `fleet_tunnel` SSH port forwarding for local access."
+    });
+  }
+  if (kv.get("REBOOT_REQUIRED") === "yes") {
+    score -= 5;
+    findings.push({
+      id: "reboot-required",
+      severity: "low",
+      title: "System Reboot Pending for Kernel/Security Updates",
+      observed: "/var/run/reboot-required present",
+      recommendation: "Schedule a maintenance window reboot if kernel patches were installed."
+    });
+  }
+  if (kv.get("FAIL2BAN") !== "active" && passAuth === "yes") {
+    score -= 8;
+    findings.push({
+      id: "fail2ban-inactive",
+      severity: "low",
+      title: "Fail2ban Not Active While Password Auth Is Enabled",
+      observed: "fail2ban=inactive",
+      recommendation: "Install/enable `fail2ban` or disable SSH password authentication."
+    });
+  }
+  return {
+    hostId: host.id,
+    checkedAt,
+    ok: true,
+    score: Math.max(0, Math.min(100, score)),
+    findings,
+    publicPorts
+  };
+}
+
+// Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/tunnels.ts
+import { spawn as spawn2 } from "node:child_process";
+import net from "node:net";
+function checkLocalPortFree(port, host = "127.0.0.1") {
+  return new Promise((resolve) => {
+    const srv = net.createServer();
+    srv.once("error", () => resolve(false));
+    srv.once("listening", () => {
+      srv.close(() => resolve(true));
+    });
+    srv.listen(port, host);
+  });
+}
+function probeLocalTcpOpen(port, host = "127.0.0.1", timeoutMs = 400) {
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ host, port });
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      socket.destroy();
+      resolve(ok);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once("connect", () => finish(true));
+    socket.once("timeout", () => finish(false));
+    socket.once("error", () => finish(false));
+  });
+}
+var TunnelManager = class {
+  tunnels = /* @__PURE__ */ new Map();
+  constructor() {
+    const cleanup = () => this.closeAll();
+    process.once("exit", cleanup);
+    process.once("SIGINT", cleanup);
+    process.once("SIGTERM", cleanup);
+  }
+  list() {
+    return Array.from(this.tunnels.values()).map((r2) => ({ ...r2.info })).sort((a, b) => a.localPort - b.localPort);
+  }
+  async create(opts) {
+    const { host, localPort, remotePort } = opts;
+    const remoteHost = (opts.remoteHost?.trim() || "127.0.0.1").replace(/\s+/g, "");
+    if (localPort < 1024 || localPort > 65535) {
+      throw new Error("localPort must be an unprivileged port between 1024 and 65535.");
+    }
+    if (remotePort < 1 || remotePort > 65535) {
+      throw new Error("remotePort must be between 1 and 65535.");
+    }
+    for (const [id2, existing] of this.tunnels.entries()) {
+      if (existing.info.status === "exited") {
+        this.tunnels.delete(id2);
+      } else if (existing.info.localPort === localPort) {
+        throw new Error(
+          `Local port 127.0.0.1:${localPort} is already used by tunnel "${id2}" (${existing.info.hostId}).`
+        );
+      }
+    }
+    const free = await checkLocalPortFree(localPort, "127.0.0.1");
+    if (!free) {
+      throw new Error(`Local port 127.0.0.1:${localPort} is already in use on this machine.`);
+    }
+    const sshBin = process.env.FLEET_OPS_SSH_BIN ?? "ssh";
+    const { destination, baseArgs } = buildSshArgs(host, 8, {
+      enableMux: false,
+      sshBinary: sshBin
+    });
+    const forwardSpec = `127.0.0.1:${localPort}:${remoteHost}:${remotePort}`;
+    const args = [
+      ...baseArgs,
+      "-N",
+      "-o",
+      "ExitOnForwardFailure=yes",
+      "-L",
+      forwardSpec,
+      "--",
+      destination
+    ];
+    const id = `tun-${host.id}-${localPort}`;
+    const ttlMinutes = Math.max(1, Math.min(720, opts.ttlMinutes ?? 60));
+    const startedAt = /* @__PURE__ */ new Date();
+    const expiresAt = new Date(startedAt.getTime() + ttlMinutes * 6e4);
+    const proc = spawn2(sshBin, args, { stdio: ["ignore", "ignore", "pipe"] });
+    let stderrText = "";
+    proc.stderr?.on("data", (chunk) => {
+      if (stderrText.length < 4096) stderrText += chunk.toString("utf8");
+    });
+    const info = {
+      id,
+      hostId: host.id,
+      localHost: "127.0.0.1",
+      localPort,
+      remoteHost,
+      remotePort,
+      label: opts.label?.trim() || `${host.id}:${remotePort}`,
+      pid: proc.pid ?? null,
+      startedAt: startedAt.toISOString(),
+      expiresAt: expiresAt.toISOString(),
+      status: "active"
+    };
+    const expiryTimer = setTimeout(() => {
+      this.close(id);
+    }, ttlMinutes * 6e4);
+    expiryTimer.unref();
+    let earlyExitCode = null;
+    let earlyError;
+    proc.once("error", (err) => {
+      earlyError = err.message;
+      info.status = "exited";
+      info.lastError = err.message;
+      clearTimeout(expiryTimer);
+    });
+    proc.once("close", (code) => {
+      earlyExitCode = code;
+      info.status = "exited";
+      if (stderrText.trim()) info.lastError = stderrText.trim();
+      clearTimeout(expiryTimer);
+    });
+    this.tunnels.set(id, { info, proc, expiryTimer });
+    const isMockSsh = sshBin !== "ssh" && !sshBin.endsWith("/ssh");
+    const deadline = Date.now() + (isMockSsh ? 600 : 6e3);
+    while (Date.now() < deadline) {
+      if (earlyError || earlyExitCode !== null) {
+        this.tunnels.delete(id);
+        throw new Error(
+          `SSH tunnel failed to start: ${(stderrText || earlyError || `exit code ${earlyExitCode}`).trim()}`
+        );
+      }
+      if (await probeLocalTcpOpen(localPort, "127.0.0.1", 250)) {
+        return { ...info };
+      }
+      await new Promise((r2) => setTimeout(r2, 150));
+    }
+    if (info.status === "exited") {
+      this.tunnels.delete(id);
+      throw new Error(`SSH tunnel exited unexpectedly: ${info.lastError ?? "unknown error"}`);
+    }
+    return { ...info };
+  }
+  close(id) {
+    const rec = this.tunnels.get(id);
+    if (!rec) return false;
+    clearTimeout(rec.expiryTimer);
+    rec.info.status = "exited";
+    try {
+      rec.proc.kill("SIGTERM");
+      setTimeout(() => {
+        try {
+          rec.proc.kill("SIGKILL");
+        } catch {
+        }
+      }, 1e3).unref();
+    } catch {
+    }
+    this.tunnels.delete(id);
+    return true;
+  }
+  closeAll() {
+    const ids = Array.from(this.tunnels.keys());
+    for (const id of ids) {
+      this.close(id);
+    }
+    return ids.length;
+  }
+};
+
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/index.ts
 var __filename = fileURLToPath(import.meta.url);
-var __dirname = path4.dirname(__filename);
-var PLUGIN_ROOT = process.env.PLUGIN_ROOT || path4.resolve(__dirname, "..");
+var __dirname = path5.dirname(__filename);
+var PLUGIN_ROOT = process.env.PLUGIN_ROOT || path5.resolve(__dirname, "..");
 function parseCliArgs(argv) {
-  let dataDir2 = process.env.PLUGIN_DATA || path4.join(os2.homedir(), ".gemini", "antigravity", "plugin-data", "fleet-ops");
+  let dataDir2 = process.env.PLUGIN_DATA || path5.join(os3.homedir(), ".gemini", "antigravity", "plugin-data", "fleet-ops");
   let sshConfigPath2 = process.env.FLEET_OPS_SSH_CONFIG;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -30271,6 +31431,8 @@ function parseCliArgs(argv) {
 var { dataDir, sshConfigPath } = parseCliArgs(process.argv.slice(2));
 var inventory = new InventoryManager(dataDir, sshConfigPath);
 var audit = new AuditLogger(dataDir);
+var history = new MetricsHistoryManager(dataDir);
+var tunnelMgr = new TunnelManager();
 var telemetryCache = /* @__PURE__ */ new Map();
 var DASHBOARD_URI = "ui://fleet-ops/dashboard.html";
 function tr(locale, en, zh, ja) {
@@ -30278,21 +31440,24 @@ function tr(locale, en, zh, ja) {
   if (locale === "ja") return ja ?? en;
   return en;
 }
+function scrub(text) {
+  return redactSecrets(text, inventory.getRedactSecrets()).text;
+}
 function loadDashboardHtml() {
   const customHtmlPath = process.env.FLEET_OPS_APP_HTML;
   const candidatePaths = [
     ...customHtmlPath ? [customHtmlPath] : [],
-    path4.join(__dirname, "dashboard.html"),
-    path4.join(PLUGIN_ROOT, "dist", "dashboard.html")
+    path5.join(__dirname, "dashboard.html"),
+    path5.join(PLUGIN_ROOT, "dist", "dashboard.html")
   ];
   for (const p2 of candidatePaths) {
-    if (fs4.existsSync(p2)) {
-      return fs4.readFileSync(p2, "utf8");
+    if (fs5.existsSync(p2)) {
+      return fs5.readFileSync(p2, "utf8");
     }
   }
   return "<!doctype html><html><body><p>Fleet Ops UI bundle not found. Run npm run build.</p></body></html>";
 }
-function buildDashboardPayload(hosts) {
+function buildDashboardPayload(hosts, extra) {
   const telemetry = {};
   for (const h2 of hosts) {
     const cached2 = telemetryCache.get(h2.id);
@@ -30302,20 +31467,27 @@ function buildDashboardPayload(hosts) {
   const onlineCount = probedList.filter((t) => t.reachable).length;
   const offlineCount = probedList.filter((t) => !t.reachable).length;
   const readOnlyCount = hosts.filter((h2) => h2.readOnly).length;
+  const tunnels = tunnelMgr.list();
   return {
     generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
     locale: inventory.getLocale(),
     globalReadOnly: inventory.getGlobalReadOnly(),
+    redactSecrets: inventory.getRedactSecrets(),
+    thresholds: inventory.getThresholds(),
     hosts,
     telemetry,
-    recentAudit: audit.queryRecent(30),
+    history: history.getAllSeries(hosts.map((h2) => h2.id)),
+    tunnels,
+    recentAudit: audit.queryRecent(35),
     summary: {
       totalHosts: hosts.length,
       probedHosts: probedList.length,
       onlineCount,
       offlineCount,
-      readOnlyCount
-    }
+      readOnlyCount,
+      activeTunnels: tunnels.filter((tun) => tun.status === "active").length
+    },
+    ...extra ?? {}
   };
 }
 function formatTelemetryMarkdown(hosts, telemetryMap, locale) {
@@ -30335,11 +31507,12 @@ function formatTelemetryMarkdown(hosts, telemetryMap, locale) {
     );
   }
   const globalRo = inventory.getGlobalReadOnly();
+  const redactOn = inventory.getRedactSecrets();
   const lines = [
     tr(
       locale,
-      `### Fleet Ops Status Overview (${hosts.length} host${hosts.length === 1 ? "" : "s"}, Global Read-Only: ${globalRo ? "ON" : "OFF"})`,
-      `### Fleet Ops \u96C6\u7FA4\u72B6\u6001\u6982\u89C8\uFF08\u5171 ${hosts.length} \u53F0\u4E3B\u673A\uFF0C\u5168\u5C40\u53EA\u8BFB\uFF1A${globalRo ? "\u5F00\u542F" : "\u5173\u95ED"}\uFF09`
+      `### Fleet Ops Status Overview (${hosts.length} host${hosts.length === 1 ? "" : "s"}, Global Read-Only: ${globalRo ? "ON" : "OFF"}, Secret Redaction: ${redactOn ? "ON" : "OFF"})`,
+      `### Fleet Ops \u96C6\u7FA4\u72B6\u6001\u6982\u89C8\uFF08\u5171 ${hosts.length} \u53F0\u4E3B\u673A\uFF0C\u5168\u5C40\u53EA\u8BFB\uFF1A${globalRo ? "\u5F00\u542F" : "\u5173\u95ED"}\uFF0C\u51ED\u636E\u8131\u654F\uFF1A${redactOn ? "\u5F00\u542F" : "\u5173\u95ED"}\uFF09`
     ),
     "",
     tr(
@@ -30376,9 +31549,33 @@ function formatTelemetryMarkdown(hosts, telemetryMap, locale) {
   }
   return lines.join("\n");
 }
+function checkWriteAllowed(hosts, locale) {
+  if (inventory.getGlobalReadOnly()) {
+    return {
+      ok: false,
+      errorText: tr(
+        locale,
+        "\u{1F512} [Global Read-Only Lock Active] All state-changing remote operations are currently locked. Unlock Global Read-Only in the Fleet Ops dashboard or via `fleet_manage_host` first.",
+        "\u{1F512} [\u5168\u5C40\u53EA\u8BFB\u4FDD\u62A4\u5DF2\u5F00\u542F] \u5F53\u524D\u5DF2\u9501\u5B9A\u6240\u6709\u8FDC\u7A0B\u72B6\u6001\u53D8\u66F4\u4E0E\u5199\u5165\u64CD\u4F5C\uFF0C\u8BF7\u5148\u5728\u4EEA\u8868\u76D8\u6216\u901A\u8FC7 `fleet_manage_host` \u89E3\u9664\u5168\u5C40\u53EA\u8BFB\u3002"
+      )
+    };
+  }
+  const locked = hosts.filter((h2) => h2.readOnly);
+  if (locked.length > 0) {
+    return {
+      ok: false,
+      errorText: tr(
+        locale,
+        `\u{1F512} [Host Read-Only Lock Blocked] Target host(s) locked in Read-Only mode: ${locked.map((h2) => `\`${h2.id}\``).join(", ")}.`,
+        `\u{1F512} [\u5355\u673A\u53EA\u8BFB\u4FDD\u62A4\u62E6\u622A] \u4EE5\u4E0B\u76EE\u6807\u4E3B\u673A\u5904\u4E8E\u53EA\u8BFB\u9501\u5B9A\u72B6\u6001\uFF1A${locked.map((h2) => `\`${h2.id}\``).join(", ")}\u3002`
+      )
+    };
+  }
+  return { ok: true };
+}
 var server = new McpServer({
   name: "fleet-ops",
-  version: "1.0.0"
+  version: "1.1.0"
 });
 N3(
   server,
@@ -30386,7 +31583,7 @@ N3(
   DASHBOARD_URI,
   {
     mimeType: p,
-    description: "Interactive multi-host Linux server telemetry, inventory, and safety audit dashboard.",
+    description: "Interactive multi-host Linux server telemetry, sparklines, container/service inspector, SSH tunnels, and safety audit dashboard.",
     _meta: {
       ui: {
         prefersBorder: false
@@ -30413,7 +31610,7 @@ K3(
   "fleet_dashboard",
   {
     title: "Fleet Ops",
-    description: "Open the interactive Fleet Ops multi-host Linux server status dashboard (CPU, memory, disk, uptime, OS/init, read-only locks, and safety audit logs). Every argument is optional.",
+    description: "Open the interactive Fleet Ops multi-host Linux server dashboard (CPU/RAM/Disk sparklines, Docker/systemd inspector, SSH tunnel manager, read-only locks, secret redaction, and audit logs). Every argument is optional.",
     inputSchema: {
       targets: external_exports.array(external_exports.string()).optional().describe("Optional host IDs or tag:<name> selectors to focus on."),
       tag: external_exports.string().optional().describe("Optional role tag filter such as web, db, gateway, prod."),
@@ -30459,6 +31656,7 @@ K3(
       for (const item of probed) {
         telemetryCache.set(item.hostId, item);
       }
+      history.recordBatch(probed);
       audit.record({
         action: "fleet_probe",
         targets: matched.map((h2) => h2.id),
@@ -30468,7 +31666,10 @@ K3(
         durationMs: Date.now() - started
       });
     }
-    const payload = buildDashboardPayload(allHosts);
+    const payload = buildDashboardPayload(allHosts, {
+      activeFilterTag: args?.tag ?? null,
+      activeTargets: args?.targets ?? null
+    });
     return {
       content: [
         {
@@ -30480,11 +31681,7 @@ K3(
           )
         }
       ],
-      structuredContent: {
-        ...payload,
-        activeFilterTag: args?.tag ?? null,
-        activeTargets: args?.targets ?? null
-      }
+      structuredContent: payload
     };
   }
 );
@@ -30502,7 +31699,13 @@ K3(
         "remove_host",
         "toggle_host_readonly",
         "set_global_readonly",
-        "set_locale"
+        "set_redact_secrets",
+        "set_locale",
+        "set_thresholds",
+        "create_tunnel",
+        "close_tunnel",
+        "inspect_host",
+        "security_audit"
       ]),
       targets: external_exports.array(external_exports.string()).optional(),
       host: external_exports.object({
@@ -30519,7 +31722,25 @@ K3(
       }).optional(),
       hostId: external_exports.string().optional(),
       readOnly: external_exports.boolean().optional(),
-      locale: external_exports.enum(["en", "zh-CN", "ja"]).optional()
+      redactSecrets: external_exports.boolean().optional(),
+      locale: external_exports.enum(["en", "zh-CN", "ja"]).optional(),
+      thresholds: external_exports.object({
+        cpuWarn: external_exports.number().optional(),
+        cpuCrit: external_exports.number().optional(),
+        memWarn: external_exports.number().optional(),
+        memCrit: external_exports.number().optional(),
+        diskWarn: external_exports.number().optional(),
+        diskCrit: external_exports.number().optional()
+      }).optional(),
+      tunnel: external_exports.object({
+        hostId: external_exports.string(),
+        localPort: external_exports.number().int(),
+        remoteHost: external_exports.string().optional(),
+        remotePort: external_exports.number().int(),
+        label: external_exports.string().optional(),
+        ttlMinutes: external_exports.number().int().optional()
+      }).optional(),
+      tunnelId: external_exports.string().optional()
     },
     _meta: {
       ui: {
@@ -30529,8 +31750,20 @@ K3(
     }
   },
   async (args) => {
+    const extra = {};
     if (args.action === "set_locale" && args.locale) {
       inventory.setLocale(normalizeLocale(args.locale));
+    } else if (args.action === "set_redact_secrets" && typeof args.redactSecrets === "boolean") {
+      inventory.setRedactSecrets(args.redactSecrets);
+      audit.record({
+        action: "policy_change",
+        targets: ["*"],
+        detail: `Set redactSecrets=${args.redactSecrets}`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+    } else if (args.action === "set_thresholds" && args.thresholds) {
+      inventory.setThresholds(args.thresholds);
     } else if (args.action === "upsert_host" && args.host) {
       const saved = inventory.upsertHost(args.host);
       audit.record({
@@ -30579,6 +31812,7 @@ K3(
       for (const item of probed) {
         telemetryCache.set(item.hostId, item);
       }
+      history.recordBatch(probed);
       audit.record({
         action: "fleet_probe",
         targets: targets.map((h2) => h2.id),
@@ -30587,9 +31821,68 @@ K3(
         status: "executed",
         durationMs: Date.now() - started
       });
+    } else if (args.action === "create_tunnel" && args.tunnel) {
+      const host = inventory.listHosts().find((h2) => h2.id === args.tunnel.hostId);
+      if (!host) {
+        throw new Error(`Host "${args.tunnel.hostId}" not found.`);
+      }
+      const created = await tunnelMgr.create({
+        host,
+        localPort: args.tunnel.localPort,
+        remoteHost: args.tunnel.remoteHost,
+        remotePort: args.tunnel.remotePort,
+        label: args.tunnel.label,
+        ttlMinutes: args.tunnel.ttlMinutes
+      });
+      audit.record({
+        action: "tunnel",
+        targets: [host.id],
+        detail: `Created SSH tunnel 127.0.0.1:${created.localPort} -> ${created.remoteHost}:${created.remotePort}`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+    } else if (args.action === "close_tunnel" && args.tunnelId) {
+      tunnelMgr.close(args.tunnelId);
+      audit.record({
+        action: "tunnel",
+        targets: ["*"],
+        detail: `Closed SSH tunnel ${args.tunnelId}`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+    } else if (args.action === "inspect_host" && args.hostId) {
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (host) {
+        const started = Date.now();
+        const inspection = await inspectHostDeep(host);
+        extra.hostInspection = inspection;
+        audit.record({
+          action: "host_inspect",
+          targets: [host.id],
+          detail: `Deep container/service/port inspection`,
+          safetyTier: "SAFE_READ",
+          status: inspection.ok ? "executed" : "failed",
+          durationMs: Date.now() - started
+        });
+      }
+    } else if (args.action === "security_audit" && args.hostId) {
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (host) {
+        const started = Date.now();
+        const secReport = await runSecurityAuditOnHost(host);
+        extra.securityReport = secReport;
+        audit.record({
+          action: "security_audit",
+          targets: [host.id],
+          detail: `Security baseline audit (score=${secReport.score})`,
+          safetyTier: "SAFE_READ",
+          status: secReport.ok ? "executed" : "failed",
+          durationMs: Date.now() - started
+        });
+      }
     }
     const allHosts = inventory.listHosts();
-    const payload = buildDashboardPayload(allHosts);
+    const payload = buildDashboardPayload(allHosts, extra);
     return {
       content: [{ type: "text", text: "OK" }],
       structuredContent: payload
@@ -30600,7 +31893,7 @@ server.registerTool(
   "fleet_list_hosts",
   {
     title: "List Fleet Linux Hosts",
-    description: "List all remote Linux hosts discovered from ~/.ssh/config and Fleet Ops inventory, including role tags (web, db, gateway), jump hosts, and read-only lock states.",
+    description: "List all remote Linux hosts discovered from ~/.ssh/config and Fleet Ops inventory, including role tags (web, db, gateway), jump hosts, read-only locks, and active safety policies.",
     inputSchema: {
       tag: external_exports.string().optional().describe("Filter hosts by tag (e.g., web, db, prod)."),
       group: external_exports.string().optional().describe("Filter hosts by group name.")
@@ -30616,6 +31909,7 @@ server.registerTool(
             {
               locale: inventory.getLocale(),
               globalReadOnly: inventory.getGlobalReadOnly(),
+              redactSecrets: inventory.getRedactSecrets(),
               count: hosts.length,
               hosts
             },
@@ -30631,25 +31925,54 @@ server.registerTool(
   "fleet_manage_host",
   {
     title: "Manage Fleet Host & Safety Policy",
-    description: "Add or update a remote Linux server in the Fleet Ops inventory (tags, group, user, port, jumpHost, identityFile, readOnly lock), remove a custom host, or toggle per-host / global read-only protection.",
+    description: "Add or update a remote Linux server in the Fleet Ops inventory (tags, group, user, port, jumpHost, identityFile, readOnly lock), remove a custom host, or toggle per-host / global read-only protection and automatic secret redaction.",
     inputSchema: {
-      action: external_exports.enum(["upsert", "remove", "set_readonly", "set_global_readonly"]).describe("Management operation to perform."),
-      id: external_exports.string().optional().describe(
-        "Host alias / identifier (can match an existing ~/.ssh/config Host to attach tags or readOnly locks, or define a new host)."
-      ),
+      action: external_exports.enum([
+        "upsert",
+        "remove",
+        "set_readonly",
+        "set_global_readonly",
+        "set_redact_secrets"
+      ]).describe("Management operation to perform."),
+      id: external_exports.string().optional().describe("Host alias / identifier."),
       hostname: external_exports.string().optional().describe("IP address or DNS hostname for custom hosts."),
       user: external_exports.string().optional().describe("SSH login username."),
       port: external_exports.number().int().min(1).max(65535).optional().describe("SSH port (default 22)."),
-      identityFile: external_exports.string().optional().describe("Optional path to SSH private key (e.g., ~/.ssh/id_ed25519)."),
+      identityFile: external_exports.string().optional().describe("Optional path to SSH private key."),
       jumpHost: external_exports.string().optional().describe("Optional ProxyJump bastion host."),
       tags: external_exports.array(external_exports.string()).optional().describe("Role/environment tags such as ['web', 'prod']."),
-      group: external_exports.string().optional().describe("Logical group name such as 'production' or 'edge'."),
-      readOnly: external_exports.boolean().optional().describe("Lock host (or global fleet) into strict read-only inspection mode."),
-      notes: external_exports.string().optional().describe("Short description or operational notes for this host.")
+      group: external_exports.string().optional().describe("Logical group name."),
+      readOnly: external_exports.boolean().optional().describe("Lock host (or global fleet) into strict read-only mode."),
+      redactSecrets: external_exports.boolean().optional().describe("Enable or disable automatic secret redaction on outputs."),
+      notes: external_exports.string().optional().describe("Short operational notes for this host.")
     }
   },
   async (args) => {
     const locale = inventory.getLocale();
+    if (args.action === "set_redact_secrets") {
+      if (typeof args.redactSecrets !== "boolean") {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Boolean parameter `redactSecrets` is required." }]
+        };
+      }
+      inventory.setRedactSecrets(args.redactSecrets);
+      audit.record({
+        action: "policy_change",
+        targets: ["*"],
+        detail: `Set redactSecrets=${args.redactSecrets}`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Automatic Secret Redaction is now ${args.redactSecrets ? "ENABLED \u{1F6E1}\uFE0F" : "DISABLED"}.`
+          }
+        ]
+      };
+    }
     if (args.action === "set_global_readonly") {
       if (typeof args.readOnly !== "boolean") {
         return {
@@ -30802,7 +32125,7 @@ server.registerTool(
   "fleet_probe_status",
   {
     title: "Probe Multi-Host Linux Telemetry",
-    description: "Run an agentless POSIX /bin/sh health probe over SSH concurrently across one or multiple Linux hosts (compatible with Ubuntu/Debian, RHEL, Alpine musl, BusyBox, OpenWrt, and NAS). Returns CPU, load, RAM, disk, uptime, init system, failed systemd units, and running containers.",
+    description: "Run an agentless POSIX /bin/sh health probe over SSH (accelerated via OpenSSH ControlMaster multiplexing) across one or multiple Linux hosts. Records samples into the local sparkline metrics history.",
     inputSchema: {
       targets: external_exports.array(external_exports.string()).optional().describe("Host IDs, hostnames, 'all', or 'tag:<role>' selectors. Omit to probe all hosts."),
       tag: external_exports.string().optional().describe("Optional tag filter (e.g., web, db, gateway)."),
@@ -30846,6 +32169,7 @@ server.registerTool(
       telemetryCache.set(r2.hostId, r2);
       resultMap.set(r2.hostId, r2);
     }
+    history.recordBatch(results);
     audit.record({
       action: "fleet_probe",
       targets: hosts.map((h2) => h2.id),
@@ -30884,12 +32208,7 @@ server.registerTool(
   async ({ command }) => {
     const verdict = classifyCommand(command, inventory.getLocale());
     return {
-      content: [
-        {
-          type: "text",
-          text: JSON.stringify(verdict, null, 2)
-        }
-      ]
+      content: [{ type: "text", text: JSON.stringify(verdict, null, 2) }]
     };
   }
 );
@@ -30897,11 +32216,11 @@ server.registerTool(
   "fleet_exec",
   {
     title: "Execute Command Across Remote Linux Hosts",
-    description: "Execute a shell command concurrently across one or multiple remote Linux servers over standard OpenSSH with tiered safety guardrails. Read-only commands run immediately; mutating commands require explicit user approval (`confirmMutating: true`) and unlocked hosts; destructive commands (rm -rf /, mkfs, dd to block devices, iptables -F, stopping sshd) are hard-blocked.",
+    description: "Execute a shell command concurrently across remote Linux servers over OpenSSH with tiered safety guardrails, circuit-breaker protection, and automatic secret redaction.",
     inputSchema: {
-      targets: external_exports.array(external_exports.string()).min(1).describe("Target host IDs, 'all', or 'tag:<role>' selectors (e.g. ['web-1', 'web-2'] or ['tag:web'])."),
+      targets: external_exports.array(external_exports.string()).min(1).describe("Target host IDs, 'all', or 'tag:<role>' selectors."),
       command: external_exports.string().min(1).describe("POSIX/Bash command to execute on each target host."),
-      confirmMutating: external_exports.boolean().optional().describe("Set true ONLY AFTER asking the user and receiving explicit confirmation to run a state-changing command."),
+      confirmMutating: external_exports.boolean().optional().describe("Set true ONLY AFTER asking the user and receiving explicit confirmation."),
       concurrency: external_exports.number().int().min(1).max(20).optional().describe("Max parallel SSH executions (default 6)."),
       timeoutSec: external_exports.number().min(2).max(300).optional().describe("Per-host execution timeout in seconds (default 25).")
     }
@@ -30962,59 +32281,20 @@ This destructive command is permanently blocked and has been recorded in the saf
       };
     }
     if (verdict.tier === "MUTATING_CONFIRM") {
-      if (inventory.getGlobalReadOnly()) {
+      const writeCheck = checkWriteAllowed(hosts, locale);
+      if (!writeCheck.ok) {
         audit.record({
           action: "ssh_exec",
           targets: hostIds,
           detail: args.command,
           safetyTier: verdict.tier,
           status: "blocked",
-          reason: "Global Read-Only mode is active"
+          reason: "Read-only lock active"
         });
         return {
           isError: true,
-          content: [
-            {
-              type: "text",
-              text: tr(
-                locale,
-                `\u{1F512} [Global Read-Only Lock Active]
-Command \`${args.command}\` is classified as state-changing (${verdict.reason}). Global Read-Only protection is currently enabled; unlock it in the Fleet Ops dashboard or via \`fleet_manage_host\` before running mutating operations.`,
-                `\u{1F512} [\u5168\u5C40\u53EA\u8BFB\u4FDD\u62A4\u5DF2\u5F00\u542F]
-\u547D\u4EE4 \`${args.command}\` \u88AB\u5224\u5B9A\u4E3A\u53D8\u66F4\u64CD\u4F5C\uFF08${verdict.reason}\uFF09\u3002\u5F53\u524D\u63D2\u4EF6\u5904\u4E8E\u5168\u5C40\u53EA\u8BFB\u9501\u5B9A\u72B6\u6001\uFF0C\u5982\u9700\u6267\u884C\u5199\u64CD\u4F5C\uFF0C\u8BF7\u5148\u5728 Fleet Ops \u4EEA\u8868\u76D8\u6216\u901A\u8FC7 \`fleet_manage_host\` \u89E3\u9664\u5168\u5C40\u53EA\u8BFB\u3002`
-              )
-            }
-          ]
-        };
-      }
-      const lockedHosts = hosts.filter((h2) => h2.readOnly);
-      if (lockedHosts.length > 0) {
-        audit.record({
-          action: "ssh_exec",
-          targets: hostIds,
-          detail: args.command,
-          safetyTier: verdict.tier,
-          status: "blocked",
-          reason: `Read-only locked hosts: ${lockedHosts.map((h2) => h2.id).join(", ")}`
-        });
-        return {
-          isError: true,
-          content: [
-            {
-              type: "text",
-              text: tr(
-                locale,
-                `\u{1F512} [Host Read-Only Lock Blocked]
-The following target host(s) are locked in Read-Only mode: ${lockedHosts.map((h2) => `\`${h2.id}\``).join(", ")}.
-Reason: ${verdict.reason}
-Exclude the read-only host(s) or ask the user for permission to unlock first.`,
-                `\u{1F512} [\u5355\u673A\u53EA\u8BFB\u4FDD\u62A4\u62E6\u622A]
-\u4EE5\u4E0B\u76EE\u6807\u4E3B\u673A\u5DF2\u5F00\u542F\u53EA\u8BFB\u9501\u5B9A\uFF1A${lockedHosts.map((h2) => `\`${h2.id}\``).join(", ")}\u3002
-\u53D8\u66F4\u539F\u56E0\uFF1A${verdict.reason}
-\u8BF7\u5728\u6392\u9664\u53EA\u8BFB\u4E3B\u673A\u6216\u7ECF\u7528\u6237\u540C\u610F\u89E3\u9501\u540E\u518D\u6267\u884C\u3002`
-              )
-            }
-          ]
+          content: [{ type: "text", text: `${writeCheck.errorText}
+Reason: ${verdict.reason}` }]
         };
       }
       if (!args.confirmMutating) {
@@ -31064,14 +32344,12 @@ Exclude the read-only host(s) or ask the user for permission to unlock first.`,
       (h2) => execOnHost(h2, args.command, { timeoutMs })
     );
     const exitCodes = {};
-    for (const r2 of results) {
-      exitCodes[r2.hostId] = r2.exitCode;
-    }
+    for (const r2 of results) exitCodes[r2.hostId] = r2.exitCode;
     const allOk = results.every((r2) => r2.ok);
     audit.record({
       action: "ssh_exec",
       targets: hostIds,
-      detail: args.command,
+      detail: scrub(args.command),
       safetyTier: verdict.tier,
       status: allOk ? "executed" : "failed",
       durationMs: Date.now() - started,
@@ -31079,8 +32357,8 @@ Exclude the read-only host(s) or ask the user for permission to unlock first.`,
     });
     const blocks = results.map((r2) => {
       const badge = r2.ok ? "\u{1F7E2} EXIT 0" : `\u{1F534} EXIT ${r2.exitCode ?? "ERR"}`;
-      const out = r2.stdout.trim();
-      const err = r2.stderr.trim();
+      const out = scrub(r2.stdout.trim());
+      const err = scrub(r2.stderr.trim());
       const parts = [`#### \`${r2.hostId}\` (${r2.hostname}) \u2014 ${badge} (${r2.durationMs}ms)`];
       if (out) parts.push(`\`\`\`text
 ${out}
@@ -31100,9 +32378,9 @@ ${err}
           text: `${tr(
             locale,
             `### Multi-Host Execution Result (\`${verdict.tier}\`, ${Date.now() - started}ms)
-Command: \`${args.command}\``,
+Command: \`${scrub(args.command)}\``,
             `### \u591A\u673A\u547D\u4EE4\u6267\u884C\u7ED3\u679C\uFF08\`${verdict.tier}\`\uFF0C\u8017\u65F6 ${Date.now() - started}ms\uFF09
-\u547D\u4EE4\uFF1A\`${args.command}\``
+\u547D\u4EE4\uFF1A\`${scrub(args.command)}\``
           )}
 
 ${blocks.join("\n\n")}`
@@ -31115,7 +32393,7 @@ server.registerTool(
   "fleet_sftp_read",
   {
     title: "Read Remote File Across Linux Hosts",
-    description: "Read a text configuration or log file from one or multiple remote Linux servers without installing any remote agent (useful for cross-node config diffing).",
+    description: "Read a text configuration or log file from one or multiple remote Linux servers with automatic secret redaction.",
     inputSchema: {
       targets: external_exports.array(external_exports.string()).min(1).describe("Target host IDs or 'tag:<role>' selectors."),
       remotePath: external_exports.string().min(1).describe("Absolute remote file path (e.g., /etc/nginx/nginx.conf)."),
@@ -31160,34 +32438,176 @@ server.registerTool(
     const formatted = results.map(
       (r2) => r2.ok ? `#### \`${r2.hostId}\` \u2014 \`${args.remotePath}\`
 \`\`\`text
-${r2.stdout}
+${scrub(r2.stdout)}
 \`\`\`` : `#### \`${r2.hostId}\` \u2014 \u{1F534} ${tr(locale, "Read failed", "\u8BFB\u53D6\u5931\u8D25")}
 \`\`\`text
-${r2.stderr || `exit ${r2.exitCode}`}
+${scrub(r2.stderr || `exit ${r2.exitCode}`)}
 \`\`\``
     ).join("\n\n");
-    return {
-      content: [{ type: "text", text: formatted }]
-    };
+    return { content: [{ type: "text", text: formatted }] };
+  }
+);
+server.registerTool(
+  "fleet_diff",
+  {
+    title: "Compare Remote Configuration Drift Across Hosts",
+    description: "Compare a remote configuration file across multiple Linux hosts (SHA-256 grouping + Unified Diff `diff -u` against the baseline host), or compare a single host's current file against its `.fleetops.bak` backup or proposed text.",
+    inputSchema: {
+      targets: external_exports.array(external_exports.string()).min(1).describe("Target host IDs or 'tag:<role>' selectors (pass 2+ hosts for cross-host drift diff, or 1 host with compareBackup/proposedContent)."),
+      remotePath: external_exports.string().min(1).describe("Absolute remote file path (e.g., /etc/nginx/nginx.conf)."),
+      proposedContent: external_exports.string().optional().describe("Optional proposed file text to diff against each target host's live file."),
+      compareBackup: external_exports.boolean().optional().describe("When true on a single host, diffs `<remotePath>.fleetops.bak` against live `<remotePath>`.")
+    }
+  },
+  async (args) => {
+    const hosts = inventory.resolveTargets({ targets: args.targets });
+    if (hosts.length === 0) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `No hosts matched: ${args.targets.join(", ")}` }]
+      };
+    }
+    const started = Date.now();
+    const reads = await runAcrossHosts(hosts, 6, (h2) => readRemoteFile(h2, args.remotePath, 131072));
+    audit.record({
+      action: "config_diff",
+      targets: hosts.map((h2) => h2.id),
+      detail: `Diff ${args.remotePath} across ${hosts.length} host(s)`,
+      safetyTier: "SAFE_READ",
+      status: "executed",
+      durationMs: Date.now() - started
+    });
+    if (typeof args.proposedContent === "string") {
+      const sections = reads.map((r2) => {
+        const oldContent = r2.ok ? r2.stdout : "";
+        const d2 = createUnifiedDiff(
+          scrub(oldContent),
+          scrub(args.proposedContent),
+          `${r2.hostId}:${args.remotePath} (live)`,
+          `${r2.hostId}:${args.remotePath} (proposed)`
+        );
+        if (d2.identical) {
+          return `#### \`${r2.hostId}\` \u2014 \u2705 Identical to proposed content`;
+        }
+        return `#### \`${r2.hostId}\` \u2014 \u26A0\uFE0F +${d2.added} / -${d2.removed} lines
+\`\`\`diff
+${d2.diff}
+\`\`\``;
+      });
+      return { content: [{ type: "text", text: sections.join("\n\n") }] };
+    }
+    if (hosts.length === 1 && args.compareBackup) {
+      const live = reads[0];
+      const bak = await readRemoteFile(hosts[0], `${args.remotePath}.fleetops.bak`, 131072);
+      if (!bak.ok) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: `Backup file \`${args.remotePath}.fleetops.bak\` not found or unreadable on \`${hosts[0].id}\`.`
+            }
+          ]
+        };
+      }
+      const d2 = createUnifiedDiff(
+        scrub(bak.stdout),
+        scrub(live.ok ? live.stdout : ""),
+        `${hosts[0].id}:${args.remotePath}.fleetops.bak`,
+        `${hosts[0].id}:${args.remotePath}`
+      );
+      return {
+        content: [
+          {
+            type: "text",
+            text: d2.identical ? `\u2705 \`${args.remotePath}\` is identical to \`.fleetops.bak\` on \`${hosts[0].id}\`.` : `### Backup vs Live Diff on \`${hosts[0].id}\` (+${d2.added} / -${d2.removed})
+\`\`\`diff
+${d2.diff}
+\`\`\``
+          }
+        ]
+      };
+    }
+    if (hosts.length < 2) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: "Provide at least 2 hosts for cross-host drift comparison, or supply `proposedContent` / `compareBackup: true`."
+          }
+        ]
+      };
+    }
+    const okReads = reads.filter((r2) => r2.ok);
+    const failedReads = reads.filter((r2) => !r2.ok);
+    if (okReads.length === 0) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text: `Failed to read \`${args.remotePath}\` on all targeted hosts:
+${failedReads.map((f2) => `- \`${f2.hostId}\`: ${f2.stderr.trim()}`).join("\n")}`
+          }
+        ]
+      };
+    }
+    const baseline = okReads[0];
+    const hashGroups = /* @__PURE__ */ new Map();
+    for (const r2 of okReads) {
+      const hash = sha256Hex(r2.stdout).slice(0, 12);
+      const list = hashGroups.get(hash) ?? [];
+      list.push(r2.hostId);
+      hashGroups.set(hash, list);
+    }
+    const summaryLines = [
+      `### Cross-Host Configuration Drift Report: \`${args.remotePath}\``,
+      `- Baseline host: \`${baseline.hostId}\``,
+      `- Distinct SHA-256 versions: **${hashGroups.size}**${hashGroups.size === 1 && failedReads.length === 0 ? " (\u2705 All nodes in sync)" : " (\u26A0\uFE0F Configuration drift detected)"}`
+    ];
+    for (const [hash, ids] of hashGroups.entries()) {
+      summaryLines.push(`  - \`sha256:${hash}\`: ${ids.map((id) => `\`${id}\``).join(", ")}`);
+    }
+    for (const f2 of failedReads) {
+      summaryLines.push(`  - \u{1F534} \`${f2.hostId}\` (unreadable): ${f2.stderr.trim()}`);
+    }
+    if (hashGroups.size > 1) {
+      summaryLines.push("");
+      for (const r2 of okReads.slice(1)) {
+        const d2 = createUnifiedDiff(
+          scrub(baseline.stdout),
+          scrub(r2.stdout),
+          `${baseline.hostId}:${args.remotePath}`,
+          `${r2.hostId}:${args.remotePath}`
+        );
+        if (!d2.identical) {
+          summaryLines.push(
+            `#### Diff: \`${baseline.hostId}\` vs \`${r2.hostId}\` (+${d2.added} / -${d2.removed})`,
+            `\`\`\`diff
+${d2.diff}
+\`\`\``
+          );
+        }
+      }
+    }
+    return { content: [{ type: "text", text: summaryLines.join("\n") }] };
   }
 );
 server.registerTool(
   "fleet_sftp_transfer",
   {
-    title: "Transfer or Write Files Over SFTP/SCP",
-    description: "Download files from remote Linux hosts, or upload/write configuration files across multiple Linux servers with automatic .fleetops.bak backups, read-only host lock checks, and critical system path protection.",
+    title: "Transfer, Write, or Rollback Files Over SFTP/SCP",
+    description: "Download files, upload/write configuration files with automatic pre-write Unified Diff preview and `.fleetops.bak` backups, or rollback a remote file from `.fleetops.bak`.",
     inputSchema: {
-      operation: external_exports.enum(["download", "upload", "write_text"]).describe(
-        "File transfer mode: 'download' (remote -> local), 'upload' (local file -> remote), or 'write_text' (inline string -> remote file)."
+      operation: external_exports.enum(["download", "upload", "write_text", "rollback"]).describe(
+        "'download' (remote -> local), 'upload' (local -> remote), 'write_text' (inline string -> remote with pre-write diff), or 'rollback' (restore <remotePath>.fleetops.bak)."
       ),
       targets: external_exports.array(external_exports.string()).min(1).describe("Target host IDs or 'tag:<role>' selectors."),
       remotePath: external_exports.string().min(1).describe("Remote file path."),
-      localPath: external_exports.string().optional().describe(
-        "Local file path (required for 'upload' and 'download'; when downloading from multiple hosts, each host saves into <localPath>/<hostId>_<basename>)."
-      ),
+      localPath: external_exports.string().optional().describe("Local file path (required for 'upload' and 'download')."),
       textContent: external_exports.string().optional().describe("UTF-8 text content when operation is 'write_text'."),
       createBackup: external_exports.boolean().optional().describe("Create <remotePath>.fleetops.bak before overwriting when using 'write_text' (default true)."),
-      confirmMutating: external_exports.boolean().optional().describe("Required true after user approval for 'upload' and 'write_text' operations.")
+      confirmMutating: external_exports.boolean().optional().describe("Required true after user approval for 'upload', 'write_text', and 'rollback'.")
     }
   },
   async (args) => {
@@ -31213,22 +32633,13 @@ server.registerTool(
       if (!args.localPath) {
         return {
           isError: true,
-          content: [
-            {
-              type: "text",
-              text: tr(
-                locale,
-                "`localPath` is required when `operation` is `download`.",
-                "\u6267\u884C download \u64CD\u4F5C\u65F6\u5FC5\u987B\u63D0\u4F9B localPath\u3002"
-              )
-            }
-          ]
+          content: [{ type: "text", text: "`localPath` is required when `operation` is `download`." }]
         };
       }
       const started2 = Date.now();
       const multi = hosts.length > 1;
       const results2 = await runAcrossHosts(hosts, 4, (h2) => {
-        const destLocal = multi ? path4.join(args.localPath, `${h2.id}_${path4.basename(args.remotePath)}`) : args.localPath;
+        const destLocal = multi ? path5.join(args.localPath, `${h2.id}_${path5.basename(args.remotePath)}`) : args.localPath;
         return transferFileScp(h2, "download", destLocal, args.remotePath);
       });
       audit.record({
@@ -31244,16 +32655,17 @@ server.registerTool(
           {
             type: "text",
             text: results2.map(
-              (r2) => r2.ok ? `- \u{1F7E2} \`${r2.hostId}\`: ${tr(locale, "Downloaded", "\u5DF2\u4E0B\u8F7D")} \`${args.remotePath}\` (${r2.durationMs}ms)` : `- \u{1F534} \`${r2.hostId}\`: ${tr(locale, "Download failed", "\u4E0B\u8F7D\u5931\u8D25")} \u2014 ${r2.stderr.trim()}`
+              (r2) => r2.ok ? `- \u{1F7E2} \`${r2.hostId}\`: Downloaded \`${args.remotePath}\` (${r2.durationMs}ms)` : `- \u{1F534} \`${r2.hostId}\`: Download failed \u2014 ${r2.stderr.trim()}`
             ).join("\n")
           }
         ]
       };
     }
+    const actionTag = args.operation === "upload" ? "sftp_upload" : args.operation === "rollback" ? "sftp_rollback" : "sftp_write";
     const pathVerdict = classifyRemoteWritePath(args.remotePath, locale);
     if (pathVerdict.tier === "CRITICAL_BLOCKED") {
       audit.record({
-        action: args.operation === "upload" ? "sftp_upload" : "sftp_write",
+        action: actionTag,
         targets: hostIds,
         detail: `${args.operation} -> ${args.remotePath}`,
         safetyTier: "CRITICAL_BLOCKED",
@@ -31262,41 +32674,52 @@ server.registerTool(
       });
       return {
         isError: true,
-        content: [
-          {
-            type: "text",
-            text: `\u{1F6D1} [${tr(locale, "SFTP Critical Path Blocked", "SFTP \u9AD8\u5371\u8DEF\u5F84\u62E6\u622A")}] ${pathVerdict.reason}`
-          }
-        ]
+        content: [{ type: "text", text: `\u{1F6D1} [SFTP Critical Path Blocked] ${pathVerdict.reason}` }]
       };
     }
-    if (inventory.getGlobalReadOnly() || hosts.some((h2) => h2.readOnly)) {
-      const locked = inventory.getGlobalReadOnly() ? [tr(locale, "Global Read-Only", "\u5168\u5C40\u53EA\u8BFB")] : hosts.filter((h2) => h2.readOnly).map((h2) => h2.id);
+    const writeCheck = checkWriteAllowed(hosts, locale);
+    if (!writeCheck.ok) {
       audit.record({
-        action: args.operation === "upload" ? "sftp_upload" : "sftp_write",
+        action: actionTag,
         targets: hostIds,
         detail: `${args.operation} -> ${args.remotePath}`,
         safetyTier: "MUTATING_CONFIRM",
         status: "blocked",
-        reason: `Read-only locked: ${locked.join(", ")}`
+        reason: "Read-only lock active"
       });
       return {
         isError: true,
-        content: [
-          {
-            type: "text",
-            text: tr(
-              locale,
-              `\u{1F512} [Read-Only Lock Blocked] Target is locked (${locked.join(", ")}); blocked writing to \`${args.remotePath}\`.`,
-              `\u{1F512} [\u53EA\u8BFB\u4FDD\u62A4\u62E6\u622A] \u76EE\u6807\u5904\u4E8E\u53EA\u8BFB\u9501\u5B9A\u72B6\u6001\uFF08${locked.join(", ")}\uFF09\uFF0C\u5DF2\u963B\u6B62\u5199\u5165\u8FDC\u7AEF\u8DEF\u5F84 \`${args.remotePath}\`\u3002`
-            )
-          }
-        ]
+        content: [{ type: "text", text: writeCheck.errorText }]
       };
     }
     if (!args.confirmMutating) {
+      let diffPreviewSection = "";
+      if (args.operation === "write_text" && typeof args.textContent === "string") {
+        const sampleHosts = hosts.slice(0, 3);
+        const existingReads = await runAcrossHosts(
+          sampleHosts,
+          3,
+          (h2) => readRemoteFile(h2, args.remotePath, 131072)
+        );
+        const previews = existingReads.map((r2) => {
+          const oldText = r2.ok ? r2.stdout : "";
+          const d2 = createUnifiedDiff(
+            scrub(oldText),
+            scrub(args.textContent),
+            `${r2.hostId}:${args.remotePath}${r2.ok ? "" : " (new file)"}`,
+            `${r2.hostId}:${args.remotePath} (proposed)`
+          );
+          return d2.identical ? `#### \`${r2.hostId}\`: No line changes detected` : `#### Pre-Write Unified Diff on \`${r2.hostId}\` (+${d2.added} / -${d2.removed})
+\`\`\`diff
+${d2.diff}
+\`\`\``;
+        });
+        diffPreviewSection = `
+
+${previews.join("\n\n")}`;
+      }
       audit.record({
-        action: args.operation === "upload" ? "sftp_upload" : "sftp_write",
+        action: actionTag,
         targets: hostIds,
         detail: `${args.operation} -> ${args.remotePath}`,
         safetyTier: "MUTATING_CONFIRM",
@@ -31309,38 +32732,55 @@ server.registerTool(
             type: "text",
             text: tr(
               locale,
-              `\u26A0\uFE0F [User Confirmation Required for Remote File Write]
+              `\u26A0\uFE0F [User Confirmation Required for Remote File Operation]
 - Operation: \`${args.operation}\`
 - Remote path: \`${args.remotePath}\`
-- Target hosts: ${hostIds.map((id) => `\`${id}\``).join(", ")}
+- Target hosts: ${hostIds.map((id) => `\`${id}\``).join(", ")}${diffPreviewSection}
 
-Ask the user for confirmation first, then re-call with \`confirmMutating: true\`.`,
-              `\u26A0\uFE0F [\u9700\u8981\u7528\u6237\u786E\u8BA4\u8FDC\u7A0B\u6587\u4EF6\u5199\u5165]
+Present the target hosts and diff preview to the user first, then re-call with \`confirmMutating: true\`.`,
+              `\u26A0\uFE0F [\u9700\u8981\u7528\u6237\u786E\u8BA4\u8FDC\u7A0B\u6587\u4EF6\u64CD\u4F5C]
 - \u64CD\u4F5C\uFF1A\`${args.operation}\`
 - \u8FDC\u7AEF\u8DEF\u5F84\uFF1A\`${args.remotePath}\`
-- \u76EE\u6807\u4E3B\u673A\uFF1A${hostIds.map((id) => `\`${id}\``).join(", ")}
+- \u76EE\u6807\u4E3B\u673A\uFF1A${hostIds.map((id) => `\`${id}\``).join(", ")}${diffPreviewSection}
 
-\u8BF7\u5148\u5F81\u5F97\u7528\u6237\u540C\u610F\uFF0C\u968F\u540E\u643A\u5E26 \`confirmMutating: true\` \u91CD\u65B0\u8C03\u7528\u3002`
+\u8BF7\u5148\u5411\u7528\u6237\u5C55\u793A\u53D8\u66F4\u5DEE\u5F02\u5E76\u5F81\u5F97\u540C\u610F\uFF0C\u968F\u540E\u643A\u5E26 \`confirmMutating: true\` \u91CD\u65B0\u8C03\u7528\u3002`
             )
           }
         ]
       };
     }
     const started = Date.now();
+    if (args.operation === "rollback") {
+      const results2 = await runAcrossHosts(
+        hosts,
+        6,
+        (h2) => rollbackRemoteFile(h2, args.remotePath)
+      );
+      audit.record({
+        action: "sftp_rollback",
+        targets: hostIds,
+        detail: `Rollback ${args.remotePath} from .fleetops.bak`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: results2.every((r2) => r2.ok) ? "executed" : "failed",
+        durationMs: Date.now() - started
+      });
+      return {
+        isError: results2.some((r2) => !r2.ok),
+        content: [
+          {
+            type: "text",
+            text: results2.map(
+              (r2) => r2.ok ? `- \u{1F7E2} \`${r2.hostId}\`: Restored \`${args.remotePath}\` from \`.fleetops.bak\`` : `- \u{1F534} \`${r2.hostId}\`: Rollback failed \u2014 ${r2.stderr.trim()}`
+            ).join("\n")
+          }
+        ]
+      };
+    }
     if (args.operation === "upload") {
-      if (!args.localPath || !fs4.existsSync(args.localPath)) {
+      if (!args.localPath || !fs5.existsSync(args.localPath)) {
         return {
           isError: true,
-          content: [
-            {
-              type: "text",
-              text: tr(
-                locale,
-                `Local file does not exist: ${args.localPath ?? "(not provided)"}`,
-                `\u672C\u5730\u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${args.localPath ?? "(\u672A\u63D0\u4F9B)"}`
-              )
-            }
-          ]
+          content: [{ type: "text", text: `Local file does not exist: ${args.localPath ?? "(not provided)"}` }]
         };
       }
       const results2 = await runAcrossHosts(
@@ -31361,7 +32801,7 @@ Ask the user for confirmation first, then re-call with \`confirmMutating: true\`
           {
             type: "text",
             text: results2.map(
-              (r2) => r2.ok ? `- \u{1F7E2} \`${r2.hostId}\`: ${tr(locale, "Uploaded to", "\u5DF2\u4E0A\u4F20\u81F3")} \`${args.remotePath}\` (${r2.durationMs}ms)` : `- \u{1F534} \`${r2.hostId}\`: ${tr(locale, "Upload failed", "\u4E0A\u4F20\u5931\u8D25")} \u2014 ${r2.stderr.trim()}`
+              (r2) => r2.ok ? `- \u{1F7E2} \`${r2.hostId}\`: Uploaded to \`${args.remotePath}\` (${r2.durationMs}ms)` : `- \u{1F534} \`${r2.hostId}\`: Upload failed \u2014 ${r2.stderr.trim()}`
             ).join("\n")
           }
         ]
@@ -31370,16 +32810,7 @@ Ask the user for confirmation first, then re-call with \`confirmMutating: true\`
     if (typeof args.textContent !== "string") {
       return {
         isError: true,
-        content: [
-          {
-            type: "text",
-            text: tr(
-              locale,
-              "`textContent` string is required when `operation` is `write_text`.",
-              "\u6267\u884C write_text \u65F6\u5FC5\u987B\u63D0\u4F9B textContent \u5B57\u7B26\u4E32\u3002"
-            )
-          }
-        ]
+        content: [{ type: "text", text: "`textContent` string is required when `operation` is `write_text`." }]
       };
     }
     const results = await runAcrossHosts(
@@ -31400,8 +32831,584 @@ Ask the user for confirmation first, then re-call with \`confirmMutating: true\`
         {
           type: "text",
           text: results.map(
-            (r2) => r2.ok ? `- \u{1F7E2} \`${r2.hostId}\`: ${tr(locale, "Wrote", "\u5DF2\u5199\u5165")} \`${args.remotePath}\`${args.createBackup !== false ? tr(locale, " (backed up .fleetops.bak)", "\uFF08\u5DF2\u5907\u4EFD .fleetops.bak\uFF09") : ""}` : `- \u{1F534} \`${r2.hostId}\`: ${tr(locale, "Write failed", "\u5199\u5165\u5931\u8D25")} \u2014 ${r2.stderr.trim()}`
+            (r2) => r2.ok ? `- \u{1F7E2} \`${r2.hostId}\`: Wrote \`${args.remotePath}\`${args.createBackup !== false ? " (backed up .fleetops.bak)" : ""}` : `- \u{1F534} \`${r2.hostId}\`: Write failed \u2014 ${r2.stderr.trim()}`
           ).join("\n")
+        }
+      ]
+    };
+  }
+);
+server.registerTool(
+  "fleet_atomic_deploy",
+  {
+    title: "Transactional Atomic Config Deploy (Validate & Auto-Rollback)",
+    description: "Deploy a configuration file transactionally across one or multiple Linux hosts: stages to a temp file, backs up `.fleetops.bak`, validates syntax (e.g. `nginx -t` or `docker compose config`), automatically rolls back `.fleetops.bak` if validation or reload fails, and runs on a canary host first for multi-host rollouts.",
+    inputSchema: {
+      targets: external_exports.array(external_exports.string()).min(1).describe("Target host IDs or 'tag:<role>' selectors."),
+      remotePath: external_exports.string().min(1).describe("Destination remote configuration file path."),
+      textContent: external_exports.string().describe("Full UTF-8 configuration file content to deploy."),
+      validateCommand: external_exports.string().optional().describe("Syntax validation command run immediately after replacement (e.g. 'nginx -t'); non-zero exit triggers instant auto-rollback."),
+      reloadCommand: external_exports.string().optional().describe("Optional service reload command run only after validation succeeds (e.g. 'systemctl reload nginx')."),
+      canaryFirst: external_exports.boolean().optional().describe("When deploying to multiple hosts, deploy and verify the first host before rolling out to remaining hosts (default true)."),
+      confirmMutating: external_exports.boolean().optional().describe("Set true ONLY after presenting the diff preview and obtaining user confirmation.")
+    }
+  },
+  async (args) => {
+    const locale = inventory.getLocale();
+    const hosts = inventory.resolveTargets({ targets: args.targets });
+    if (hosts.length === 0) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `No hosts matched: ${args.targets.join(", ")}` }]
+      };
+    }
+    const hostIds = hosts.map((h2) => h2.id);
+    const pathVerdict = classifyRemoteWritePath(args.remotePath, locale);
+    if (pathVerdict.tier === "CRITICAL_BLOCKED") {
+      audit.record({
+        action: "atomic_deploy",
+        targets: hostIds,
+        detail: `Atomic deploy -> ${args.remotePath}`,
+        safetyTier: "CRITICAL_BLOCKED",
+        status: "blocked",
+        reason: pathVerdict.reason
+      });
+      return {
+        isError: true,
+        content: [{ type: "text", text: `\u{1F6D1} [Critical Path Blocked] ${pathVerdict.reason}` }]
+      };
+    }
+    for (const [label, cmd] of [
+      ["validateCommand", args.validateCommand],
+      ["reloadCommand", args.reloadCommand]
+    ]) {
+      if (cmd) {
+        const cv = classifyCommand(cmd, locale);
+        if (cv.tier === "CRITICAL_BLOCKED") {
+          audit.record({
+            action: "atomic_deploy",
+            targets: hostIds,
+            detail: `${label}: ${cmd}`,
+            safetyTier: "CRITICAL_BLOCKED",
+            status: "blocked",
+            reason: cv.reason
+          });
+          return {
+            isError: true,
+            content: [{ type: "text", text: `\u{1F6D1} [Blocked ${label}] ${cv.reason}` }]
+          };
+        }
+      }
+    }
+    const writeCheck = checkWriteAllowed(hosts, locale);
+    if (!writeCheck.ok) {
+      audit.record({
+        action: "atomic_deploy",
+        targets: hostIds,
+        detail: `Atomic deploy -> ${args.remotePath}`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: "blocked",
+        reason: "Read-only lock active"
+      });
+      return { isError: true, content: [{ type: "text", text: writeCheck.errorText }] };
+    }
+    if (!args.confirmMutating) {
+      const canary = hosts[0];
+      const liveRead = await readRemoteFile(canary, args.remotePath, 131072);
+      const d2 = createUnifiedDiff(
+        scrub(liveRead.ok ? liveRead.stdout : ""),
+        scrub(args.textContent),
+        `${canary.id}:${args.remotePath}${liveRead.ok ? "" : " (new)"}`,
+        `${canary.id}:${args.remotePath} (proposed)`
+      );
+      audit.record({
+        action: "atomic_deploy",
+        targets: hostIds,
+        detail: `Atomic deploy preview -> ${args.remotePath}`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: "confirm_required"
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: [
+              "\u26A0\uFE0F [User Confirmation Required for Atomic Config Deploy]",
+              `- Target hosts (${hostIds.length}): ${hostIds.map((id) => `\`${id}\``).join(", ")}${hosts.length > 1 && args.canaryFirst !== false ? ` (Canary first: \`${canary.id}\`)` : ""}`,
+              `- Remote path: \`${args.remotePath}\` (auto-backup & auto-rollback enabled)`,
+              `- Validate command: \`${args.validateCommand || "(none)"}\``,
+              `- Reload command: \`${args.reloadCommand || "(none)"}\``,
+              "",
+              d2.identical ? "*(Proposed content is identical to canary host)*" : `\`\`\`diff
+${d2.diff}
+\`\`\``,
+              "",
+              "Ask the user to approve this deployment first, then re-call `fleet_atomic_deploy` with `confirmMutating: true`."
+            ].join("\n")
+          }
+        ]
+      };
+    }
+    const started = Date.now();
+    const lines = [];
+    const useCanary = hosts.length > 1 && args.canaryFirst !== false;
+    if (useCanary) {
+      const canary = hosts[0];
+      const canaryRes = await atomicDeployRemoteFile(
+        canary,
+        args.remotePath,
+        args.textContent,
+        args.validateCommand,
+        args.reloadCommand
+      );
+      if (!canaryRes.ok) {
+        audit.record({
+          action: "atomic_deploy",
+          targets: hostIds,
+          detail: `Canary failed & auto-rolled back on ${canary.id} (${args.remotePath})`,
+          safetyTier: "MUTATING_CONFIRM",
+          status: "failed",
+          durationMs: Date.now() - started
+        });
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: `\u{1F534} **Canary Deploy Failed on \`${canary.id}\` (Auto-Rolled Back \`.fleetops.bak\`)**
+Remaining ${hosts.length - 1} host(s) were NOT touched.
+\`\`\`text
+${scrub(canaryRes.stderr || canaryRes.stdout)}
+\`\`\``
+            }
+          ]
+        };
+      }
+      lines.push(`- \u{1F7E2} \`${canary.id}\` (Canary): Validated & deployed (${canaryRes.durationMs}ms)`);
+      const rest = await runAcrossHosts(
+        hosts.slice(1),
+        6,
+        (h2) => atomicDeployRemoteFile(
+          h2,
+          args.remotePath,
+          args.textContent,
+          args.validateCommand,
+          args.reloadCommand
+        )
+      );
+      for (const r2 of rest) {
+        lines.push(
+          r2.ok ? `- \u{1F7E2} \`${r2.hostId}\`: Validated & deployed (${r2.durationMs}ms)` : `- \u{1F534} \`${r2.hostId}\`: Failed & auto-rolled back \u2014 ${scrub(r2.stderr.trim())}`
+        );
+      }
+      const allOk2 = rest.every((r2) => r2.ok);
+      audit.record({
+        action: "atomic_deploy",
+        targets: hostIds,
+        detail: `Atomic deploy ${args.remotePath}`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: allOk2 ? "executed" : "failed",
+        durationMs: Date.now() - started
+      });
+      return {
+        isError: !allOk2,
+        content: [{ type: "text", text: `### Atomic Config Deployment Summary
+${lines.join("\n")}` }]
+      };
+    }
+    const results = await runAcrossHosts(
+      hosts,
+      6,
+      (h2) => atomicDeployRemoteFile(
+        h2,
+        args.remotePath,
+        args.textContent,
+        args.validateCommand,
+        args.reloadCommand
+      )
+    );
+    const allOk = results.every((r2) => r2.ok);
+    audit.record({
+      action: "atomic_deploy",
+      targets: hostIds,
+      detail: `Atomic deploy ${args.remotePath}`,
+      safetyTier: "MUTATING_CONFIRM",
+      status: allOk ? "executed" : "failed",
+      durationMs: Date.now() - started
+    });
+    return {
+      isError: !allOk,
+      content: [
+        {
+          type: "text",
+          text: results.map(
+            (r2) => r2.ok ? `- \u{1F7E2} \`${r2.hostId}\`: Validated & deployed \`${args.remotePath}\` (${r2.durationMs}ms)` : `- \u{1F534} \`${r2.hostId}\`: Failed & auto-rolled back \`.fleetops.bak\` \u2014 ${scrub(r2.stderr.trim())}`
+          ).join("\n")
+        }
+      ]
+    };
+  }
+);
+server.registerTool(
+  "fleet_tunnel",
+  {
+    title: "Manage Local SSH Port-Forwarding Tunnels",
+    description: "Create, list, or close secure local SSH port-forwarding tunnels (bound strictly to 127.0.0.1:<localPort> -> <hostId> -> <remoteHost>:<remotePort>) to access internal remote databases or dashboards without exposing public ports.",
+    inputSchema: {
+      action: external_exports.enum(["list", "create", "close", "close_all"]).describe("Tunnel operation."),
+      hostId: external_exports.string().optional().describe("Target SSH host ID (required for 'create')."),
+      localPort: external_exports.number().int().min(1024).max(65535).optional().describe("Local port on 127.0.0.1 to bind (required for 'create')."),
+      remoteHost: external_exports.string().optional().describe("Target host relative to the remote server (default '127.0.0.1')."),
+      remotePort: external_exports.number().int().min(1).max(65535).optional().describe("Remote service port (required for 'create', e.g. 5432, 3306, 6379)."),
+      label: external_exports.string().optional().describe("Friendly label such as 'prod-postgres'."),
+      ttlMinutes: external_exports.number().int().min(1).max(720).optional().describe("Auto-close timeout in minutes (default 60)."),
+      tunnelId: external_exports.string().optional().describe("Tunnel ID to close when action is 'close'.")
+    }
+  },
+  async (args) => {
+    if (args.action === "list") {
+      return {
+        content: [{ type: "text", text: JSON.stringify(tunnelMgr.list(), null, 2) }]
+      };
+    }
+    if (args.action === "close_all") {
+      const closed = tunnelMgr.closeAll();
+      audit.record({
+        action: "tunnel",
+        targets: ["*"],
+        detail: `Closed all SSH tunnels (${closed})`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+      return { content: [{ type: "text", text: `Closed ${closed} active SSH tunnel(s).` }] };
+    }
+    if (args.action === "close") {
+      if (!args.tunnelId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "`tunnelId` is required for `close`." }]
+        };
+      }
+      const ok = tunnelMgr.close(args.tunnelId);
+      audit.record({
+        action: "tunnel",
+        targets: ["*"],
+        detail: `Closed tunnel ${args.tunnelId}`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: ok ? `Closed tunnel \`${args.tunnelId}\`.` : `Tunnel \`${args.tunnelId}\` was not active.`
+          }
+        ]
+      };
+    }
+    if (!args.hostId || !args.localPort || !args.remotePort) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text: "`hostId`, `localPort`, and `remotePort` are required when creating an SSH tunnel."
+          }
+        ]
+      };
+    }
+    const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+    if (!host) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `Host "${args.hostId}" not found in inventory.` }]
+      };
+    }
+    try {
+      const created = await tunnelMgr.create({
+        host,
+        localPort: args.localPort,
+        remoteHost: args.remoteHost,
+        remotePort: args.remotePort,
+        label: args.label,
+        ttlMinutes: args.ttlMinutes
+      });
+      audit.record({
+        action: "tunnel",
+        targets: [host.id],
+        detail: `Opened tunnel 127.0.0.1:${created.localPort} -> ${created.remoteHost}:${created.remotePort}`,
+        safetyTier: "SAFE_READ",
+        status: "executed"
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `\u{1F7E2} SSH Tunnel Active: \`127.0.0.1:${created.localPort}\` -> \`${host.id}\` -> \`${created.remoteHost}:${created.remotePort}\` (ID: \`${created.id}\`, auto-expires ${created.expiresAt})`
+          }
+        ]
+      };
+    } catch (err) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text: `\u{1F534} Failed to establish SSH tunnel: ${err instanceof Error ? err.message : String(err)}`
+          }
+        ]
+      };
+    }
+  }
+);
+server.registerTool(
+  "fleet_inspect_host",
+  {
+    title: "Inspect Host Containers, System Services & Listening Ports",
+    description: "Perform an agentless deep inspection of a remote Linux server's Docker/Podman containers (with live CPU/RAM usage), systemd/OpenRC services (highlighting failed units), and listening TCP/UDP ports.",
+    inputSchema: {
+      hostId: external_exports.string().describe("Target host ID to inspect.")
+    }
+  },
+  async ({ hostId }) => {
+    const host = inventory.listHosts().find((h2) => h2.id === hostId);
+    if (!host) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `Host "${hostId}" not found.` }]
+      };
+    }
+    const started = Date.now();
+    const report = await inspectHostDeep(host);
+    audit.record({
+      action: "host_inspect",
+      targets: [host.id],
+      detail: `Deep container/service/port inspection`,
+      safetyTier: "SAFE_READ",
+      status: report.ok ? "executed" : "failed",
+      durationMs: Date.now() - started
+    });
+    if (!report.ok) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `\u{1F534} Failed to inspect \`${host.id}\`: ${scrub(report.error ?? "")}` }]
+      };
+    }
+    const lines = [
+      `### Deep Host Inspection: \`${host.id}\` (Runtime: \`${report.containerRuntime}\`, Init: \`${report.initSystem}\`)`
+    ];
+    lines.push(`
+#### \u{1F433} Containers (${report.containers.length})`);
+    if (report.containers.length === 0) {
+      lines.push("*(No containers detected)*");
+    } else {
+      lines.push("| Name | Image | Status | CPU | Memory | Ports |", "| :--- | :--- | :--- | :--- | :--- | :--- |");
+      for (const c of report.containers) {
+        lines.push(
+          `| \`${c.name}\` | \`${c.image}\` | ${c.status} | ${c.cpuPercent || "-"} | ${c.memUsage || "-"} | ${c.ports || "-"} |`
+        );
+      }
+    }
+    const failedSvcs = report.services.filter((s) => s.failed);
+    lines.push(`
+#### \u2699\uFE0F Services (${report.services.length} shown, ${failedSvcs.length} failed)`);
+    if (report.services.length === 0) {
+      lines.push("*(No service manager units listed)*");
+    } else {
+      for (const s of report.services.slice(0, 25)) {
+        lines.push(
+          `- ${s.failed ? "\u{1F534} **[FAILED]**" : "\u{1F7E2}"} \`${s.name}\` (${s.state}/${s.subState}) \u2014 ${s.description}`
+        );
+      }
+    }
+    lines.push(`
+#### \u{1F50C} Listening Ports (${report.listeningPorts.length})`);
+    if (report.listeningPorts.length === 0) {
+      lines.push("*(No listening sockets reported or requires elevated privileges for PID names)*");
+    } else {
+      for (const p2 of report.listeningPorts) {
+        lines.push(`- \`${p2.proto}\` **${p2.localAddress}** ${p2.process ? `\u2014 \`${p2.process}\`` : ""}`);
+      }
+    }
+    return { content: [{ type: "text", text: scrub(lines.join("\n")) }] };
+  }
+);
+server.registerTool(
+  "fleet_bg_job",
+  {
+    title: "Manage Persistent Remote Background Jobs (tmux / nohup)",
+    description: "Start, monitor, read incremental logs from, list, or terminate long-running background jobs on a remote Linux host (survives SSH disconnects using tmux or POSIX nohup).",
+    inputSchema: {
+      action: external_exports.enum(["start", "status", "logs", "list", "kill"]).describe("Background job operation."),
+      hostId: external_exports.string().describe("Target remote host ID."),
+      command: external_exports.string().optional().describe("Command to run in background (required for 'start')."),
+      label: external_exports.string().optional().describe("Short label describing the background task."),
+      jobId: external_exports.string().optional().describe("Job ID returned by 'start' (required for 'status', 'logs', 'kill')."),
+      tailLines: external_exports.number().int().min(5).max(400).optional().describe("Number of log lines to fetch (default 80)."),
+      confirmMutating: external_exports.boolean().optional().describe("Required true after user approval when starting a mutating command or killing a job.")
+    }
+  },
+  async (args) => {
+    const locale = inventory.getLocale();
+    const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+    if (!host) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: `Host "${args.hostId}" not found.` }]
+      };
+    }
+    if (args.action === "list") {
+      const jobs = await listRemoteBackgroundJobs(host);
+      return {
+        content: [{ type: "text", text: JSON.stringify(jobs, null, 2) }]
+      };
+    }
+    if (args.action === "status" || args.action === "logs") {
+      if (!args.jobId) {
+        return { isError: true, content: [{ type: "text", text: "`jobId` is required." }] };
+      }
+      const st = await queryRemoteBackgroundJob(host, args.jobId, args.tailLines ?? 80);
+      if (st.logTail) st.logTail = scrub(st.logTail);
+      return {
+        content: [{ type: "text", text: JSON.stringify(st, null, 2) }]
+      };
+    }
+    if (args.action === "kill") {
+      if (!args.jobId) {
+        return { isError: true, content: [{ type: "text", text: "`jobId` is required for `kill`." }] };
+      }
+      const writeCheck = checkWriteAllowed([host], locale);
+      if (!writeCheck.ok) {
+        return { isError: true, content: [{ type: "text", text: writeCheck.errorText }] };
+      }
+      if (!args.confirmMutating) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `\u26A0\uFE0F Ask the user to confirm terminating background job \`${args.jobId}\` on \`${host.id}\`, then re-call with \`confirmMutating: true\`.`
+            }
+          ]
+        };
+      }
+      const res = await killRemoteBackgroundJob(host, args.jobId);
+      audit.record({
+        action: "bg_job",
+        targets: [host.id],
+        detail: `Kill job ${args.jobId}`,
+        safetyTier: "MUTATING_CONFIRM",
+        status: res.killed ? "executed" : "failed"
+      });
+      return { content: [{ type: "text", text: res.message }] };
+    }
+    if (!args.command) {
+      return { isError: true, content: [{ type: "text", text: "`command` is required for `start`." }] };
+    }
+    const verdict = classifyCommand(args.command, locale);
+    if (verdict.tier === "CRITICAL_BLOCKED") {
+      audit.record({
+        action: "bg_job",
+        targets: [host.id],
+        detail: args.command,
+        safetyTier: "CRITICAL_BLOCKED",
+        status: "blocked",
+        reason: verdict.reason
+      });
+      return {
+        isError: true,
+        content: [{ type: "text", text: `\u{1F6D1} [Fleet Ops Guardrail Blocked] ${verdict.reason}` }]
+      };
+    }
+    if (verdict.tier === "MUTATING_CONFIRM") {
+      const writeCheck = checkWriteAllowed([host], locale);
+      if (!writeCheck.ok) {
+        return { isError: true, content: [{ type: "text", text: writeCheck.errorText }] };
+      }
+      if (!args.confirmMutating) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `\u26A0\uFE0F [User Confirmation Required for Background Job]
+- Host: \`${host.id}\`
+- Command: \`${args.command}\`
+- Reason: ${verdict.reason}
+
+Obtain explicit user confirmation first, then re-call with \`confirmMutating: true\`.`
+            }
+          ]
+        };
+      }
+    }
+    const startedJob = await startRemoteBackgroundJob(host, args.command, args.label);
+    audit.record({
+      action: "bg_job",
+      targets: [host.id],
+      detail: `Started ${startedJob.jobId} (${startedJob.runner}): ${scrub(args.command)}`,
+      safetyTier: verdict.tier,
+      status: "executed"
+    });
+    return {
+      content: [
+        {
+          type: "text",
+          text: `\u{1F7E2} Started background job \`${startedJob.jobId}\` on \`${host.id}\` via \`${startedJob.runner}\` (PID: ${startedJob.pid ?? "pending"}).
+Use \`fleet_bg_job\` with \`action: "status"\` or \`"logs"\` and \`jobId: "${startedJob.jobId}"\` to monitor progress.`
+        }
+      ]
+    };
+  }
+);
+server.registerTool(
+  "fleet_security_audit",
+  {
+    title: "Run Agentless Linux Security Hardening Audit",
+    description: "Perform a 100% read-only security posture assessment across one or multiple Linux servers (SSH daemon hardening, active firewall detection, wildcard public ports, UID-0 accounts, /etc/shadow permissions, fail2ban, and pending security reboots) with a 0-100 security score.",
+    inputSchema: {
+      targets: external_exports.array(external_exports.string()).optional().describe("Target host IDs, 'all', or 'tag:<role>' selectors. Omit to scan all hosts.")
+    }
+  },
+  async (args) => {
+    const hosts = inventory.resolveTargets({ targets: args.targets });
+    if (hosts.length === 0) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: "No hosts matched for security audit." }]
+      };
+    }
+    const started = Date.now();
+    const reports = await runAcrossHosts(hosts, 6, (h2) => runSecurityAuditOnHost(h2));
+    audit.record({
+      action: "security_audit",
+      targets: hosts.map((h2) => h2.id),
+      detail: `Security baseline audit on ${hosts.length} host(s)`,
+      safetyTier: "SAFE_READ",
+      status: "executed",
+      durationMs: Date.now() - started
+    });
+    const blocks = reports.map((rep) => {
+      if (!rep.ok) {
+        return `#### \`${rep.hostId}\` \u2014 \u{1F534} Scan Failed
+${scrub(rep.error ?? "")}`;
+      }
+      const gradeIcon = rep.score >= 85 ? "\u{1F7E2}" : rep.score >= 65 ? "\u{1F7E1}" : "\u{1F534}";
+      const rows = rep.findings.map((f2) => {
+        const icon = f2.severity === "high" ? "\u{1F534} [HIGH]" : f2.severity === "medium" ? "\u{1F7E0} [MEDIUM]" : f2.severity === "low" ? "\u{1F7E1} [LOW]" : "\u2705 [PASS]";
+        return `- ${icon} **${f2.title}** \u2014 \`${f2.observed}\`${f2.severity !== "pass" ? `
+  *Recommendation:* ${f2.recommendation}` : ""}`;
+      });
+      const pubSection = rep.publicPorts.length > 0 ? `
+- **Wildcard Public Listeners (\`0.0.0.0\` / \`::\`)**: ${rep.publicPorts.map((p2) => `\`${p2}\``).join(", ")}` : "\n- **Wildcard Public Listeners**: *(none reported)*";
+      return `#### \`${rep.hostId}\` \u2014 ${gradeIcon} Security Score: **${rep.score} / 100**
+${rows.join("\n")}${pubSection}`;
+    });
+    return {
+      content: [
+        {
+          type: "text",
+          text: `### Fleet Ops Linux Security Baseline Report
+
+${blocks.join("\n\n")}`
         }
       ]
     };
@@ -31411,7 +33418,7 @@ server.registerTool(
   "fleet_audit_logs",
   {
     title: "Query Fleet Ops Safety & Execution Audit Logs",
-    description: "Read recent SSH command executions, SFTP transfers, policy changes, and blocked destructive command attempts from the persistent Fleet Ops audit log.",
+    description: "Read recent SSH command executions, SFTP transfers, atomic deployments, tunnels, background jobs, security scans, and blocked command attempts from the persistent Fleet Ops audit log.",
     inputSchema: {
       limit: external_exports.number().int().min(1).max(200).optional().describe("Number of most recent entries (default 30)."),
       hostId: external_exports.string().optional().describe("Optional host ID to filter logs.")

@@ -4,7 +4,21 @@ import type { SafetyTier } from "../shared/safety.js";
 
 export interface AuditLogEntry {
   timestamp: string;
-  action: "ssh_exec" | "fleet_probe" | "sftp_read" | "sftp_write" | "sftp_upload" | "sftp_download" | "policy_change";
+  action:
+    | "ssh_exec"
+    | "fleet_probe"
+    | "sftp_read"
+    | "sftp_write"
+    | "sftp_upload"
+    | "sftp_download"
+    | "sftp_rollback"
+    | "atomic_deploy"
+    | "config_diff"
+    | "tunnel"
+    | "bg_job"
+    | "host_inspect"
+    | "security_audit"
+    | "policy_change";
   targets: string[];
   detail: string;
   safetyTier: SafetyTier;

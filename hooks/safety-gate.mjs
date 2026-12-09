@@ -836,7 +836,7 @@ function evaluatePreToolUse(payload) {
   if (effectiveTool === "fleet_sftp_transfer" || effectiveTool.endsWith("_fleet_sftp_transfer")) {
     const op = typeof effectiveArgs.operation === "string" ? effectiveArgs.operation : "";
     const remotePath = typeof effectiveArgs.remotePath === "string" ? effectiveArgs.remotePath : "";
-    if (op === "upload" || op === "write_text") {
+    if (op === "upload" || op === "write_text" || op === "rollback") {
       const verdict = classifyRemoteWritePath(remotePath, "en");
       if (verdict.tier === "CRITICAL_BLOCKED") {
         return {
@@ -850,6 +850,60 @@ function evaluatePreToolUse(payload) {
           reason: `Fleet Ops is about to modify remote path ${remotePath} (operation: ${op}).`
         };
       }
+    }
+    return { decision: "allow" };
+  }
+  if (effectiveTool === "fleet_atomic_deploy" || effectiveTool.endsWith("_fleet_atomic_deploy")) {
+    const remotePath = typeof effectiveArgs.remotePath === "string" ? effectiveArgs.remotePath : "";
+    const pathVerdict = classifyRemoteWritePath(remotePath, "en");
+    if (pathVerdict.tier === "CRITICAL_BLOCKED") {
+      return {
+        decision: "deny",
+        reason: `\u{1F6D1} Fleet Ops Atomic Deploy blocked critical path: ${pathVerdict.reason}`
+      };
+    }
+    for (const cmdKey of ["validateCommand", "reloadCommand"]) {
+      const cmdVal = typeof effectiveArgs[cmdKey] === "string" ? effectiveArgs[cmdKey] : "";
+      if (cmdVal) {
+        const cmdVerdict = classifyCommand(cmdVal, "en");
+        if (cmdVerdict.tier === "CRITICAL_BLOCKED") {
+          return {
+            decision: "deny",
+            reason: `\u{1F6D1} Fleet Ops Atomic Deploy blocked destructive ${cmdKey}: ${cmdVerdict.reason}`
+          };
+        }
+      }
+    }
+    if (effectiveArgs.confirmMutating === true) {
+      return {
+        decision: "ask",
+        reason: `Fleet Ops is about to deploy configuration to ${remotePath}.`
+      };
+    }
+    return { decision: "allow" };
+  }
+  if (effectiveTool === "fleet_bg_job" || effectiveTool.endsWith("_fleet_bg_job")) {
+    const action = typeof effectiveArgs.action === "string" ? effectiveArgs.action : "";
+    if (action === "start") {
+      const cmd = typeof effectiveArgs.command === "string" ? effectiveArgs.command : "";
+      const verdict = classifyCommand(cmd, "en");
+      if (verdict.tier === "CRITICAL_BLOCKED") {
+        return {
+          decision: "deny",
+          reason: `\u{1F6D1} Fleet Ops Background Job Guardrail blocked [${verdict.matchedRule}]: ${verdict.reason}`
+        };
+      }
+      if (verdict.tier === "MUTATING_CONFIRM" && effectiveArgs.confirmMutating === true) {
+        return {
+          decision: "ask",
+          reason: `Fleet Ops is about to launch background job on ${String(effectiveArgs.hostId ?? "remote host")}: ${cmd}`
+        };
+      }
+    } else if (action === "kill" && effectiveArgs.confirmMutating === true) {
+      return {
+        decision: "ask",
+        reason: `Fleet Ops is about to terminate background job ${String(effectiveArgs.jobId ?? "")} on ${String(effectiveArgs.hostId ?? "remote host")}.`
+      };
     }
     return { decision: "allow" };
   }

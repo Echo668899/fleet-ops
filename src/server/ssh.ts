@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import type { FleetHost } from "./inventory.js";
 
@@ -12,6 +13,7 @@ export interface SshExecResult {
   stderr: string;
   durationMs: number;
   timedOut: boolean;
+  circuitBroken?: boolean;
 }
 
 export interface HostTelemetry {
@@ -44,14 +46,56 @@ export interface HostTelemetry {
   failedUnits?: number | null;
 }
 
-const MAX_OUTPUT_BYTES = 128 * 1024; // 128 KiB per stream per host to avoid flooding context
+const MAX_OUTPUT_BYTES = 128 * 1024;
+
+// F2: Sliding-window per-host Circuit Breaker (protects servers from runaway LLM loops)
+const CIRCUIT_WINDOW_MS = 60_000;
+const hostCallTimestamps = new Map<string, number[]>();
+
+function checkCircuitBreaker(hostId: string): { allowed: boolean; count: number; limit: number } {
+  const limit = Number.parseInt(process.env.FLEET_OPS_CIRCUIT_LIMIT ?? "60", 10) || 60;
+  const now = Date.now();
+  const prev = hostCallTimestamps.get(hostId) ?? [];
+  const active = prev.filter((ts) => now - ts < CIRCUIT_WINDOW_MS);
+  if (active.length >= limit) {
+    hostCallTimestamps.set(hostId, active);
+    return { allowed: false, count: active.length, limit };
+  }
+  active.push(now);
+  hostCallTimestamps.set(hostId, active);
+  return { allowed: true, count: active.length, limit };
+}
+
+// F3: Short-path ControlMaster Unix socket directory (< 104 bytes on macOS/Linux)
+let muxDirCache: string | null = null;
+export function getControlSocketPattern(customSshBin?: string): string | null {
+  if (process.env.FLEET_OPS_DISABLE_MUX === "1") return null;
+  const bin = customSshBin ?? process.env.FLEET_OPS_SSH_BIN ?? "ssh";
+  if (bin !== "ssh" && !bin.endsWith("/ssh")) {
+    // Disable ControlMaster flags when running against a custom mock ssh script in unit tests
+    return null;
+  }
+  if (!muxDirCache) {
+    const uid = typeof process.getuid === "function" ? process.getuid() : process.pid;
+    const candidate = path.join(os.tmpdir(), `fo-mux-${uid}`);
+    try {
+      fs.mkdirSync(candidate, { recursive: true, mode: 0o700 });
+      fs.chmodSync(candidate, 0o700);
+      muxDirCache = candidate;
+    } catch {
+      return null;
+    }
+  }
+  return path.join(muxDirCache, "%C");
+}
 
 /**
- * Builds safe OpenSSH CLI arguments without shell interpolation.
+ * Builds safe OpenSSH CLI arguments without shell interpolation, including ControlMaster multiplexing.
  */
 export function buildSshArgs(
   host: FleetHost,
-  connectTimeoutSec = 8
+  connectTimeoutSec = 8,
+  options?: { enableMux?: boolean; sshBinary?: string }
 ): { destination: string; baseArgs: string[] } {
   const baseArgs: string[] = [
     "-o",
@@ -66,8 +110,20 @@ export function buildSshArgs(
     "ServerAliveCountMax=2"
   ];
 
-  // If the host came solely from ~/.ssh/config with no overrides, pass its alias directly
-  // so OpenSSH applies every directive in ~/.ssh/config (ProxyJump, IdentityAgent, ControlMaster, etc.).
+  if (options?.enableMux !== false) {
+    const sockPattern = getControlSocketPattern(options?.sshBinary);
+    if (sockPattern && sockPattern.length < 92) {
+      baseArgs.push(
+        "-o",
+        "ControlMaster=auto",
+        "-o",
+        "ControlPersist=120",
+        "-o",
+        `ControlPath=${sockPattern}`
+      );
+    }
+  }
+
   const useAliasDestination = host.source === "ssh_config";
 
   if (!useAliasDestination) {
@@ -83,11 +139,8 @@ export function buildSshArgs(
     if (host.jumpHost) {
       baseArgs.push("-J", host.jumpHost);
     }
-  } else {
-    // For merged entries, only pass explicit overrides that differ from ~/.ssh/config
-    if (host.identityFile) {
-      baseArgs.push("-i", host.identityFile);
-    }
+  } else if (host.identityFile) {
+    baseArgs.push("-i", host.identityFile);
   }
 
   const destination = host.source === "inventory" ? host.hostname : host.id;
@@ -96,7 +149,7 @@ export function buildSshArgs(
 
 export function buildScpSftpArgs(
   host: FleetHost,
-  portFlag: "-P" | "-P",
+  portFlag: "-P",
   connectTimeoutSec = 10
 ): { destination: string; baseArgs: string[] } {
   const baseArgs: string[] = [
@@ -107,6 +160,18 @@ export function buildScpSftpArgs(
     "-o",
     "StrictHostKeyChecking=accept-new"
   ];
+
+  const sockPattern = getControlSocketPattern();
+  if (sockPattern && sockPattern.length < 92) {
+    baseArgs.push(
+      "-o",
+      "ControlMaster=auto",
+      "-o",
+      "ControlPersist=120",
+      "-o",
+      `ControlPath=${sockPattern}`
+    );
+  }
 
   const useAlias = host.source !== "inventory";
   if (!useAlias) {
@@ -127,7 +192,15 @@ export function buildScpSftpArgs(
 }
 
 /**
- * Executes a shell command on a single remote Linux host over OpenSSH.
+ * Safely single-quotes a POSIX shell string.
+ */
+export function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
+/**
+ * Executes a shell command on a single remote Linux host over OpenSSH with Circuit Breaker,
+ * ControlMaster multiplexing, and remote orphan process cleanup on timeout.
  */
 export async function execOnHost(
   host: FleetHost,
@@ -137,19 +210,49 @@ export async function execOnHost(
     connectTimeoutSec?: number;
     stdinData?: Buffer | string;
     sshBinary?: string;
+    bypassCircuitBreaker?: boolean;
   }
 ): Promise<SshExecResult> {
+  if (!options?.bypassCircuitBreaker) {
+    const cb = checkCircuitBreaker(host.id);
+    if (!cb.allowed) {
+      return {
+        hostId: host.id,
+        hostname: host.hostname,
+        ok: false,
+        exitCode: null,
+        stdout: "",
+        stderr: `Circuit breaker tripped for host "${host.id}": exceeded ${cb.limit} SSH operations within 60 seconds. Wait briefly before retrying.`,
+        durationMs: 0,
+        timedOut: false,
+        circuitBroken: true
+      };
+    }
+  }
+
   const timeoutMs = options?.timeoutMs ?? 25_000;
   const connectTimeoutSec = options?.connectTimeoutSec ?? 8;
   const sshBin = options?.sshBinary ?? process.env.FLEET_OPS_SSH_BIN ?? "ssh";
 
-  const { destination, baseArgs } = buildSshArgs(host, connectTimeoutSec);
+  const { destination, baseArgs } = buildSshArgs(host, connectTimeoutSec, {
+    sshBinary: sshBin
+  });
+
+  // F2: Assign a unique execution token for non-mock SSH runs so we can reap remote orphan children on timeout
+  const isRealSsh = sshBin === "ssh" || sshBin.endsWith("/ssh");
+  const execTag = isRealSsh
+    ? `FO_TAG_${process.pid}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
+    : null;
+  const effectiveRemoteCmd = execTag
+    ? `${execTag}=1; export ${execTag}; ${remoteCommand}`
+    : remoteCommand;
+
   const args = [
     ...baseArgs,
     ...(options?.stdinData !== undefined ? [] : ["-n"]),
     "--",
     destination,
-    remoteCommand
+    effectiveRemoteCmd
   ];
 
   const started = Date.now();
@@ -170,6 +273,15 @@ export async function execOnHost(
       timedOut = true;
       child.kill("SIGTERM");
       setTimeout(() => child.kill("SIGKILL"), 1500).unref();
+
+      // F2: Best-effort remote orphan cleanup using the unique environment tag
+      if (execTag) {
+        const cleanupCmd = `for p in /proc/[0-9]*/environ; do [ -r "$p" ] && tr '\\0' '\\n' < "$p" 2>/dev/null | grep -q '^${execTag}=1$' && kill -TERM "\${p#/proc/}" 2>/dev/null || true; done`;
+        const reaper = spawn(sshBin, [...baseArgs, "-n", "--", destination, cleanupCmd], {
+          stdio: "ignore"
+        });
+        setTimeout(() => reaper.kill("SIGKILL"), 4000).unref();
+      }
     }, timeoutMs);
 
     child.stdout.on("data", (chunk: Buffer) => {
@@ -210,8 +322,8 @@ export async function execOnHost(
       if (errMessage) stderr = stderr ? `${stderr}\n${errMessage}` : errMessage;
       if (timedOut) {
         stderr = stderr
-          ? `${stderr}\nSSH command timed out after ${timeoutMs}ms.`
-          : `SSH command timed out after ${timeoutMs}ms.`;
+          ? `${stderr}\nSSH command timed out after ${timeoutMs}ms (remote child processes signaled for cleanup).`
+          : `SSH command timed out after ${timeoutMs}ms (remote child processes signaled for cleanup).`;
       }
 
       resolve({
@@ -255,10 +367,6 @@ export async function runAcrossHosts<T>(
   return results;
 }
 
-/**
- * 100% POSIX /bin/sh telemetry script compatible with glibc Linux, Alpine (musl/BusyBox),
- * OpenWrt routers, Synology/QNAP NAS, and minimal containers.
- */
 export const POSIX_TELEMETRY_SCRIPT = `LC_ALL=C
 echo "HOSTNAME=$(hostname 2>/dev/null || uname -n)"
 echo "UNAME=$(uname -srm 2>/dev/null)"
@@ -451,16 +559,6 @@ export async function probeHostTelemetry(
   return parseTelemetryOutput(host, res);
 }
 
-/**
- * Safely single-quotes a POSIX shell string for remote file streaming commands.
- */
-export function shellQuote(value: string): string {
-  return `'${value.replace(/'/g, `'\\''`)}'`;
-}
-
-/**
- * Reads a text file from a remote host with maxBytes cap over agentless SSH stream.
- */
 export async function readRemoteFile(
   host: FleetHost,
   remotePath: string,
@@ -471,9 +569,6 @@ export async function readRemoteFile(
   return execOnHost(host, cmd, { timeoutMs: 15_000 });
 }
 
-/**
- * Writes text content atomically (or with optional .bak backup) to a remote host over SSH stdin stream.
- */
 export async function writeRemoteFile(
   host: FleetHost,
   remotePath: string,
@@ -492,8 +587,73 @@ export async function writeRemoteFile(
 }
 
 /**
- * Transfers a binary or large file via native `scp` (uses SFTP protocol by default in OpenSSH 9+).
+ * F5: Restores `<remotePath>.fleetops.bak` back over `<remotePath>`.
  */
+export async function rollbackRemoteFile(
+  host: FleetHost,
+  remotePath: string
+): Promise<SshExecResult> {
+  const quoted = shellQuote(remotePath);
+  const bakQuoted = shellQuote(`${remotePath}.fleetops.bak`);
+  const cmd = `if [ ! -f ${bakQuoted} ]; then echo "Backup file not found: ${remotePath}.fleetops.bak" >&2; exit 44; fi && cp -p ${bakQuoted} ${quoted} && echo "ROLLED_BACK_OK"`;
+  return execOnHost(host, cmd, { timeoutMs: 15_000 });
+}
+
+/**
+ * F6: Transactional Atomic Config Deploy:
+ * 1. Stages new content to `<remotePath>.fleetops.tmp.$$`
+ * 2. Backs up existing file to `<remotePath>.fleetops.bak`
+ * 3. Atomically replaces `<remotePath>`
+ * 4. Runs `validateCommand` -> automatically restores `.fleetops.bak` if validation fails!
+ * 5. Runs optional `reloadCommand` -> automatically restores `.fleetops.bak` if reload fails!
+ */
+export async function atomicDeployRemoteFile(
+  host: FleetHost,
+  remotePath: string,
+  content: string,
+  validateCommand?: string,
+  reloadCommand?: string
+): Promise<SshExecResult> {
+  const qTarget = shellQuote(remotePath);
+  const qBak = shellQuote(`${remotePath}.fleetops.bak`);
+  const scriptLines = [
+    `set -e`,
+    `TMP_FILE="${remotePath}.fleetops.tmp.$$"`,
+    `HAD_ORIG=0`,
+    `if [ -f ${qTarget} ]; then HAD_ORIG=1; cp -p ${qTarget} ${qBak}; fi`,
+    `cat > "$TMP_FILE"`,
+    `if [ "$HAD_ORIG" = "1" ]; then chmod --reference=${qBak} "$TMP_FILE" 2>/dev/null || true; chown --reference=${qBak} "$TMP_FILE" 2>/dev/null || true; fi`,
+    `mv -f "$TMP_FILE" ${qTarget}`
+  ];
+
+  if (validateCommand && validateCommand.trim()) {
+    scriptLines.push(
+      `if ! (${validateCommand}); then`,
+      `  echo "VALIDATION_FAILED: auto-rolling back ${remotePath}" >&2`,
+      `  if [ "$HAD_ORIG" = "1" ]; then cp -p ${qBak} ${qTarget}; else rm -f ${qTarget}; fi`,
+      `  exit 65`,
+      `fi`
+    );
+  }
+
+  if (reloadCommand && reloadCommand.trim()) {
+    scriptLines.push(
+      `if ! (${reloadCommand}); then`,
+      `  echo "RELOAD_FAILED: auto-rolling back ${remotePath}" >&2`,
+      `  if [ "$HAD_ORIG" = "1" ]; then cp -p ${qBak} ${qTarget}; fi`,
+      `  exit 66`,
+      `fi`
+    );
+  }
+
+  scriptLines.push(`echo "ATOMIC_DEPLOY_OK"`);
+
+  return execOnHost(host, scriptLines.join("\n"), {
+    timeoutMs: 35_000,
+    stdinData: Buffer.from(content, "utf8")
+  });
+}
+
 export async function transferFileScp(
   host: FleetHost,
   direction: "upload" | "download",

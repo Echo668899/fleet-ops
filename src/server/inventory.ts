@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DEFAULT_LOCALE, normalizeLocale, type SupportedLocale } from "../shared/i18n.js";
+import { DEFAULT_THRESHOLDS, type AlertThresholds } from "./history.js";
 
 export interface SshConfigHost {
   alias: string;
@@ -30,7 +31,9 @@ export interface CustomHostOverlay {
 export interface InventoryStoreFile {
   version: 1;
   globalReadOnly: boolean;
+  redactSecrets: boolean;
   locale: SupportedLocale;
+  thresholds: AlertThresholds;
   hosts: Record<string, CustomHostOverlay>;
 }
 
@@ -224,18 +227,34 @@ export class InventoryManager {
 
   public readStore(): InventoryStoreFile {
     if (!fs.existsSync(this.storePath)) {
-      return { version: 1, globalReadOnly: false, locale: DEFAULT_LOCALE, hosts: {} };
+      return {
+        version: 1,
+        globalReadOnly: false,
+        redactSecrets: true,
+        locale: DEFAULT_LOCALE,
+        thresholds: { ...DEFAULT_THRESHOLDS },
+        hosts: {}
+      };
     }
     try {
       const raw = JSON.parse(fs.readFileSync(this.storePath, "utf8")) as Partial<InventoryStoreFile>;
       return {
         version: 1,
         globalReadOnly: Boolean(raw.globalReadOnly),
+        redactSecrets: raw.redactSecrets !== undefined ? Boolean(raw.redactSecrets) : true,
         locale: raw.locale ? normalizeLocale(raw.locale) : DEFAULT_LOCALE,
+        thresholds: { ...DEFAULT_THRESHOLDS, ...(raw.thresholds ?? {}) },
         hosts: raw.hosts && typeof raw.hosts === "object" ? raw.hosts : {}
       };
     } catch {
-      return { version: 1, globalReadOnly: false, locale: DEFAULT_LOCALE, hosts: {} };
+      return {
+        version: 1,
+        globalReadOnly: false,
+        redactSecrets: true,
+        locale: DEFAULT_LOCALE,
+        thresholds: { ...DEFAULT_THRESHOLDS },
+        hosts: {}
+      };
     }
   }
 
@@ -263,6 +282,28 @@ export class InventoryManager {
   public setLocale(locale: SupportedLocale): InventoryStoreFile {
     const store = this.readStore();
     store.locale = normalizeLocale(locale);
+    this.writeStore(store);
+    return store;
+  }
+
+  public getRedactSecrets(): boolean {
+    return this.readStore().redactSecrets;
+  }
+
+  public setRedactSecrets(enabled: boolean): InventoryStoreFile {
+    const store = this.readStore();
+    store.redactSecrets = enabled;
+    this.writeStore(store);
+    return store;
+  }
+
+  public getThresholds(): AlertThresholds {
+    return this.readStore().thresholds;
+  }
+
+  public setThresholds(partial: Partial<AlertThresholds>): InventoryStoreFile {
+    const store = this.readStore();
+    store.thresholds = { ...store.thresholds, ...partial };
     this.writeStore(store);
     return store;
   }
@@ -380,20 +421,24 @@ export class InventoryManager {
     if (opts?.targets && opts.targets.length > 0) {
       const normalized = opts.targets.map((t) => t.trim()).filter(Boolean);
       if (!normalized.includes("*") && !normalized.includes("all")) {
-        const wantedSet = new Set(normalized);
-        // Support `tag:<name>` and `group:<name>` shorthand inside targets array too!
-        filtered = filtered.filter((h) => {
-          if (wantedSet.has(h.id) || wantedSet.has(h.hostname)) return true;
-          for (const item of wantedSet) {
-            if (item.startsWith("tag:") && h.tags.includes(item.slice(4).toLowerCase())) {
-              return true;
-            }
-            if (item.startsWith("group:") && h.group.toLowerCase() === item.slice(6).toLowerCase()) {
-              return true;
+        // Preserve caller-specified host ordering so targets[0] acts reliably as baseline / canary
+        const ordered: FleetHost[] = [];
+        const seen = new Set<string>();
+        for (const item of normalized) {
+          for (const h of filtered) {
+            if (seen.has(h.id)) continue;
+            const matches =
+              h.id === item ||
+              h.hostname === item ||
+              (item.startsWith("tag:") && h.tags.includes(item.slice(4).toLowerCase())) ||
+              (item.startsWith("group:") && h.group.toLowerCase() === item.slice(6).toLowerCase());
+            if (matches) {
+              seen.add(h.id);
+              ordered.push(h);
             }
           }
-          return false;
-        });
+        }
+        filtered = ordered;
       }
     }
 
