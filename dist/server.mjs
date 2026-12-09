@@ -29876,14 +29876,22 @@ function getControlSocketPattern(customSshBin) {
   }
   if (!muxDirCache) {
     const uid = typeof process.getuid === "function" ? process.getuid() : process.pid;
-    const candidate = path3.join(os.tmpdir(), `fo-mux-${uid}`);
+    const baseTmp = fs3.existsSync("/tmp") ? "/tmp" : os.tmpdir();
+    const candidate = path3.join(baseTmp, `fo-${uid}`);
     try {
       fs3.mkdirSync(candidate, { recursive: true, mode: 448 });
+      const st = fs3.lstatSync(candidate);
+      if (st.isSymbolicLink() || !st.isDirectory() || typeof process.getuid === "function" && st.uid !== uid) {
+        return null;
+      }
       fs3.chmodSync(candidate, 448);
       muxDirCache = candidate;
     } catch {
       return null;
     }
+  }
+  if (muxDirCache.length + 59 >= 103) {
+    return null;
   }
   return path3.join(muxDirCache, "%C");
 }
@@ -29902,7 +29910,7 @@ function buildSshArgs(host, connectTimeoutSec = 8, options) {
   ];
   if (options?.enableMux !== false) {
     const sockPattern = getControlSocketPattern(options?.sshBinary);
-    if (sockPattern && sockPattern.length < 92) {
+    if (sockPattern) {
       baseArgs.push(
         "-o",
         "ControlMaster=auto",
@@ -30400,8 +30408,8 @@ fi
 echo "===SECTION:SERVICES==="
 if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
   echo "INIT=systemd"
-  systemctl list-units --type=service --state=failed --no-legend --no-pager 2>/dev/null | sed 's/^[* ]*//' | awk '{name=$1; act=$3; sub=$4; desc=""; for(i=5;i<=NF;i++) desc=desc (i==5?"":" ") $i; print name "|" act "|" sub "|" desc "|1"}' | head -n 20
-  systemctl list-units --type=service --state=running --no-legend --no-pager 2>/dev/null | sed 's/^[* ]*//' | awk '{name=$1; act=$3; sub=$4; desc=""; for(i=5;i<=NF;i++) desc=desc (i==5?"":" ") $i; print name "|" act "|" sub "|" desc "|0"}' | head -n 25
+  systemctl list-units --type=service --state=failed --no-legend --no-pager 2>/dev/null | sed 's/^[* ]*//' | awk '{name=$1; act=$3; subst=$4; desc=""; for(i=5;i<=NF;i++) desc=desc (i==5?"":" ") $i; print name "|" act "|" subst "|" desc "|1"}' | head -n 20
+  systemctl list-units --type=service --state=running --no-legend --no-pager 2>/dev/null | sed 's/^[* ]*//' | awk '{name=$1; act=$3; subst=$4; desc=""; for(i=5;i<=NF;i++) desc=desc (i==5?"":" ") $i; print name "|" act "|" subst "|" desc "|0"}' | head -n 25
 elif command -v rc-status >/dev/null 2>&1; then
   echo "INIT=openrc"
   rc-status -a 2>/dev/null | awk '/\\[/{gsub(/\\[|\\]/,""); svc=$1; st=$NF; fail=(st=="crashed"||st=="stopped"?(st=="crashed"?1:0):0); print svc "|" st "|" st "|OpenRC service|" fail}' | head -n 30

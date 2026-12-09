@@ -66,25 +66,40 @@ function checkCircuitBreaker(hostId: string): { allowed: boolean; count: number;
   return { allowed: true, count: active.length, limit };
 }
 
-// F3: Short-path ControlMaster Unix socket directory (< 104 bytes on macOS/Linux)
+// F3: Short-path ControlMaster Unix socket directory (< 104 bytes on macOS/Linux even after
+// OpenSSH expands %C [40 chars] + temporary bind suffix [.16 chars = 57 chars total])
 let muxDirCache: string | null = null;
 export function getControlSocketPattern(customSshBin?: string): string | null {
   if (process.env.FLEET_OPS_DISABLE_MUX === "1") return null;
   const bin = customSshBin ?? process.env.FLEET_OPS_SSH_BIN ?? "ssh";
   if (bin !== "ssh" && !bin.endsWith("/ssh")) {
-    // Disable ControlMaster flags when running against a custom mock ssh script in unit tests
     return null;
   }
   if (!muxDirCache) {
     const uid = typeof process.getuid === "function" ? process.getuid() : process.pid;
-    const candidate = path.join(os.tmpdir(), `fo-mux-${uid}`);
+    // Prefer /tmp/fo-<uid> instead of os.tmpdir() because macOS os.tmpdir() (/var/folders/...)
+    // is ~50 chars, which exceeds the 104-byte sockaddr_un.sun_path limit once OpenSSH expands %C + temp suffix.
+    const baseTmp = fs.existsSync("/tmp") ? "/tmp" : os.tmpdir();
+    const candidate = path.join(baseTmp, `fo-${uid}`);
     try {
       fs.mkdirSync(candidate, { recursive: true, mode: 0o700 });
+      const st = fs.lstatSync(candidate);
+      if (
+        st.isSymbolicLink() ||
+        !st.isDirectory() ||
+        (typeof process.getuid === "function" && st.uid !== uid)
+      ) {
+        return null;
+      }
       fs.chmodSync(candidate, 0o700);
       muxDirCache = candidate;
     } catch {
       return null;
     }
+  }
+  // Final expanded path length = muxDirCache.length + 1 ("/") + 40 (%C) + 17 (".XXXXXXXXXXXXXXXX")
+  if (muxDirCache.length + 59 >= 103) {
+    return null;
   }
   return path.join(muxDirCache, "%C");
 }
@@ -112,7 +127,7 @@ export function buildSshArgs(
 
   if (options?.enableMux !== false) {
     const sockPattern = getControlSocketPattern(options?.sshBinary);
-    if (sockPattern && sockPattern.length < 92) {
+    if (sockPattern) {
       baseArgs.push(
         "-o",
         "ControlMaster=auto",
