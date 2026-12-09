@@ -306,6 +306,19 @@ interface DashboardPayload {
       output: string;
     }>;
   };
+  generatedSnippet?: {
+    ok: boolean;
+    prompt: string;
+    title: string;
+    description: string;
+    command: string;
+    category: "system" | "network" | "docker" | "logs" | "custom";
+    defaultTag?: string;
+    safetyTier: "SAFE_READ" | "MUTATING_CONFIRM" | "CRITICAL_BLOCKED";
+    explanation: string;
+    error?: string;
+  };
+  savedSnippet?: CommandSnippet;
   diskAnalysis?: HostDiskAnalysis;
   diskCleanupResult?: {
     hostId: string;
@@ -542,6 +555,16 @@ function applyStaticTranslations() {
   el("lbl-snip-target").textContent = dict.snippetsTargetLabel;
   el("snip-new-btn").textContent = dict.snippetsNewBtn;
   el("snippet-modal-title").textContent = dict.snippetsModalTitle;
+  el("lbl-snip-nl-title").textContent = dict.snippetsNlTitle;
+  el<HTMLInputElement>("snip-nl-input").placeholder = dict.snippetsNlPlaceholder;
+  el("snip-nl-gen-btn").textContent = dict.snippetsGenerateBtn;
+  el("snip-nl-ai-btn").textContent = dict.snippetsAskAiBtn;
+  el("lbl-snip-examples").textContent = dict.snippetsExamplesLabel;
+  el("lbl-sn-modal-gen").textContent = dict.snippetsModalGenLabel;
+  el<HTMLInputElement>("sn-nl-prompt").placeholder = dict.snippetsModalGenPlaceholder;
+  el("sn-modal-gen-btn").textContent = dict.snippetsModalGenBtn;
+  el("save-run-snippet-btn").textContent = dict.snippetsSaveAndRunBtn;
+  el("cancel-snippet-btn").textContent = dict.btnCancel;
 
   // SSL Radar tab
   el<HTMLInputElement>("ssl-domain-input").placeholder = dict.sslDomainPlaceholder;
@@ -1012,6 +1035,14 @@ function renderSnippetsView() {
   const dict = t();
   const grid = el("snippets-grid");
   const snippets = state.payload.snippets ?? [];
+
+  el("snip-nl-ai-btn").hidden = !state.canMessage;
+  el("snip-example-pills").innerHTML = dict.snippetsExamples
+    .map(
+      (ex) =>
+        `<button type="button" class="tag-pill act-snip-example" data-prompt="${escapeHtml(ex.prompt)}">${escapeHtml(ex.label)}</button>`
+    )
+    .join("");
 
   const outWrap = el("snip-output-wrap");
   if (state.snippetOutput) {
@@ -1850,6 +1881,7 @@ function wireEvents() {
 
   el("host-form").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.target as HTMLElement)?.tagName === "INPUT") {
+      if (e.isComposing || e.keyCode === 229) return;
       e.preventDefault();
       void submitHostModal();
     }
@@ -2026,42 +2058,204 @@ function wireEvents() {
     }
   });
 
-  // G2 Snippets events
-  el("snip-new-btn").addEventListener("click", () => {
+  // G2 Snippets + Natural-Language Command Generator events
+  const resetSnippetModalFields = () => {
     el("snippet-modal-error").hidden = true;
+    el("sn-gen-hint").hidden = true;
+    el<HTMLInputElement>("sn-nl-prompt").value = "";
     el<HTMLInputElement>("sn-title").value = "";
     el<HTMLInputElement>("sn-desc").value = "";
     el<HTMLInputElement>("sn-tag").value = "";
+    el<HTMLSelectElement>("sn-category").value = "custom";
     el<HTMLTextAreaElement>("sn-cmd").value = "";
+  };
+
+  const applyGeneratedDraftToModal = (
+    draft: NonNullable<DashboardPayload["generatedSnippet"]>
+  ) => {
+    el<HTMLInputElement>("sn-nl-prompt").value = draft.prompt;
+    el<HTMLInputElement>("sn-title").value = draft.title;
+    el<HTMLInputElement>("sn-desc").value = draft.description;
+    el<HTMLSelectElement>("sn-category").value = draft.category;
+    if (draft.defaultTag) {
+      el<HTMLInputElement>("sn-tag").value = draft.defaultTag;
+    }
+    el<HTMLTextAreaElement>("sn-cmd").value = draft.command;
+    const hint = el("sn-gen-hint");
+    hint.textContent = `✨ [${draft.safetyTier}] ${draft.explanation}`;
+    hint.hidden = false;
+  };
+
+  const synthesizeFromTabAndOpenModal = async (rawText?: string) => {
+    const nlErr = el("snip-nl-error");
+    nlErr.hidden = true;
+    const promptText = (rawText ?? el<HTMLInputElement>("snip-nl-input").value).trim();
+    if (!promptText) {
+      el<HTMLInputElement>("snip-nl-input").focus();
+      return;
+    }
+    const genBtn = el<HTMLButtonElement>("snip-nl-gen-btn");
+    genBtn.disabled = true;
+    try {
+      const res = await callAction({ action: "snippet_generate", prompt: promptText }, true);
+      const draft = (res?.structuredContent as Partial<DashboardPayload> | undefined)
+        ?.generatedSnippet;
+      if (!draft || !draft.ok) {
+        nlErr.textContent = draft?.error ?? "Unable to synthesize command from description.";
+        nlErr.hidden = false;
+        return;
+      }
+      resetSnippetModalFields();
+      applyGeneratedDraftToModal(draft);
+      snippetDialog.returnValue = "";
+      snippetDialog.showModal();
+    } catch (err) {
+      nlErr.textContent = err instanceof Error ? err.message : String(err);
+      nlErr.hidden = false;
+    } finally {
+      genBtn.disabled = false;
+    }
+  };
+
+  const synthesizeInsideModal = async () => {
+    const errBox = el("snippet-modal-error");
+    errBox.hidden = true;
+    const promptText =
+      el<HTMLInputElement>("sn-nl-prompt").value.trim() ||
+      el<HTMLInputElement>("sn-desc").value.trim() ||
+      el<HTMLInputElement>("sn-title").value.trim();
+    if (!promptText) {
+      el<HTMLInputElement>("sn-nl-prompt").focus();
+      return;
+    }
+    const btn = el<HTMLButtonElement>("sn-modal-gen-btn");
+    btn.disabled = true;
+    try {
+      const res = await callAction({ action: "snippet_generate", prompt: promptText }, true);
+      const draft = (res?.structuredContent as Partial<DashboardPayload> | undefined)
+        ?.generatedSnippet;
+      if (!draft || !draft.ok) {
+        errBox.textContent = draft?.error ?? "Failed to generate command.";
+        errBox.hidden = false;
+        return;
+      }
+      applyGeneratedDraftToModal(draft);
+    } catch (err) {
+      errBox.textContent = err instanceof Error ? err.message : String(err);
+      errBox.hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  el("snip-nl-gen-btn").addEventListener("click", () => {
+    void synthesizeFromTabAndOpenModal();
+  });
+
+  // IME-safe Enter-to-generate per Modern Web Guidance
+  el<HTMLInputElement>("snip-nl-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (e.isComposing || e.keyCode === 229) return;
+      void synthesizeFromTabAndOpenModal();
+    }
+  });
+
+  el<HTMLInputElement>("sn-nl-prompt").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (e.isComposing || e.keyCode === 229) return;
+      void synthesizeInsideModal();
+    }
+  });
+
+  el("sn-modal-gen-btn").addEventListener("click", () => {
+    void synthesizeInsideModal();
+  });
+
+  el("snip-example-pills").addEventListener("click", (e) => {
+    const pill = (e.target as HTMLElement).closest<HTMLButtonElement>(".act-snip-example");
+    if (!pill?.dataset.prompt) return;
+    el<HTMLInputElement>("snip-nl-input").value = pill.dataset.prompt;
+    void synthesizeFromTabAndOpenModal(pill.dataset.prompt);
+  });
+
+  el("snip-nl-ai-btn").addEventListener("click", async () => {
+    if (!state.canMessage) return;
+    const desc = el<HTMLInputElement>("snip-nl-input").value.trim();
+    if (!desc) {
+      el<HTMLInputElement>("snip-nl-input").focus();
+      return;
+    }
+    const scope = el<HTMLSelectElement>("snip-target-select").value;
+    await app.sendMessage({
+      role: "user",
+      content: [{ type: "text", text: t().promptAiCreateSnippet(desc, scope) }]
+    });
+  });
+
+  el("snip-new-btn").addEventListener("click", () => {
+    resetSnippetModalFields();
+    const pendingText = el<HTMLInputElement>("snip-nl-input").value.trim();
+    if (pendingText) {
+      el<HTMLInputElement>("sn-nl-prompt").value = pendingText;
+    }
     snippetDialog.returnValue = "";
     snippetDialog.showModal();
   });
 
-  el("save-snippet-btn").addEventListener("click", async () => {
+  const submitSnippetModal = async (alsoRun: boolean) => {
     const errBox = el("snippet-modal-error");
+    errBox.hidden = true;
     const title = el<HTMLInputElement>("sn-title").value.trim();
     const command = el<HTMLTextAreaElement>("sn-cmd").value.trim();
     const category = el<HTMLSelectElement>("sn-category").value;
     const defaultTag = el<HTMLInputElement>("sn-tag").value.trim() || undefined;
-    const description = el<HTMLInputElement>("sn-desc").value.trim() || undefined;
+    const description =
+      el<HTMLInputElement>("sn-desc").value.trim() ||
+      el<HTMLInputElement>("sn-nl-prompt").value.trim() ||
+      undefined;
     if (!title || !command) {
-      errBox.textContent = "Title and shell command are required.";
+      errBox.textContent = "Title and shell command are required (or click ✨ Generate first).";
       errBox.hidden = false;
       return;
     }
     try {
-      await callAction(
+      const saveRes = await callAction(
         {
           action: "snippet_save",
           snippet: { title, command, category, defaultTag, description }
         },
         true
       );
+      const saved = (saveRes?.structuredContent as Partial<DashboardPayload> | undefined)
+        ?.savedSnippet;
       snippetDialog.close("save");
+
+      if (alsoRun && saved) {
+        const scope = el<HTMLSelectElement>("snip-target-select").value;
+        const targets = scope === "all" ? undefined : [scope];
+        if (saved.safetyTier !== "SAFE_READ") {
+          const ok = await requestConfirmDialog({
+            title: `Run Mutating Snippet: ${saved.title}?`,
+            description: `Target scope: ${scope}`,
+            previewText: saved.command
+          });
+          if (!ok) return;
+        }
+        await callAction({ action: "snippet_run", snippetId: saved.id, targets });
+      }
     } catch (err) {
       errBox.textContent = err instanceof Error ? err.message : String(err);
       errBox.hidden = false;
     }
+  };
+
+  el("save-snippet-btn").addEventListener("click", () => {
+    void submitSnippetModal(false);
+  });
+  el("save-run-snippet-btn").addEventListener("click", () => {
+    void submitSnippetModal(true);
   });
 
   el("snippets-grid").addEventListener("click", async (e) => {

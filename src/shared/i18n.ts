@@ -55,6 +55,17 @@ export interface UiDictionary {
   snippetsRunBtn: string;
   snippetsDeleteBtn: string;
   snippetsModalTitle: string;
+  snippetsNlTitle: string;
+  snippetsNlPlaceholder: string;
+  snippetsGenerateBtn: string;
+  snippetsAskAiBtn: string;
+  snippetsExamplesLabel: string;
+  snippetsExamples: Array<{ label: string; prompt: string }>;
+  snippetsModalGenLabel: string;
+  snippetsModalGenPlaceholder: string;
+  snippetsModalGenBtn: string;
+  snippetsSaveAndRunBtn: string;
+  promptAiCreateSnippet: (desc: string, scope: string) => string;
   // SSL Radar tab (G4)
   sslDomainPlaceholder: string;
   sslAddBtn: string;
@@ -211,6 +222,27 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     snippetsRunBtn: "▶ Run",
     snippetsDeleteBtn: "Delete",
     snippetsModalTitle: "Save Custom Command Snippet",
+    snippetsNlTitle: "✨ Text Description → Shell Command Generator",
+    snippetsNlPlaceholder:
+      "Describe what to check in plain text (e.g. Check process on port 8080, Find files >100MB in /var, Show Nginx 502 errors)...",
+    snippetsGenerateBtn: "✨ Generate Command",
+    snippetsAskAiBtn: "🤖 Ask AI to Craft",
+    snippetsExamplesLabel: "Examples:",
+    snippetsExamples: [
+      { label: "Port 8080 owner", prompt: "Check which process is listening on port 8080" },
+      { label: "Files > 100MB in /var", prompt: "Find files larger than 100MB in /var" },
+      { label: "Nginx 502 errors", prompt: "Show recent Nginx 502 errors and error.log" },
+      { label: "Docker restarts & OOM", prompt: "Check Docker container restart counts, exit codes, and OOM status" },
+      { label: "TCP states & remote IPs", prompt: "Count TCP connection states and top connected remote IPs" },
+      { label: "Top 15 RAM processes", prompt: "Show memory overview and top 15 memory processes" }
+    ],
+    snippetsModalGenLabel: "✨ Auto-Generate Command from Description",
+    snippetsModalGenPlaceholder:
+      "Type a plain-language description and press Enter or click Generate...",
+    snippetsModalGenBtn: "✨ Generate",
+    snippetsSaveAndRunBtn: "💾 Save & ▶ Run",
+    promptAiCreateSnippet: (desc, scope) =>
+      `Please design a safe, POSIX-compatible Linux operational command snippet for this task: "${desc}", save it to my Fleet Ops snippets library using \`fleet_snippets\` (\`action: "save"\`), and if it is read-only (\`SAFE_READ\`), run it on target scope "${scope}".`,
     sslDomainPlaceholder: "e.g. www.example.com or https://api.example.com:8443",
     sslAddBtn: "+ Add Domain",
     sslDiscoverBtn: "🔍 Auto-Discover from Nginx/Caddy",
@@ -364,6 +396,26 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     snippetsRunBtn: "▶ 一键执行",
     snippetsDeleteBtn: "删除",
     snippetsModalTitle: "保存自定义运维快捷指令",
+    snippetsNlTitle: "✨ 文字描述自动生成 Linux 指令",
+    snippetsNlPlaceholder:
+      "输入自然语言描述（如：查看占用 8080 端口的进程、查找 /var 下大于 100MB 的大文件、排查 Nginx 502 错误）...",
+    snippetsGenerateBtn: "✨ 生成指令",
+    snippetsAskAiBtn: "🤖 让 AI 定制",
+    snippetsExamplesLabel: "点选示例：",
+    snippetsExamples: [
+      { label: "端口 8080 占用", prompt: "查看占用 8080 端口的进程与连接" },
+      { label: "/var 大于 100MB 文件", prompt: "查找 /var 下大于 100MB 的文件" },
+      { label: "Nginx 502 错误排查", prompt: "查看 Nginx 最近 502 错误请求与错误日志" },
+      { label: "Docker 重启与 OOM", prompt: "检查所有 Docker 容器重启次数、退出码和 OOM 状态" },
+      { label: "TCP 状态与外部 IP", prompt: "统计 TCP 连接状态分布和连接最多的外部 IP" },
+      { label: "内存前 15 进程", prompt: "查看内存 Swap 概览及内存占用前 15 的进程" }
+    ],
+    snippetsModalGenLabel: "✨ 通过文字描述自动生成指令",
+    snippetsModalGenPlaceholder: "输入想做的巡检或排障动作，按回车或点击“生成指令”...",
+    snippetsModalGenBtn: "✨ 生成指令",
+    snippetsSaveAndRunBtn: "💾 保存并立即执行",
+    promptAiCreateSnippet: (desc, scope) =>
+      `请根据这段运维需求描述：“${desc}”，帮我编写一条安全、兼容 Linux 的运维指令，调用 \`fleet_snippets\`（\`action: "save"\`）保存到我的快捷指令库中；如果它是只读安全的（\`SAFE_READ\`），请在目标范围 "${scope}" 上执行并展示结果。`,
     sslDomainPlaceholder: "输入域名或 URL，如 www.example.com",
     sslAddBtn: "+ 添加域名",
     sslDiscoverBtn: "🔍 从 Nginx/Caddy 自动发现",
@@ -516,6 +568,26 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     snippetsRunBtn: "▶ 実行",
     snippetsDeleteBtn: "削除",
     snippetsModalTitle: "カスタムスニペットを保存",
+    snippetsNlTitle: "✨ テキスト説明から Linux コマンドを自動生成",
+    snippetsNlPlaceholder:
+      "やりたい操作を文章で入力（例: 8080番ポートを使用中のプロセス確認、/var 内の 100MB 以上のファイル検索、Nginx 502 エラー調査）...",
+    snippetsGenerateBtn: "✨ コマンド生成",
+    snippetsAskAiBtn: "🤖 AI に作成依頼",
+    snippetsExamplesLabel: "入力例:",
+    snippetsExamples: [
+      { label: "ポート 8080 確認", prompt: "ポート 8080 を使用中のプロセスを確認" },
+      { label: "/var の 100MB 超ファイル", prompt: "/var 内の 100MB 以上のファイルを検索" },
+      { label: "Nginx 502 ログ", prompt: "Nginx の 502 エラーログを調査" },
+      { label: "Docker 再起動・OOM", prompt: "Docker コンテナの再起動回数と OOM 状態を確認" },
+      { label: "TCP 状態・接続元 IP", prompt: "TCP コネクション状態と上位接続元 IP を集計" },
+      { label: "メモリ上位 15 件", prompt: "メモリ概要と消費上位 15 プロセスを表示" }
+    ],
+    snippetsModalGenLabel: "✨ テキスト説明からコマンドを自動生成",
+    snippetsModalGenPlaceholder: "操作内容を文章で入力し、Enter または「生成」をクリック...",
+    snippetsModalGenBtn: "✨ 生成",
+    snippetsSaveAndRunBtn: "💾 保存してすぐ実行",
+    promptAiCreateSnippet: (desc, scope) =>
+      `次の運用タスク説明「${desc}」に対応する安全な Linux コマンドを作成し、\`fleet_snippets\` (\`action: "save"\`) でスニペットに保存してください。読み取り専用 (\`SAFE_READ\`) の場合は対象 "${scope}" で実行してください。`,
     sslDomainPlaceholder: "例: www.example.com",
     sslAddBtn: "+ ドメイン追加",
     sslDiscoverBtn: "🔍 Nginx/Caddy から自動検出",

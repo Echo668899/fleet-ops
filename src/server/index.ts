@@ -53,7 +53,7 @@ import {
   inspectLocalSshSetup
 } from "./onboarding.js";
 import { runSecurityAuditOnHost, type HostSecurityAuditReport } from "./security-audit.js";
-import { SnippetManager } from "./snippets.js";
+import { generateSnippetFromDescription, SnippetManager } from "./snippets.js";
 import {
   discoverDomainsFromHost,
   normalizeDomainInput,
@@ -444,6 +444,7 @@ registerAppTool(
         "file_read",
         "file_diff",
         "file_save",
+        "snippet_generate",
         "snippet_save",
         "snippet_delete",
         "snippet_run",
@@ -478,6 +479,7 @@ registerAppTool(
         })
         .optional(),
       snippetId: z.string().optional(),
+      prompt: z.string().optional(),
       diskCategories: z
         .array(z.enum(["docker_unused", "journal_logs", "pkg_cache", "rotated_logs"]))
         .optional(),
@@ -761,8 +763,11 @@ registerAppTool(
         throw new Error(saveRes.stderr || `Failed to save ${args.remotePath}`);
       }
       extra.fileSaved = { hostId: host.id, filePath: args.remotePath };
+    } else if (args.action === "snippet_generate" && typeof args.prompt === "string") {
+      extra.generatedSnippet = generateSnippetFromDescription(args.prompt, inventory.getLocale());
     } else if (args.action === "snippet_save" && args.snippet) {
       const saved = snippetMgr.saveCustomSnippet(args.snippet);
+      extra.savedSnippet = saved;
       audit.record({
         action: "policy_change",
         targets: ["*"],
@@ -2938,19 +2943,27 @@ server.registerTool(
   }
 );
 
-// 19. G2: Command Snippets & Multi-Host Playbooks
+// 19. G2: Command Snippets & Multi-Host Playbooks (+ Natural-Language Command Synthesis)
 server.registerTool(
   "fleet_snippets",
   {
-    title: "Manage & Run Multi-Host Command Snippets / Playbooks",
+    title: "Manage, Generate & Run Multi-Host Command Snippets / Playbooks",
     description:
-      "List curated built-in & custom Linux/Docker/Nginx/Systemd operational command snippets, save or delete custom reusable snippets, or execute a snippet concurrently across selected hosts or role tags.",
+      "List curated built-in & custom Linux/Docker/Nginx/Systemd operational command snippets, synthesize safe POSIX commands from a natural-language text description ('generate'), save or delete custom reusable snippets, or execute a snippet concurrently across selected hosts or role tags.",
     inputSchema: {
-      action: z.enum(["list", "save", "delete", "run"]).describe("Snippet operation."),
+      action: z
+        .enum(["list", "generate", "save", "delete", "run"])
+        .describe("Snippet operation ('generate' turns a text description into a shell command)."),
+      prompt: z
+        .string()
+        .optional()
+        .describe(
+          "Natural-language text description of the operational check (for 'generate', or auto-generates command in 'save' if 'command' is omitted)."
+        ),
       snippetId: z.string().optional().describe("Snippet ID (required for 'delete' and 'run')."),
-      title: z.string().optional().describe("Snippet title (required for 'save')."),
+      title: z.string().optional().describe("Snippet title (for 'save')."),
       description: z.string().optional().describe("Short description for 'save'."),
-      command: z.string().optional().describe("Shell command string (required for 'save')."),
+      command: z.string().optional().describe("Shell command string (for 'save')."),
       category: z
         .enum(["system", "network", "docker", "logs", "custom"])
         .optional()
@@ -2980,27 +2993,80 @@ server.registerTool(
       };
     }
 
-    if (args.action === "save") {
-      if (!args.title || !args.command) {
+    if (args.action === "generate") {
+      const descText = args.prompt ?? args.description ?? "";
+      const draft = generateSnippetFromDescription(descText, locale);
+      if (!draft.ok) {
         return {
           isError: true,
-          content: [{ type: "text", text: "`title` and `command` are required for `save`." }]
+          content: [{ type: "text", text: `🔴 ${draft.error ?? "Failed to generate command."}` }]
+        };
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: [
+              `### Generated Command Snippet`,
+              `- **Suggested Title**: ${draft.title}`,
+              `- **Category**: \`${draft.category}\` · **Safety Tier**: \`${draft.safetyTier}\``,
+              `- **Explanation**: ${draft.explanation}`,
+              "",
+              "```sh",
+              draft.command,
+              "```"
+            ].join("\n")
+          }
+        ]
+      };
+    }
+
+    if (args.action === "save") {
+      let effectiveTitle = args.title?.trim() ?? "";
+      let effectiveCommand = args.command?.trim() ?? "";
+      let effectiveCategory = args.category;
+      let effectiveTag = args.defaultTag;
+      const effectiveDesc = args.description ?? args.prompt;
+
+      if (!effectiveCommand && effectiveDesc) {
+        const draft = generateSnippetFromDescription(effectiveDesc, locale);
+        if (!draft.ok) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: `🔴 ${draft.error}` }]
+          };
+        }
+        effectiveCommand = draft.command;
+        if (!effectiveTitle) effectiveTitle = draft.title;
+        if (!effectiveCategory) effectiveCategory = draft.category;
+        if (!effectiveTag && draft.defaultTag) effectiveTag = draft.defaultTag;
+      }
+
+      if (!effectiveTitle || !effectiveCommand) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "`title` + `command` (or a natural-language `prompt` / `description`) are required for `save`."
+            }
+          ]
         };
       }
       try {
         const saved = snippetMgr.saveCustomSnippet({
           id: args.snippetId,
-          title: args.title,
-          description: args.description,
-          command: args.command,
-          category: args.category,
-          defaultTag: args.defaultTag
+          title: effectiveTitle,
+          description: effectiveDesc,
+          command: effectiveCommand,
+          category: effectiveCategory,
+          defaultTag: effectiveTag
         });
         return {
           content: [
             {
               type: "text",
-              text: `🟢 Saved snippet \`${saved.id}\` (**${saved.title}**, tier: \`${saved.safetyTier}\`).`
+              text: `🟢 Saved snippet \`${saved.id}\` (**${saved.title}**, tier: \`${saved.safetyTier}\`):\n\`\`\`sh\n${saved.command}\n\`\`\``
             }
           ]
         };

@@ -129,14 +129,33 @@
     <!-- Tab 3: G2 Command Snippets & Playbooks -->
     <section id="view-snippets" class="view-section" hidden>
       <div class="panel-bar">
-        <label class="field field-grow">
+        <label class="field field-grow" for="snip-target-select">
           <span id="lbl-snip-target">Target Scope</span>
           <select id="snip-target-select" class="lang-select"></select>
         </label>
         <div class="panel-bar-btns">
-          <button type="button" class="btn btn-primary" id="snip-new-btn">+ Save Custom Snippet</button>
+          <button type="button" class="btn btn-secondary" id="snip-new-btn">+ Save Custom Snippet</button>
         </div>
       </div>
+
+      <div class="nl-gen-card">
+        <div class="nl-gen-row">
+          <label class="field field-grow" for="snip-nl-input">
+            <span id="lbl-snip-nl-title" class="nl-gen-title">✨ Text Description → Shell Command Generator</span>
+            <input type="text" id="snip-nl-input" placeholder="Describe what to check in plain text (e.g. Check process on port 8080, Find files >100MB in /var, Show Nginx 502 errors)..." />
+          </label>
+          <div class="panel-bar-btns">
+            <button type="button" class="btn btn-primary" id="snip-nl-gen-btn">✨ Generate Command</button>
+            <button type="button" class="btn btn-secondary" id="snip-nl-ai-btn" hidden>🤖 Ask AI to Craft</button>
+          </div>
+        </div>
+        <div id="snip-nl-error" class="error-box" hidden></div>
+        <div class="nl-examples-row">
+          <span class="host-addr" id="lbl-snip-examples">Examples:</span>
+          <div id="snip-example-pills" class="tag-pills"></div>
+        </div>
+      </div>
+
       <div id="snip-output-wrap" hidden></div>
       <div id="snippets-grid" class="hosts-grid"></div>
     </section>
@@ -306,13 +325,25 @@
         <h1 id="snippet-modal-title">Save Custom Command Snippet</h1>
         <button type="button" id="close-snippet-btn" class="icon-close" aria-label="Close dialog">✕</button>
       </div>
+
+      <div class="nl-modal-box">
+        <label class="field field-grow" for="sn-nl-prompt">
+          <span id="lbl-sn-modal-gen">✨ Auto-Generate Command from Description</span>
+          <div class="nl-modal-input-row">
+            <input type="text" id="sn-nl-prompt" placeholder="Type a plain-language description and press Enter or click Generate..." />
+            <button type="button" class="btn btn-sm btn-primary" id="sn-modal-gen-btn">✨ Generate</button>
+          </div>
+        </label>
+        <div id="sn-gen-hint" class="nl-gen-hint" hidden></div>
+      </div>
+
       <div id="snippet-modal-error" class="error-box" hidden></div>
       <div class="form-grid">
-        <label class="field field-full">
+        <label class="field field-full" for="sn-title">
           <span>Title *</span>
           <input type="text" id="sn-title" placeholder="e.g. Check Redis Memory & Connected Clients" />
         </label>
-        <label class="field">
+        <label class="field" for="sn-category">
           <span>Category</span>
           <select id="sn-category" class="lang-select">
             <option value="custom">Custom</option>
@@ -322,22 +353,23 @@
             <option value="logs">Logs</option>
           </select>
         </label>
-        <label class="field">
+        <label class="field" for="sn-tag">
           <span>Default Tag (Optional)</span>
           <input type="text" id="sn-tag" placeholder="e.g. web, db" />
         </label>
-        <label class="field field-full">
+        <label class="field field-full" for="sn-desc">
           <span>Description</span>
           <input type="text" id="sn-desc" placeholder="Short description of what this command checks" />
         </label>
-        <label class="field field-full">
+        <label class="field field-full" for="sn-cmd">
           <span>Shell Command *</span>
-          <textarea id="sn-cmd" class="code-textarea" rows="4" placeholder="redis-cli info memory && redis-cli info clients"></textarea>
+          <textarea id="sn-cmd" class="code-textarea auto-fit-textarea" rows="4" placeholder="redis-cli info memory && redis-cli info clients"></textarea>
         </label>
       </div>
       <div class="modal-footer">
         <div class="modal-footer-right">
           <button type="button" id="cancel-snippet-btn" class="btn btn-secondary">Cancel</button>
+          <button type="button" id="save-run-snippet-btn" class="btn btn-secondary">💾 Save &amp; ▶ Run</button>
           <button type="button" id="save-snippet-btn" class="btn btn-primary">Save</button>
         </div>
       </div>

@@ -633,7 +633,49 @@ if (args.includes("-N") && lIdx >= 0) {
     assert.ok(!fileSaved.isError);
     assert.ok(fileSaved.content[0].text.includes(".fleetops.bak"));
 
-    // G2: Command Snippets & Playbooks
+    // G2: Command Snippets & Playbooks (+ Natural-Language Description -> Command Generator)
+    const nlPortGen = await client.callTool({
+      name: "fleet_snippets",
+      arguments: {
+        action: "generate",
+        prompt: "查看占用 8080 端口的进程"
+      }
+    });
+    assert.ok(!nlPortGen.isError);
+    assert.ok(nlPortGen.content[0].text.includes(":8080"));
+    assert.ok(nlPortGen.content[0].text.includes("SAFE_READ"));
+
+    const nlFileGen = await client.callTool({
+      name: "fleet_snippets",
+      arguments: {
+        action: "generate",
+        prompt: "查找 /var/log 下大于 200MB 的文件"
+      }
+    });
+    assert.ok(!nlFileGen.isError);
+    assert.ok(nlFileGen.content[0].text.includes("'/var/log'"));
+    assert.ok(nlFileGen.content[0].text.includes("+200M"));
+
+    const nlBlocked = await client.callTool({
+      name: "fleet_snippets",
+      arguments: {
+        action: "generate",
+        prompt: "清空磁盘删除根目录 rm -rf /"
+      }
+    });
+    assert.equal(nlBlocked.isError, true);
+
+    const nlDirectSave = await client.callTool({
+      name: "fleet_snippets",
+      arguments: {
+        action: "save",
+        snippetId: "nl-tcp-check",
+        prompt: "统计 TCP 连接状态和连接最多的外部 IP"
+      }
+    });
+    assert.ok(!nlDirectSave.isError);
+    assert.ok(nlDirectSave.content[0].text.includes("ss -tan"));
+
     const snipSave = await client.callTool({
       name: "fleet_snippets",
       arguments: {

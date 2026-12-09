@@ -28,7 +28,7 @@
 4. **交互式多语言仪表盘（MCP App）与全栈可视化运维套件（`v1.2.0`）**
    - **多语言可视化仪表盘（默认英文 `English`，顶栏一键切换 `简体中文` / `日本語`）**：内置 CPU/内存 **SVG 历史趋势折线微图（Sparkline）**、全局/单机只读保护开关及 **敏感凭据自动脱敏开关**。
    - **可视化 SFTP 文件管理器与在线 Diff 编辑器（`fleet_files`）**：目录浏览、配置文件在线编辑、`diff -u` 变更预览与自动 `.fleetops.bak` 备份保存。
-   - **快捷指令库与多机剧本（`fleet_snippets`）**：内置 8 条高频 Linux/Docker/Nginx/Systemd 诊断指令，支持自定义持久化保存与按标签批量并发执行。
+   - **快捷指令库与文字描述生成指令（`fleet_snippets`）**：内置 8 条高频 Linux/Docker/Nginx/Systemd 诊断指令，支持**输入自然语言文字描述（如“查看占用 8080 端口的进程”、“查找 /var 下大于 100MB 的文件”、“排查 Nginx 502 错误”）自动生成安全 Shell 指令**，并支持一键保存、立即执行或让 AI 深度定制。
    - **磁盘空间分析与安全清理向导（`fleet_disk_cleanup`）**：只读扫描可释放的 Docker 悬空镜像/构建缓存（严禁触碰数据卷）、Systemd 日志、包管理缓存、归档日志及 `/var` 大目录排行，支持受控清理并精确统计释放 MB 数。
    - **HTTPS / SSL 证书到期雷达（`fleet_ssl_radar`）**：自动从远端 Nginx / OpenResty / 1Panel / Caddy 提取域名，探测 HTTPS 状态码、延迟、颁发机构与剩余天数预警（`<14天` 黄警、`<7天` 红警）。
    - **容器与系统服务交互控制 + 面板实时日志查看器（`fleet_container_service_action`）**：自动识别 Docker Compose 项目分组标签，面板内直接查看并检索容器/`journalctl` 日志，支持带二次确认的启动/停止/重启（硬拦截停用 `sshd`）。

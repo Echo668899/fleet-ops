@@ -33075,6 +33075,809 @@ var BUILTIN_SNIPPETS = [
     builtIn: true
   }
 ];
+function sq(value) {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+function l10n(locale, en, zh, ja) {
+  if (locale === "zh-CN") return zh;
+  if (locale === "ja") return ja ?? en;
+  return en;
+}
+var KNOWN_DAEMONS = [
+  "nginx",
+  "openresty",
+  "caddy",
+  "apache2",
+  "httpd",
+  "mysql",
+  "mariadb",
+  "mysqld",
+  "postgres",
+  "postgresql",
+  "redis",
+  "redis-server",
+  "mongodb",
+  "mongod",
+  "elasticsearch",
+  "kibana",
+  "docker",
+  "containerd",
+  "sshd",
+  "ssh",
+  "ufw",
+  "fail2ban",
+  "cron",
+  "crond",
+  "pm2",
+  "node",
+  "python",
+  "python3",
+  "java",
+  "php-fpm",
+  "temporal",
+  "postiz",
+  "1panel"
+];
+function extractPort(text) {
+  const patterns = [
+    /(?:port|端口|ポート)\s*[:#]?\s*(\d{2,5})\b/i,
+    /\b(\d{2,5})\s*(?:port|端口|番ポート|番)/i,
+    /:(\d{2,5})\b/
+  ];
+  for (const re of patterns) {
+    const m2 = text.match(re);
+    if (m2) {
+      const p2 = Number.parseInt(m2[1], 10);
+      if (p2 >= 1 && p2 <= 65535) return p2;
+    }
+  }
+  return null;
+}
+function extractCount(text, fallback) {
+  const patterns = [
+    /(?:top|前|head|tail|last|最近|最新|直近)\s*(\d{1,3})\b/i,
+    /\b(\d{1,3})\s*(?:个|条|行|项|件|lines|rows|entries|processes|items)/i
+  ];
+  for (const re of patterns) {
+    const m2 = text.match(re);
+    if (m2) {
+      const n = Number.parseInt(m2[1], 10);
+      if (n >= 1 && n <= 500) return n;
+    }
+  }
+  return fallback;
+}
+function extractSizeThreshold(text) {
+  const m2 = text.match(
+    /(?:>|>=|大于|超过|larger\s+than|bigger\s+than|over|超|以上)\s*(\d+)\s*(k|kb|m|mb|g|gb)\b/i
+  ) ?? text.match(/\b(\d+)\s*(mb|gb)\b/i);
+  if (!m2) return null;
+  const num = Number.parseInt(m2[1], 10);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  const u2 = m2[2].toLowerCase();
+  if (u2.startsWith("g")) return { findArg: `+${num}G`, display: `${num}GB` };
+  if (u2.startsWith("k")) return { findArg: `+${num}k`, display: `${num}KB` };
+  return { findArg: `+${num}M`, display: `${num}MB` };
+}
+function extractUnixPath(text, fallback) {
+  const m2 = text.match(/(?:^|\s|在|in|under|目录|路径)(['"]?)(\/[A-Za-z0-9._/-]*)\1/i);
+  const candidate = m2?.[2]?.trim();
+  if (candidate && /^\/[A-Za-z0-9._/-]*$/.test(candidate)) {
+    return candidate.length > 1 ? candidate.replace(/\/+$/, "") : "/";
+  }
+  return fallback;
+}
+function extractTargetUnit(text) {
+  const explicit = text.match(/(?:container|容器|コンテナ|service|服务|サービス|process|进程|プロセス)\s+['"`]?([A-Za-z0-9_.@-]{2,48})['"`]?/i) ?? text.match(/['"`]([A-Za-z0-9_.@-]{2,48})['"`]\s*(?:的)?(?:容器|服务|进程|日志|状态|container|service|logs)/i);
+  if (explicit && /^[A-Za-z0-9_.@-]+$/.test(explicit[1])) {
+    const tok = explicit[1];
+    if (!/^(status|logs|log|list|all|top|cpu|mem|memory|port|ports)$/i.test(tok)) {
+      return tok;
+    }
+  }
+  const lower = text.toLowerCase();
+  for (const d2 of KNOWN_DAEMONS) {
+    const re = new RegExp(`(^|[^a-z0-9_-])${d2.replace("-", "\\-")}([^a-z0-9_-]|$)`, "i");
+    if (re.test(lower)) return d2;
+  }
+  return null;
+}
+function extractDomain(text) {
+  const m2 = text.match(/\b((?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,24})\b/);
+  if (!m2) return null;
+  const cand = m2[1].toLowerCase();
+  if (cand.endsWith(".log") || cand.endsWith(".conf") || cand.endsWith(".service") || cand.endsWith(".sh")) {
+    return null;
+  }
+  return cand;
+}
+function generateSnippetFromDescription(rawPrompt, locale = "en") {
+  const prompt = rawPrompt.trim();
+  if (!prompt) {
+    return {
+      ok: false,
+      prompt: "",
+      title: "",
+      description: "",
+      command: "",
+      category: "custom",
+      safetyTier: "SAFE_READ",
+      explanation: "",
+      matchedRules: [],
+      error: l10n(
+        locale,
+        "Please enter a text description of what you want the command to do.",
+        "\u8BF7\u8F93\u5165\u60F3\u8981\u6267\u884C\u7684\u8FD0\u7EF4\u4EFB\u52A1\u6587\u5B57\u63CF\u8FF0\u3002",
+        "\u5B9F\u884C\u3057\u305F\u3044\u64CD\u4F5C\u306E\u8AAC\u660E\u3092\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
+      )
+    };
+  }
+  if (/(格式化|清空磁盘|删除根目录|抹除数据|破坏|rm\s+-rf\s+\/|mkfs\.|dd\s+if=.*of=\/dev\/|wipe\s+disk|format\s+disk|drop\s+database)/i.test(
+    prompt
+  )) {
+    return {
+      ok: false,
+      prompt,
+      title: "",
+      description: prompt,
+      command: "",
+      category: "custom",
+      safetyTier: "CRITICAL_BLOCKED",
+      explanation: "",
+      matchedRules: ["blocked-destructive-intent"],
+      error: l10n(
+        locale,
+        "Safety Guardrail: Fleet Ops refuses to synthesize destructive or disk-wiping commands.",
+        "\u5B89\u5168\u62A4\u680F\u62E6\u622A\uFF1AFleet Ops \u62D2\u7EDD\u751F\u6210\u5220\u5E93\u3001\u6E05\u7A7A\u78C1\u76D8\u6216\u7834\u574F\u7CFB\u7EDF\u7684\u5371\u9669\u6307\u4EE4\u3002",
+        "\u5B89\u5168\u30AC\u30FC\u30C9\u30EC\u30FC\u30EB: \u7834\u58CA\u7684\u306A\u30B3\u30DE\u30F3\u30C9\u306E\u751F\u6210\u306F\u30D6\u30ED\u30C3\u30AF\u3055\u308C\u307E\u3057\u305F\u3002"
+      )
+    };
+  }
+  const directCheck = classifyCommand(prompt, locale);
+  if (/^(ps|df|du|free|uptime|ss|netstat|docker|podman|systemctl|journalctl|tail|head|grep|awk|find|ls|cat|ip|ufw|crontab|redis-cli|openssl|uname|lsof|vmstat|iostat|dmesg|w|who|last)\b/.test(
+    prompt
+  )) {
+    if (directCheck.tier === "CRITICAL_BLOCKED") {
+      return {
+        ok: false,
+        prompt,
+        title: "",
+        description: prompt,
+        command: "",
+        category: "custom",
+        safetyTier: "CRITICAL_BLOCKED",
+        explanation: "",
+        matchedRules: ["direct-blocked"],
+        error: directCheck.reason
+      };
+    }
+    return {
+      ok: true,
+      prompt,
+      title: prompt.slice(0, 42),
+      description: prompt,
+      command: prompt,
+      category: "custom",
+      safetyTier: directCheck.tier,
+      explanation: l10n(
+        locale,
+        "Recognized direct Linux shell command and verified safety tier.",
+        "\u5DF2\u8BC6\u522B\u4E3A\u76F4\u63A5\u8F93\u5165\u7684 Linux Shell \u547D\u4EE4\u5E76\u5B8C\u6210\u5B89\u5168\u5206\u7EA7\u6821\u9A8C\u3002",
+        "\u76F4\u63A5\u5165\u529B\u3055\u308C\u305F Linux \u30B3\u30DE\u30F3\u30C9\u3092\u8A8D\u8B58\u3057\u3001\u5B89\u5168\u6027\u3092\u691C\u8A3C\u3057\u307E\u3057\u305F\u3002"
+      ),
+      matchedRules: ["direct-shell"]
+    };
+  }
+  const lower = prompt.toLowerCase();
+  const segments = [];
+  const port = extractPort(prompt);
+  const count = extractCount(prompt, 15);
+  const sizeThresh = extractSizeThreshold(prompt);
+  const targetUnit = extractTargetUnit(prompt);
+  const domain2 = extractDomain(prompt);
+  if (port !== null || /(端口|port|listen|监听|待受|ポート|socket)/i.test(prompt)) {
+    if (port !== null) {
+      segments.push({
+        id: "port-process",
+        title: l10n(
+          locale,
+          `Check Process Listening on Port ${port}`,
+          `\u67E5\u770B\u5360\u7528 ${port} \u7AEF\u53E3\u7684\u8FDB\u7A0B\u4E0E\u8FDE\u63A5`,
+          `\u30DD\u30FC\u30C8 ${port} \u3092\u4F7F\u7528\u4E2D\u306E\u30D7\u30ED\u30BB\u30B9\u78BA\u8A8D`
+        ),
+        category: "network",
+        command: `ss -tulpn 2>/dev/null | grep -E ':${port}\\b' || lsof -nP -i :${port} 2>/dev/null || netstat -tulpn 2>/dev/null | grep -E ':${port}\\b' || echo 'No listener on port ${port}'`,
+        explanation: l10n(
+          locale,
+          `Checks listening TCP/UDP sockets and owning PID/process on port ${port} (with ss/lsof/netstat fallback).`,
+          `\u901A\u8FC7 ss / lsof / netstat \u591A\u7EA7\u517C\u5BB9\u65B9\u5F0F\u67E5\u8BE2\u7ED1\u5B9A\u5728 ${port} \u7AEF\u53E3\u7684\u670D\u52A1\u4E0E PID\u3002`,
+          `ss / lsof / netstat \u3092\u4F7F\u7528\u3057\u3066\u30DD\u30FC\u30C8 ${port} \u306E\u5F85\u53D7\u30D7\u30ED\u30BB\u30B9\u3092\u7279\u5B9A\u3057\u307E\u3059\u3002`
+        )
+      });
+    } else {
+      segments.push({
+        id: "listening-ports",
+        title: l10n(
+          locale,
+          "Active Listening Ports & Processes",
+          "\u67E5\u770B\u6240\u6709\u76D1\u542C\u7AEF\u53E3\u53CA\u5BF9\u5E94\u8FDB\u7A0B",
+          "\u5F85\u53D7\u30DD\u30FC\u30C8\u3068\u30D7\u30ED\u30BB\u30B9\u4E00\u89A7"
+        ),
+        category: "network",
+        command: `ss -tulpn 2>/dev/null | head -n ${Math.max(20, count)} || netstat -tulpn 2>/dev/null | head -n ${Math.max(20, count)}`,
+        explanation: l10n(
+          locale,
+          "Lists active TCP/UDP listening sockets and process owners.",
+          "\u5217\u51FA\u5F53\u524D\u4E3B\u673A\u6240\u6709\u6D3B\u8DC3\u7684 TCP/UDP \u76D1\u542C\u7AEF\u53E3\u4E0E\u6240\u5C5E\u8FDB\u7A0B\u3002",
+          "\u30A2\u30AF\u30C6\u30A3\u30D6\u306A TCP/UDP \u5F85\u53D7\u30DD\u30FC\u30C8\u3068\u30D7\u30ED\u30BB\u30B9\u3092\u8868\u793A\u3057\u307E\u3059\u3002"
+        )
+      });
+    }
+  }
+  if (sizeThresh !== null || /(大文件|最大.*文件|最大.*目录|占空间|large\s+files|big\s+files|largest\s+files|largest\s+dir|サイズが大きい)/i.test(
+    prompt
+  )) {
+    const dir = extractUnixPath(prompt, "/var");
+    const qDir = sq(dir);
+    if (sizeThresh) {
+      segments.push({
+        id: "large-files-threshold",
+        title: l10n(
+          locale,
+          `Find Files > ${sizeThresh.display} in ${dir}`,
+          `\u67E5\u627E ${dir} \u4E0B\u5927\u4E8E ${sizeThresh.display} \u7684\u5927\u6587\u4EF6`,
+          `${dir} \u5185\u306E ${sizeThresh.display} \u4EE5\u4E0A\u306E\u30D5\u30A1\u30A4\u30EB\u3092\u691C\u7D22`
+        ),
+        category: "system",
+        command: `find ${qDir} -xdev -type f -size ${sizeThresh.findArg} -exec ls -lh {} + 2>/dev/null | awk '{print $5, $6, $7, $9}' | sort -hr | head -n ${count}`,
+        explanation: l10n(
+          locale,
+          `Scans ${dir} (single filesystem) for files exceeding ${sizeThresh.display}, sorted largest first.`,
+          `\u5728 ${dir} \u5206\u533A\u4E0B\u68C0\u7D22\u8D85\u8FC7 ${sizeThresh.display} \u7684\u6587\u4EF6\u5E76\u6309\u5927\u5C0F\u964D\u5E8F\u6392\u5217\u3002`,
+          `${dir} \u5185\u3067 ${sizeThresh.display} \u3092\u8D85\u3048\u308B\u30D5\u30A1\u30A4\u30EB\u3092\u30B5\u30A4\u30BA\u9806\u306B\u8868\u793A\u3057\u307E\u3059\u3002`
+        )
+      });
+    } else {
+      segments.push({
+        id: "largest-dirs-files",
+        title: l10n(
+          locale,
+          `Largest Directories & Files under ${dir}`,
+          `\u67E5\u770B ${dir} \u4E0B\u5360\u7528\u7A7A\u95F4\u6700\u5927\u7684\u76EE\u5F55\u4E0E\u6587\u4EF6`,
+          `${dir} \u914D\u4E0B\u306E\u5927\u5BB9\u91CF\u30C7\u30A3\u30EC\u30AF\u30C8\u30EA\u4E00\u89A7`
+        ),
+        category: "system",
+        command: `(du --exclude=/var/lib/docker --exclude=/var/lib/containerd -xsk ${qDir}/* 2>/dev/null || du -xsk ${qDir}/* 2>/dev/null) | sort -rn | head -n ${count} | awk '{printf "%.1f MB\\t%s\\n", $1/1024, $2}'`,
+        explanation: l10n(
+          locale,
+          `Ranks top ${count} subdirectories under ${dir} in MB (skipping Docker overlay2 inode storms).`,
+          `\u7EDF\u8BA1 ${dir} \u4E0B\u5360\u7528\u7A7A\u95F4\u6700\u9AD8\u7684\u524D ${count} \u4E2A\u5B50\u76EE\u5F55\uFF08\u4EE5 MB \u663E\u793A\uFF0C\u81EA\u52A8\u907F\u5F00 Docker overlay2 \u5361\u987F\uFF09\u3002`,
+          `${dir} \u5185\u306E\u5BB9\u91CF\u4E0A\u4F4D ${count} \u30C7\u30A3\u30EC\u30AF\u30C8\u30EA\u3092 MB \u5358\u4F4D\u3067\u8868\u793A\u3057\u307E\u3059\u3002`
+        )
+      });
+    }
+  }
+  if (/(最近修改|最新修改|刚改动|recently\s+modified|recent\s+files|changed\s+files|最近更新されたファイル)/i.test(prompt)) {
+    const dir = extractUnixPath(prompt, "/etc");
+    segments.push({
+      id: "recent-modified-files",
+      title: l10n(
+        locale,
+        `Recently Modified Files in ${dir}`,
+        `\u67E5\u770B ${dir} \u4E0B\u6700\u8FD1\u4FEE\u6539\u7684\u6587\u4EF6`,
+        `${dir} \u5185\u3067\u6700\u8FD1\u5909\u66F4\u3055\u308C\u305F\u30D5\u30A1\u30A4\u30EB`
+      ),
+      category: "system",
+      command: `find ${sq(dir)} -maxdepth 3 -type f -mtime -2 -exec ls -lt {} + 2>/dev/null | head -n ${count}`,
+      explanation: l10n(
+        locale,
+        `Finds files modified within the last 48 hours under ${dir}.`,
+        `\u67E5\u627E ${dir} \u4E0B\u6700\u8FD1 48 \u5C0F\u65F6\u5185\u53D1\u751F\u4FEE\u6539\u7684\u914D\u7F6E\u6587\u4EF6\u6216\u811A\u672C\u3002`,
+        `${dir} \u5185\u3067\u76F4\u8FD1 48 \u6642\u9593\u4EE5\u5185\u306B\u66F4\u65B0\u3055\u308C\u305F\u30D5\u30A1\u30A4\u30EB\u3092\u8868\u793A\u3057\u307E\u3059\u3002`
+      )
+    });
+  }
+  if (/(nginx|openresty|caddy|502|503|504|500|404|5xx|4xx|访问日志|access\.log|web\s*日志)/i.test(prompt)) {
+    const codeMatch = prompt.match(/\b(400|401|403|404|429|499|500|502|503|504|4xx|5xx)\b/i);
+    if (codeMatch) {
+      const codeRaw = codeMatch[1].toLowerCase();
+      const awkCond = codeRaw === "5xx" ? "$9 ~ /^5[0-9][0-9]$/" : codeRaw === "4xx" ? "$9 ~ /^4[0-9][0-9]$/" : `$9 == "${codeRaw}"`;
+      segments.push({
+        id: "nginx-http-errors",
+        title: l10n(
+          locale,
+          `Nginx ${codeRaw.toUpperCase()} Requests & Error Log`,
+          `\u6392\u67E5 Nginx ${codeRaw.toUpperCase()} \u9519\u8BEF\u8BF7\u6C42\u4E0E\u9519\u8BEF\u65E5\u5FD7`,
+          `Nginx ${codeRaw.toUpperCase()} \u30A8\u30E9\u30FC\u30ED\u30B0\u8ABF\u67FB`
+        ),
+        category: "logs",
+        defaultTag: "web",
+        command: `tail -n 5000 /var/log/nginx/access.log /opt/1panel/apps/openresty/*/www/sites/*/log/access.log 2>/dev/null | awk '${awkCond} {print $1, $4, $6, $7, $9}' | tail -n ${Math.max(20, count)} && echo '--- Nginx Error Log ---' && tail -n 25 /var/log/nginx/error.log /opt/1panel/apps/openresty/*/www/sites/*/log/error.log 2>/dev/null`,
+        explanation: l10n(
+          locale,
+          `Extracts recent HTTP ${codeRaw.toUpperCase()} requests and matching Nginx/OpenResty error.log entries.`,
+          `\u4ECE Nginx / OpenResty \u8BBF\u95EE\u65E5\u5FD7\u7B5B\u9009\u8FD1\u671F ${codeRaw.toUpperCase()} \u8BF7\u6C42\u5E76\u9644\u5E26\u6700\u65B0 error.log\u3002`,
+          `Nginx / OpenResty \u30ED\u30B0\u304B\u3089 HTTP ${codeRaw.toUpperCase()} \u30EA\u30AF\u30A8\u30B9\u30C8\u3068\u30A8\u30E9\u30FC\u30ED\u30B0\u3092\u62BD\u51FA\u3057\u307E\u3059\u3002`
+        )
+      });
+    } else {
+      segments.push({
+        id: "nginx-traffic-summary",
+        title: l10n(
+          locale,
+          "Nginx Top Client IPs, Paths & Status Codes",
+          "\u7EDF\u8BA1 Nginx \u8BBF\u95EE\u6700\u591A IP\u3001\u70ED\u95E8\u8DEF\u5F84\u4E0E\u72B6\u6001\u7801",
+          "Nginx \u4E0A\u4F4D\u30A2\u30AF\u30BB\u30B9 IP \u3068\u30B9\u30C6\u30FC\u30BF\u30B9\u96C6\u8A08"
+        ),
+        category: "logs",
+        defaultTag: "web",
+        command: `tail -n 5000 /var/log/nginx/access.log 2>/dev/null | awk '{print $1}' | sort | uniq -c | sort -rn | head -n ${count} && echo '--- HTTP Status Totals ---' && tail -n 5000 /var/log/nginx/access.log 2>/dev/null | awk '{print $9}' | sort | uniq -c | sort -rn | head -n 10`,
+        explanation: l10n(
+          locale,
+          "Summarizes top client IPs and HTTP status code distribution from recent Nginx requests.",
+          "\u805A\u5408\u6700\u8FD1 5000 \u6761 Nginx \u8BF7\u6C42\u7684\u6765\u6E90 IP \u6392\u884C\u4E0E HTTP \u72B6\u6001\u7801\u5206\u5E03\u3002",
+          "\u76F4\u8FD1 5000 \u4EF6\u306E Nginx \u30A2\u30AF\u30BB\u30B9\u304B\u3089\u4E0A\u4F4D IP \u3068\u30B9\u30C6\u30FC\u30BF\u30B9\u30B3\u30FC\u30C9\u3092\u96C6\u8A08\u3057\u307E\u3059\u3002"
+        )
+      });
+    }
+  }
+  if (/(docker|podman|容器|コンテナ|compose)/i.test(prompt)) {
+    if (/(重启|restart|oom|退出|exit|异常|crash|崩溃|unhealthy)/i.test(prompt)) {
+      segments.push({
+        id: "docker-restarts-oom",
+        title: l10n(
+          locale,
+          "Docker Container Restart Counts, Exit Codes & OOM Status",
+          "\u68C0\u67E5 Docker \u5BB9\u5668\u91CD\u542F\u6B21\u6570\u3001\u9000\u51FA\u7801\u4E0E OOM \u72B6\u6001",
+          "Docker \u30B3\u30F3\u30C6\u30CA\u518D\u8D77\u52D5\u56DE\u6570\u30FB\u7D42\u4E86\u30B3\u30FC\u30C9\u30FBOOM \u78BA\u8A8D"
+        ),
+        category: "docker",
+        command: "docker ps -a -q 2>/dev/null | xargs -r docker inspect --format '{{.Name}} | status={{.State.Status}} | restarts={{.RestartCount}} | exit={{.State.ExitCode}} | oom={{.State.OOMKilled}} | started={{.State.StartedAt}}'",
+        explanation: l10n(
+          locale,
+          "Inspects all containers for restart loops, non-zero exit codes, and kernel OOM kills.",
+          "\u904D\u5386\u6240\u6709\u5BB9\u5668\uFF0C\u6392\u67E5\u5F02\u5E38\u91CD\u542F\u6B21\u6570\u3001\u9000\u51FA\u72B6\u6001\u7801\u4EE5\u53CA\u662F\u5426\u53D1\u751F\u8FC7\u5185\u5B58\u6EA2\u51FA\uFF08OOMKilled\uFF09\u3002",
+          "\u5168\u30B3\u30F3\u30C6\u30CA\u306E\u518D\u8D77\u52D5\u56DE\u6570\u3001\u7D42\u4E86\u30B3\u30FC\u30C9\u3001OOMKilled \u72B6\u614B\u3092\u4E00\u89A7\u8868\u793A\u3057\u307E\u3059\u3002"
+        )
+      });
+    } else if (/(日志|log|logs|报错|ログ)/i.test(prompt) && targetUnit && targetUnit !== "docker") {
+      segments.push({
+        id: "docker-target-logs",
+        title: l10n(
+          locale,
+          `Recent Logs for Container ${targetUnit}`,
+          `\u67E5\u770B\u5BB9\u5668 ${targetUnit} \u6700\u65B0\u65E5\u5FD7`,
+          `\u30B3\u30F3\u30C6\u30CA ${targetUnit} \u306E\u76F4\u8FD1\u30ED\u30B0`
+        ),
+        category: "docker",
+        command: `docker logs --tail ${Math.max(50, count)} --timestamps ${sq(targetUnit)} 2>&1`,
+        explanation: l10n(
+          locale,
+          `Fetches last ${Math.max(50, count)} timestamped log lines from container "${targetUnit}".`,
+          `\u62C9\u53D6\u5BB9\u5668 "${targetUnit}" \u6700\u8FD1 ${Math.max(50, count)} \u884C\u5E26\u65F6\u95F4\u6233\u7684\u8FD0\u884C\u65E5\u5FD7\u3002`,
+          `\u30B3\u30F3\u30C6\u30CA "${targetUnit}" \u306E\u6700\u65B0\u30ED\u30B0\u3092\u53D6\u5F97\u3057\u307E\u3059\u3002`
+        )
+      });
+    } else if (/(ip|network|网络|网段|bridge)/i.test(prompt)) {
+      segments.push({
+        id: "docker-networks-ip",
+        title: l10n(
+          locale,
+          "Docker Networks & Container IP Addresses",
+          "\u67E5\u770B Docker \u7F51\u7EDC\u5217\u8868\u4E0E\u5404\u5BB9\u5668\u5185\u7F51 IP",
+          "Docker \u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u3068\u30B3\u30F3\u30C6\u30CA IP \u4E00\u89A7"
+        ),
+        category: "docker",
+        command: "docker network ls && echo '--- Container IPs ---' && docker ps -q | xargs -r docker inspect --format '{{.Name}}: {{range $k,$v := .NetworkSettings.Networks}}{{$k}}={{$v.IPAddress}} {{end}}'",
+        explanation: l10n(
+          locale,
+          "Lists Docker bridge/compose networks and each running container's IPv4 address.",
+          "\u5217\u51FA\u6240\u6709 Docker \u7F51\u7EDC\u53CA\u5F53\u524D\u8FD0\u884C\u4E2D\u5BB9\u5668\u5206\u914D\u7684\u5185\u7F51 IP \u5730\u5740\u3002",
+          "Docker \u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u3068\u7A3C\u50CD\u4E2D\u30B3\u30F3\u30C6\u30CA\u306E IP \u30A2\u30C9\u30EC\u30B9\u3092\u8868\u793A\u3057\u307E\u3059\u3002"
+        )
+      });
+    } else {
+      segments.push({
+        id: "docker-stats-ps",
+        title: l10n(
+          locale,
+          "Docker Container Resource Usage & Status",
+          "\u67E5\u770B Docker \u5BB9\u5668\u8FD0\u884C\u72B6\u6001\u4E0E CPU/\u5185\u5B58\u5B9E\u65F6\u5360\u7528",
+          "Docker \u30B3\u30F3\u30C6\u30CA\u7A3C\u50CD\u72B6\u6CC1\u3068\u30EA\u30BD\u30FC\u30B9\u4F7F\u7528\u7387"
+        ),
+        category: "docker",
+        command: "docker ps -a --format 'table {{.Names}}\\t{{.Image}}\\t{{.Status}}\\t{{.Ports}}' && echo '--- Resource Stats ---' && docker stats --no-stream --format 'table {{.Name}}\\t{{.CPUPerc}}\\t{{.MemUsage}}\\t{{.NetIO}}'",
+        explanation: l10n(
+          locale,
+          "Displays all containers and a non-streaming snapshot of container CPU, RAM, and network I/O.",
+          "\u8F93\u51FA\u6240\u6709\u5BB9\u5668\u72B6\u6001\u8868\u4EE5\u53CA\u5355\u6B21\u91C7\u6837\u7684 CPU\u3001\u5185\u5B58\u4E0E\u7F51\u7EDC I/O \u5360\u7528\u5FEB\u7167\u3002",
+          "\u30B3\u30F3\u30C6\u30CA\u4E00\u89A7\u3068 CPU\u30FB\u30E1\u30E2\u30EA\u30FB\u30CD\u30C3\u30C8\u30EF\u30FC\u30AF I/O \u306E\u30B9\u30CA\u30C3\u30D7\u30B7\u30E7\u30C3\u30C8\u3092\u8868\u793A\u3057\u307E\u3059\u3002"
+        )
+      });
+    }
+  }
+  if (/(tcp|time_wait|close_wait|established|连接数|并发连接|外部\s*ip|remote\s*ip|连接状态|コネクション)/i.test(prompt)) {
+    segments.push({
+      id: "tcp-states-remote-ips",
+      title: l10n(
+        locale,
+        "TCP Connection States & Top Connected Remote IPs",
+        "\u7EDF\u8BA1 TCP \u8FDE\u63A5\u72B6\u6001\u5206\u5E03\u4E0E\u8FDE\u63A5\u6700\u591A\u7684\u5916\u90E8 IP",
+        "TCP \u63A5\u7D9A\u72B6\u614B\u96C6\u8A08\u3068\u4E0A\u4F4D\u63A5\u7D9A\u5143 IP"
+      ),
+      category: "network",
+      command: `ss -tan 2>/dev/null | awk 'NR>1 {print $1}' | sort | uniq -c | sort -rn && echo '--- Top Established Remote IPs ---' && ss -tn state established 2>/dev/null | awk 'NR>1 {split($4,a,":"); print a[1]}' | sort | uniq -c | sort -rn | head -n ${count}`,
+      explanation: l10n(
+        locale,
+        "Counts ESTABLISHED / TIME_WAIT / CLOSE_WAIT sockets and ranks top connected client IPs.",
+        "\u7EDF\u8BA1 ESTABLISHED / TIME_WAIT / CLOSE_WAIT \u6570\u91CF\u5E76\u5217\u51FA\u5F53\u524D\u5EFA\u7ACB\u8FDE\u63A5\u6700\u591A\u7684\u5916\u90E8 IP\u3002",
+        "TCP \u72B6\u614B\u5225\u306E\u4EF6\u6570\u3068 ESTABLISHED \u63A5\u7D9A\u6570\u306E\u591A\u3044\u5916\u90E8 IP \u3092\u96C6\u8A08\u3057\u307E\u3059\u3002"
+      )
+    });
+  }
+  if (/(僵尸|zombie|defunct)/i.test(prompt)) {
+    segments.push({
+      id: "zombie-processes",
+      title: l10n(locale, "Detect Zombie (Defunct) Processes", "\u67E5\u627E\u7CFB\u7EDF\u50F5\u5C38\u8FDB\u7A0B (Zombie)", "\u30BE\u30F3\u30D3\u30D7\u30ED\u30BB\u30B9\u306E\u691C\u51FA"),
+      category: "system",
+      command: "ps -eo pid,ppid,user,stat,etime,comm,args 2>/dev/null | awk 'NR==1 || $4 ~ /Z/'",
+      explanation: l10n(
+        locale,
+        "Lists any processes in 'Z' (zombie/defunct) state along with their parent PID.",
+        "\u5217\u51FA\u72B6\u6001\u4E3A Z \u7684\u50F5\u5C38\u8FDB\u7A0B\u53CA\u5176\u7236\u8FDB\u7A0B PPID\u3002",
+        "\u72B6\u614B\u304C Z\uFF08\u30BE\u30F3\u30D3\uFF09\u306E\u30D7\u30ED\u30BB\u30B9\u3068\u89AA PID \u3092\u8868\u793A\u3057\u307E\u3059\u3002"
+      )
+    });
+  } else {
+    if (/(内存|memory|ram|swap|交换分区|メモリ)/i.test(prompt) && !/(redis)/i.test(lower)) {
+      segments.push({
+        id: "memory-top-procs",
+        title: l10n(
+          locale,
+          `Memory & Swap Overview + Top ${count} Processes`,
+          `\u5185\u5B58\u4E0E Swap \u6982\u89C8\u53CA\u5185\u5B58\u5360\u7528\u524D ${count} \u8FDB\u7A0B`,
+          `\u30E1\u30E2\u30EA\u30FBSwap \u6982\u8981\u3068\u4E0A\u4F4D ${count} \u30D7\u30ED\u30BB\u30B9`
+        ),
+        category: "system",
+        command: `(free -m 2>/dev/null || head -n 10 /proc/meminfo) && echo '--- Top Memory Processes ---' && (ps -eo pid,user,%mem,rss,%cpu,comm --sort=-%mem 2>/dev/null | head -n ${count + 1} || ps -o pid,user,vsz,comm | head -n ${count})`,
+        explanation: l10n(
+          locale,
+          `Shows RAM/Swap availability and top ${count} memory-consuming processes.`,
+          `\u5C55\u793A\u7269\u7406\u5185\u5B58/Swap \u4F59\u91CF\u4EE5\u53CA\u5185\u5B58\u5360\u7528\u6700\u9AD8\u7684\u524D ${count} \u4E2A\u8FDB\u7A0B\u3002`,
+          `\u30E1\u30E2\u30EA/Swap \u4F7F\u7528\u72B6\u6CC1\u3068\u30E1\u30E2\u30EA\u6D88\u8CBB\u4E0A\u4F4D ${count} \u30D7\u30ED\u30BB\u30B9\u3092\u8868\u793A\u3057\u307E\u3059\u3002`
+        )
+      });
+    }
+    if (/(cpu|负载|load\s*average|高负载|負荷)/i.test(prompt)) {
+      segments.push({
+        id: "cpu-top-procs",
+        title: l10n(
+          locale,
+          `System Load & Top ${count} CPU Processes`,
+          `\u7CFB\u7EDF\u8D1F\u8F7D\u4E0E CPU \u5360\u7528\u524D ${count} \u8FDB\u7A0B`,
+          `\u30B7\u30B9\u30C6\u30E0\u8CA0\u8377\u3068 CPU \u4E0A\u4F4D ${count} \u30D7\u30ED\u30BB\u30B9`
+        ),
+        category: "system",
+        command: `uptime && echo '--- Top CPU Processes ---' && (ps -eo pid,user,%cpu,%mem,etime,comm --sort=-%cpu 2>/dev/null | head -n ${count + 1} || ps -o pid,user,comm | head -n ${count})`,
+        explanation: l10n(
+          locale,
+          `Checks 1/5/15m load averages and top ${count} CPU-intensive processes.`,
+          `\u67E5\u770B 1/5/15 \u5206\u949F\u7CFB\u7EDF\u8D1F\u8F7D\u53CA CPU \u6D88\u8017\u6700\u9AD8\u7684\u524D ${count} \u4E2A\u8FDB\u7A0B\u3002`,
+          `\u30ED\u30FC\u30C9\u30A2\u30D9\u30EC\u30FC\u30B8\u3068 CPU \u4F7F\u7528\u7387\u4E0A\u4F4D ${count} \u30D7\u30ED\u30BB\u30B9\u3092\u8868\u793A\u3057\u307E\u3059\u3002`
+        )
+      });
+    }
+  }
+  if (/(磁盘|硬盘|空间|挂载|disk|filesystem|inode|容量|ディスク)/i.test(prompt) && sizeThresh === null) {
+    if (/(io|读写|iostat|吞吐)/i.test(prompt)) {
+      segments.push({
+        id: "disk-io-check",
+        title: l10n(locale, "Block Devices & Disk I/O Metrics", "\u67E5\u770B\u5757\u8BBE\u5907\u4E0E\u78C1\u76D8 I/O \u8BFB\u5199\u8D1F\u8F7D", "\u30D6\u30ED\u30C3\u30AF\u30C7\u30D0\u30A4\u30B9\u3068\u30C7\u30A3\u30B9\u30AF I/O"),
+        category: "system",
+        command: "lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT 2>/dev/null; echo '--- Disk I/O ---'; iostat -xz 1 2 2>/dev/null || vmstat 1 3 2>/dev/null || head -n 20 /proc/diskstats",
+        explanation: l10n(
+          locale,
+          "Shows block device mounts and disk I/O utilization / wait metrics.",
+          "\u67E5\u770B\u78C1\u76D8\u5206\u533A\u6302\u8F7D\u7ED3\u6784\u4EE5\u53CA iostat / vmstat I/O \u8BFB\u5199\u7B49\u5F85\u6307\u6807\u3002",
+          "\u30D6\u30ED\u30C3\u30AF\u30C7\u30D0\u30A4\u30B9\u69CB\u6210\u3068\u30C7\u30A3\u30B9\u30AF I/O \u7D71\u8A08\u3092\u8868\u793A\u3057\u307E\u3059\u3002"
+        )
+      });
+    } else if (!segments.some((s) => s.id === "largest-dirs-files")) {
+      segments.push({
+        id: "disk-df-inodes",
+        title: l10n(locale, "Filesystem Disk & Inode Usage", "\u67E5\u770B\u5404\u5206\u533A\u78C1\u76D8\u7A7A\u95F4\u4E0E Inode \u4F7F\u7528\u7387", "\u30C7\u30A3\u30B9\u30AF\u5BB9\u91CF\u3068 Inode \u4F7F\u7528\u7387"),
+        category: "system",
+        command: "(df -hT 2>/dev/null || df -Pk) && echo '--- INODES ---' && df -Pi",
+        explanation: l10n(
+          locale,
+          "Checks disk capacity and inode consumption across all mounted filesystems.",
+          "\u68C0\u67E5\u6240\u6709\u6302\u8F7D\u5206\u533A\u7684\u78C1\u76D8\u7A7A\u95F4\u5360\u7528\u4E0E Inode \u8017\u5C3D\u98CE\u9669\u3002",
+          "\u5168\u30DE\u30A6\u30F3\u30C8\u9818\u57DF\u306E\u30C7\u30A3\u30B9\u30AF\u4F7F\u7528\u7387\u3068 Inode \u4F7F\u7528\u7387\u3092\u78BA\u8A8D\u3057\u307E\u3059\u3002"
+        )
+      });
+    }
+  }
+  if (/\bredis\b/i.test(prompt)) {
+    segments.push({
+      id: "redis-health",
+      title: l10n(locale, "Redis Memory, Clients & Ops/sec", "\u68C0\u67E5 Redis \u5185\u5B58\u3001\u8FDE\u63A5\u6570\u4E0E\u541E\u5410\u72B6\u6001", "Redis \u30E1\u30E2\u30EA\u30FB\u63A5\u7D9A\u6570\u78BA\u8A8D"),
+      category: "system",
+      defaultTag: "db",
+      command: "redis-cli info server memory clients stats 2>/dev/null | grep -E '^(redis_version|uptime_in_days|connected_clients|blocked_clients|used_memory_human|maxmemory_human|instantaneous_ops_per_sec)' || (ss -tulpn 2>/dev/null | grep 6379 && ps -ef | grep -i redis | grep -v grep)",
+      explanation: l10n(
+        locale,
+        "Reads read-only Redis INFO metrics (memory, clients, ops/sec) or falls back to socket/process check.",
+        "\u53EA\u8BFB\u83B7\u53D6 Redis \u7248\u672C\u3001\u5185\u5B58\u5360\u7528\u3001\u5BA2\u6237\u7AEF\u8FDE\u63A5\u6570\u4E0E\u6BCF\u79D2\u64CD\u4F5C\u6570\u3002",
+        "Redis \u306E\u30E1\u30E2\u30EA\u4F7F\u7528\u91CF\u3001\u63A5\u7D9A\u30AF\u30E9\u30A4\u30A2\u30F3\u30C8\u6570\u3001\u30B9\u30EB\u30FC\u30D7\u30C3\u30C8\u3092\u53D6\u5F97\u3057\u307E\u3059\u3002"
+      )
+    });
+  }
+  if (/(mysql|mariadb)/i.test(prompt)) {
+    segments.push({
+      id: "mysql-health",
+      title: l10n(locale, "MySQL / MariaDB Process, Port & Status", "\u68C0\u67E5 MySQL / MariaDB \u8FDB\u7A0B\u3001\u7AEF\u53E3\u4E0E\u8FD0\u884C\u72B6\u6001", "MySQL / MariaDB \u7A3C\u50CD\u72B6\u614B\u78BA\u8A8D"),
+      category: "system",
+      defaultTag: "db",
+      command: "ss -tulpn 2>/dev/null | grep 3306; mysqladmin status 2>/dev/null || systemctl status mysql mariadb --no-pager 2>/dev/null || ps -ef | grep -iE 'mysqld|mariadbd' | grep -v grep",
+      explanation: l10n(
+        locale,
+        "Checks MySQL/MariaDB port 3306 listener, uptime/threads status, and daemon state.",
+        "\u68C0\u67E5 MySQL / MariaDB 3306 \u76D1\u542C\u72B6\u6001\u3001\u7EBF\u7A0B\u7EDF\u8BA1\u53CA\u5B88\u62A4\u8FDB\u7A0B\u72B6\u6001\u3002",
+        "MySQL / MariaDB \u306E\u30DD\u30FC\u30C8 3306 \u5F85\u53D7\u3068\u30D7\u30ED\u30BB\u30B9\u306E\u7A3C\u50CD\u3092\u78BA\u8A8D\u3057\u307E\u3059\u3002"
+      )
+    });
+  }
+  if (/(postgres|postgresql|pgsql)/i.test(prompt)) {
+    segments.push({
+      id: "postgres-health",
+      title: l10n(locale, "PostgreSQL Listener & Worker Processes", "\u68C0\u67E5 PostgreSQL \u76D1\u542C\u7AEF\u53E3\u4E0E\u5DE5\u4F5C\u8FDB\u7A0B", "PostgreSQL \u5F85\u53D7\u30FB\u30EF\u30FC\u30AB\u30FC\u78BA\u8A8D"),
+      category: "system",
+      defaultTag: "db",
+      command: "ss -tulpn 2>/dev/null | grep 5432; pg_isready 2>/dev/null || true; ps -ef | grep -E 'postgres:|postmaster' | grep -v grep | head -n 25",
+      explanation: l10n(
+        locale,
+        "Verifies PostgreSQL port 5432 readiness and active backend worker processes.",
+        "\u68C0\u67E5 PostgreSQL 5432 \u7AEF\u53E3\u5C31\u7EEA\u72B6\u6001\u4EE5\u53CA\u5F53\u524D\u6D3B\u8DC3\u8FDE\u63A5\u5DE5\u4F5C\u8FDB\u7A0B\u3002",
+        "PostgreSQL \u306E\u30DD\u30FC\u30C8 5432 \u5FDC\u7B54\u3068\u30EF\u30FC\u30AB\u30FC\u30D7\u30ED\u30BB\u30B9\u3092\u78BA\u8A8D\u3057\u307E\u3059\u3002"
+      )
+    });
+  }
+  if (/(ssh|登录|login|爆破|brute|在线用户|当前用户|who\b|last\b)/i.test(prompt)) {
+    segments.push({
+      id: "ssh-security-logins",
+      title: l10n(
+        locale,
+        "Active Users, Recent Logins & Failed SSH IPs",
+        "\u67E5\u770B\u5F53\u524D\u5728\u7EBF\u7528\u6237\u3001\u8FD1\u671F\u767B\u5F55\u4E0E SSH \u5931\u8D25\u6765\u6E90 IP",
+        "\u30ED\u30B0\u30A4\u30F3\u4E2D\u30E6\u30FC\u30B6\u30FC\u3068 SSH \u5931\u6557\u5143 IP \u96C6\u8A08"
+      ),
+      category: "logs",
+      command: "w 2>/dev/null || who; echo '--- Recent Logins ---'; last -n 10 2>/dev/null; echo '--- Top Failed SSH IPs (48h) ---'; (journalctl -u ssh -u sshd --since '48 hours ago' --no-pager 2>/dev/null || cat /var/log/auth.log /var/log/secure 2>/dev/null) | grep 'Failed password' | grep -oE '([0-9]{1,3}\\.){3}[0-9]{1,3}' | sort | uniq -c | sort -rn | head -n 15",
+      explanation: l10n(
+        locale,
+        "Lists currently logged-in sessions, last 10 logins, and top brute-force source IPs.",
+        "\u5217\u51FA\u5F53\u524D\u5728\u7EBF\u7EC8\u7AEF\u4F1A\u8BDD\u3001\u6700\u8FD1 10 \u6B21\u767B\u5F55\u8BB0\u5F55\u4EE5\u53CA 48 \u5C0F\u65F6\u5185\u5BC6\u7801\u5931\u8D25\u6700\u591A\u7684\u6765\u6E90 IP\u3002",
+        "\u73FE\u5728\u306E\u30ED\u30B0\u30A4\u30F3\u30BB\u30C3\u30B7\u30E7\u30F3\u3001\u76F4\u8FD1\u306E\u30ED\u30B0\u30A4\u30F3\u5C65\u6B74\u3001SSH \u8A8D\u8A3C\u5931\u6557\u5143 IP \u3092\u8868\u793A\u3057\u307E\u3059\u3002"
+      )
+    });
+  }
+  if (/(证书|ssl|tls|https|certbot|x509)/i.test(prompt)) {
+    if (domain2) {
+      segments.push({
+        id: "ssl-domain-check",
+        title: l10n(
+          locale,
+          `Check SSL Certificate Expiry for ${domain2}`,
+          `\u68C0\u67E5\u57DF\u540D ${domain2} \u7684 SSL \u8BC1\u4E66\u6709\u6548\u671F`,
+          `${domain2} \u306E SSL \u8A3C\u660E\u66F8\u6709\u52B9\u671F\u9650\u78BA\u8A8D`
+        ),
+        category: "network",
+        command: `echo | openssl s_client -servername ${sq(domain2)} -connect ${sq(`${domain2}:443`)} 2>/dev/null | openssl x509 -noout -subject -issuer -dates`,
+        explanation: l10n(
+          locale,
+          `Inspects live TLS X.509 issuer and notBefore/notAfter dates for ${domain2}:443.`,
+          `\u901A\u8FC7 openssl \u5B9E\u65F6\u63A2\u6D4B ${domain2}:443 \u7684\u8BC1\u4E66\u9881\u53D1\u673A\u6784\u4E0E\u5230\u671F\u65F6\u95F4\u3002`,
+          `openssl \u3067 ${domain2}:443 \u306E\u8A3C\u660E\u66F8\u767A\u884C\u8005\u3068\u6709\u52B9\u671F\u9650\u3092\u78BA\u8A8D\u3057\u307E\u3059\u3002`
+        )
+      });
+    } else {
+      segments.push({
+        id: "ssl-local-certs",
+        title: l10n(locale, "Inspect Local SSL Certificates Expiry", "\u68C0\u67E5\u672C\u673A Let's Encrypt / Nginx SSL \u8BC1\u4E66\u5230\u671F\u65F6\u95F4", "\u30ED\u30FC\u30AB\u30EB SSL \u8A3C\u660E\u66F8\u306E\u6709\u52B9\u671F\u9650\u78BA\u8A8D"),
+        category: "system",
+        command: 'for crt in /etc/letsencrypt/live/*/cert.pem /etc/nginx/ssl/*.crt /opt/1panel/apps/openresty/*/www/sites/*/ssl/*.pem; do [ -f "$crt" ] || continue; echo "=== $crt ==="; openssl x509 -in "$crt" -noout -subject -enddate 2>/dev/null; done',
+        explanation: l10n(
+          locale,
+          "Scans common Let's Encrypt, Nginx, and 1Panel SSL certificate paths for expiration dates.",
+          "\u626B\u63CF\u670D\u52A1\u5668\u4E0A Let's Encrypt\u3001Nginx \u4E0E 1Panel \u8BC1\u4E66\u76EE\u5F55\u5E76\u8F93\u51FA\u5404\u8BC1\u4E66\u5230\u671F\u65F6\u95F4\u3002",
+          "\u30B5\u30FC\u30D0\u30FC\u4E0A\u306E Let's Encrypt / Nginx SSL \u8A3C\u660E\u66F8\u306E\u6709\u52B9\u671F\u9650\u3092\u4E00\u89A7\u8868\u793A\u3057\u307E\u3059\u3002"
+        )
+      });
+    }
+  }
+  if (/(句柄|文件描述符|open\s*files|file\s*descriptor|fd\b|lsof|too\s*many\s*open)/i.test(prompt)) {
+    segments.push({
+      id: "open-file-descriptors",
+      title: l10n(locale, "System Open File Descriptors & Top Processes", "\u67E5\u770B\u7CFB\u7EDF\u6587\u4EF6\u53E5\u67C4\u603B\u6570\u4E0E\u5360\u7528\u6700\u591A\u8FDB\u7A0B", "\u30AA\u30FC\u30D7\u30F3\u30D5\u30A1\u30A4\u30EB\u8A18\u8FF0\u5B50\u6570\u3068\u4E0A\u4F4D\u30D7\u30ED\u30BB\u30B9"),
+      category: "system",
+      command: `cat /proc/sys/fs/file-nr && echo '--- Top FD Holders (Count /proc/PID) ---' && for p in /proc/[0-9]*; do c=$(ls -1 "$p/fd" 2>/dev/null | wc -l); [ "$c" -gt 50 ] && echo "$c $(cat "$p/comm" 2>/dev/null) (\${p#/proc/})"; done | sort -rn | head -n 12`,
+      explanation: l10n(
+        locale,
+        "Reads allocated vs max kernel file handles and lists processes holding >50 open FDs.",
+        "\u8BFB\u53D6\u5185\u6838\u5DF2\u5206\u914D/\u6700\u5927\u6587\u4EF6\u53E5\u67C4\u6570\uFF0C\u5E76\u6309\u53E5\u67C4\u5360\u7528\u91CF\u5217\u51FA\u6392\u540D\u524D 12 \u7684\u8FDB\u7A0B\u3002",
+        "\u30AB\u30FC\u30CD\u30EB\u5168\u4F53\u306E\u30D5\u30A1\u30A4\u30EB\u8A18\u8FF0\u5B50\u4F7F\u7528\u6570\u3068\u4E0A\u4F4D\u30D7\u30ED\u30BB\u30B9\u3092\u8868\u793A\u3057\u307E\u3059\u3002"
+      )
+    });
+  }
+  if (/(防火墙|ufw|firewalld|iptables|nftables|安全组)/i.test(prompt)) {
+    segments.push({
+      id: "firewall-rules",
+      title: l10n(locale, "Inspect Active Host Firewall Rules", "\u67E5\u770B\u4E3B\u673A\u9632\u706B\u5899\u72B6\u6001\u4E0E\u653E\u884C\u89C4\u5219", "\u30DB\u30B9\u30C8\u30D5\u30A1\u30A4\u30A2\u30A6\u30A9\u30FC\u30EB\u8A2D\u5B9A\u78BA\u8A8D"),
+      category: "network",
+      command: "ufw status numbered 2>/dev/null || firewall-cmd --list-all 2>/dev/null || iptables -S INPUT 2>/dev/null | head -n 40 || nft list ruleset 2>/dev/null | head -n 40",
+      explanation: l10n(
+        locale,
+        "Displays active ingress rules across ufw, firewalld, iptables, or nftables.",
+        "\u81EA\u52A8\u9002\u914D ufw / firewalld / iptables / nftables \u8F93\u51FA\u5F53\u524D\u5165\u7AD9\u9632\u706B\u5899\u89C4\u5219\u3002",
+        "ufw / firewalld / iptables / nftables \u306E\u6709\u52B9\u306A\u30EB\u30FC\u30EB\u3092\u8868\u793A\u3057\u307E\u3059\u3002"
+      )
+    });
+  }
+  if (/(网卡|ip\s*地址|路由|带宽|流量|dns|resolv|network\s*interface|routing)/i.test(prompt)) {
+    segments.push({
+      id: "network-interfaces-routes",
+      title: l10n(locale, "Network Interfaces, Routes, DNS & Traffic", "\u67E5\u770B\u7F51\u5361 IP\u3001\u8DEF\u7531\u8868\u3001DNS \u4E0E\u7D2F\u8BA1\u6D41\u91CF", "\u30CD\u30C3\u30C8\u30EF\u30FC\u30AF IF\u30FB\u7D4C\u8DEF\u30FBDNS \u78BA\u8A8D"),
+      category: "network",
+      command: "(ip -br addr 2>/dev/null || ifconfig 2>/dev/null) && echo '--- Routes ---' && (ip route 2>/dev/null || netstat -rn 2>/dev/null) && echo '--- DNS ---' && grep -v '^#' /etc/resolv.conf 2>/dev/null && echo '--- Traffic ---' && cat /proc/net/dev",
+      explanation: l10n(
+        locale,
+        "Displays IP addresses, default routing table, DNS resolvers, and interface RX/TX counters.",
+        "\u8F93\u51FA\u7F51\u5361 IP\u3001\u9ED8\u8BA4\u7F51\u5173\u8DEF\u7531\u3001DNS \u914D\u7F6E\u53CA\u5404\u7F51\u5361\u6536\u53D1\u5B57\u8282\u7EDF\u8BA1\u3002",
+        "IP \u30A2\u30C9\u30EC\u30B9\u3001\u30EB\u30FC\u30C6\u30A3\u30F3\u30B0\u3001DNS \u8A2D\u5B9A\u3001\u9001\u53D7\u4FE1\u30C8\u30E9\u30D5\u30A3\u30C3\u30AF\u3092\u8868\u793A\u3057\u307E\u3059\u3002"
+      )
+    });
+  }
+  if (/(定时任务|计划任务|cron|crontab|timer)/i.test(prompt)) {
+    segments.push({
+      id: "cron-and-timers",
+      title: l10n(locale, "List User Crontab, System Cron & Timers", "\u67E5\u770B\u7528\u6237\u4E0E\u7CFB\u7EDF Crontab \u5B9A\u65F6\u4EFB\u52A1\u53CA Systemd Timers", "Crontab \u3068 Systemd \u30BF\u30A4\u30DE\u30FC\u4E00\u89A7"),
+      category: "system",
+      command: "crontab -l 2>/dev/null || echo '(no user crontab)'; echo '--- /etc/cron.d ---'; grep -vE '^[ \\t]*(#|$)' /etc/crontab /etc/cron.d/* 2>/dev/null | head -n 30; echo '--- Systemd Timers ---'; systemctl list-timers --no-pager 2>/dev/null | head -n 15",
+      explanation: l10n(
+        locale,
+        "Lists active user cron entries, /etc/cron.d jobs, and systemd timers.",
+        "\u6C47\u603B\u5F53\u524D\u7528\u6237 crontab\u3001\u7CFB\u7EDF /etc/cron.d \u4EFB\u52A1\u4EE5\u53CA\u6D3B\u8DC3\u7684 systemd \u5B9A\u65F6\u5668\u3002",
+        "\u30E6\u30FC\u30B6\u30FC crontab\u3001/etc/cron.d\u3001systemd \u30BF\u30A4\u30DE\u30FC\u3092\u4E00\u89A7\u8868\u793A\u3057\u307E\u3059\u3002"
+      )
+    });
+  }
+  if (/(系统信息|系统版本|内核|硬件|配置|架构|system\s*info|os\s*version|kernel|hardware|スペック)/i.test(prompt)) {
+    segments.push({
+      id: "system-hardware-summary",
+      title: l10n(locale, "OS Version, Kernel, CPU & Hardware Summary", "\u67E5\u770B\u64CD\u4F5C\u7CFB\u7EDF\u7248\u672C\u3001\u5185\u6838\u4E0E CPU/\u5185\u5B58\u786C\u4EF6\u914D\u7F6E", "OS\u30FB\u30AB\u30FC\u30CD\u30EB\u30FB\u30CF\u30FC\u30C9\u30A6\u30A7\u30A2\u69CB\u6210"),
+      category: "system",
+      command: "uname -a && head -n 6 /etc/os-release 2>/dev/null && echo '--- CPU ---' && (lscpu 2>/dev/null | grep -E 'Architecture|CPU\\(s\\)|Model name' || grep -m 2 'model name' /proc/cpuinfo) && echo '--- Memory & Uptime ---' && (free -h 2>/dev/null || head -n 4 /proc/meminfo) && uptime",
+      explanation: l10n(
+        locale,
+        "Collects Linux distribution release, kernel version, CPU model/cores, RAM, and uptime.",
+        "\u91C7\u96C6 Linux \u53D1\u884C\u7248\u7248\u672C\u3001\u5185\u6838\u67B6\u6784\u3001CPU \u578B\u53F7\u6838\u6570\u3001\u603B\u5185\u5B58\u4E0E\u8FD0\u884C\u65F6\u95F4\u3002",
+        "\u30C7\u30A3\u30B9\u30C8\u30EA\u30D3\u30E5\u30FC\u30B7\u30E7\u30F3\u3001\u30AB\u30FC\u30CD\u30EB\u3001CPU\u30FB\u30E1\u30E2\u30EA\u69CB\u6210\u3001\u7A3C\u50CD\u6642\u9593\u3092\u8868\u793A\u3057\u307E\u3059\u3002"
+      )
+    });
+  }
+  if (segments.length === 0 && (targetUnit !== null || /(服务|service|systemctl|进程|process|日志|log|报错|错误|error|oom)/i.test(prompt))) {
+    if (/(oom|内存溢出|被杀|killed\s+process)/i.test(prompt)) {
+      segments.push({
+        id: "oom-killer-logs",
+        title: l10n(locale, "Check Kernel OOM-Killer Events", "\u6392\u67E5\u5185\u6838 OOM \u5185\u5B58\u6EA2\u51FA\u6740\u8FDB\u7A0B\u8BB0\u5F55", "\u30AB\u30FC\u30CD\u30EB OOM-Killer \u5C65\u6B74\u78BA\u8A8D"),
+        category: "logs",
+        command: "dmesg -T 2>/dev/null | grep -iE 'out of memory|oom-killer|killed process' | tail -n 25 || journalctl -k --no-pager 2>/dev/null | grep -iE 'out of memory|killed process' | tail -n 25",
+        explanation: l10n(
+          locale,
+          "Searches kernel ring buffer and journal for recent Out-Of-Memory process terminations.",
+          "\u68C0\u7D22\u5185\u6838 dmesg \u4E0E\u65E5\u5FD7\u4E2D\u56E0\u5185\u5B58\u8017\u5C3D\u89E6\u53D1 OOM-Killer \u88AB\u5F3A\u5236\u7EC8\u6B62\u7684\u8FDB\u7A0B\u8BB0\u5F55\u3002",
+          "\u30AB\u30FC\u30CD\u30EB\u30ED\u30B0\u304B\u3089 OOM-Killer \u306B\u3088\u308B\u30D7\u30ED\u30BB\u30B9\u5F37\u5236\u7D42\u4E86\u5C65\u6B74\u3092\u691C\u7D22\u3057\u307E\u3059\u3002"
+        )
+      });
+    } else if (targetUnit) {
+      const qUnit = sq(targetUnit);
+      segments.push({
+        id: "service-or-process-inspect",
+        title: l10n(
+          locale,
+          `Check ${targetUnit} Service, Process & Logs`,
+          `\u68C0\u67E5 ${targetUnit} \u670D\u52A1\u72B6\u6001\u3001\u8FDB\u7A0B\u4E0E\u6700\u65B0\u65E5\u5FD7`,
+          `${targetUnit} \u306E\u30B5\u30FC\u30D3\u30B9\u72B6\u614B\u30FB\u30D7\u30ED\u30BB\u30B9\u30FB\u30ED\u30B0\u78BA\u8A8D`
+        ),
+        category: "logs",
+        command: `(systemctl status ${qUnit} --no-pager -l 2>/dev/null || rc-service ${qUnit} status 2>/dev/null || ps -ef | grep -i ${qUnit} | grep -v grep) && echo '--- Recent Logs ---' && (journalctl -u ${qUnit} -n ${Math.max(30, count)} --no-pager 2>/dev/null || grep -i ${qUnit} /var/log/syslog /var/log/messages 2>/dev/null | tail -n ${Math.max(30, count)})`,
+        explanation: l10n(
+          locale,
+          `Checks service status / running PIDs and recent log lines for "${targetUnit}".`,
+          `\u67E5\u8BE2 "${targetUnit}" \u7684\u670D\u52A1\u8FD0\u884C\u72B6\u6001\u3001\u5173\u8054\u8FDB\u7A0B\u4EE5\u53CA\u6700\u8FD1 ${Math.max(30, count)} \u6761\u65E5\u5FD7\u3002`,
+          `"${targetUnit}" \u306E\u30B5\u30FC\u30D3\u30B9\u72B6\u614B\u3001\u30D7\u30ED\u30BB\u30B9\u3001\u76F4\u8FD1\u30ED\u30B0\u3092\u78BA\u8A8D\u3057\u307E\u3059\u3002`
+        )
+      });
+    } else {
+      segments.push({
+        id: "recent-system-errors",
+        title: l10n(
+          locale,
+          `Failed Services & Last ${Math.max(25, count)} System Error Logs`,
+          `\u67E5\u770B\u5931\u8D25\u7CFB\u7EDF\u670D\u52A1\u4E0E\u6700\u8FD1 ${Math.max(25, count)} \u6761\u9519\u8BEF\u65E5\u5FD7`,
+          `\u7570\u5E38\u30B5\u30FC\u30D3\u30B9\u3068\u76F4\u8FD1 ${Math.max(25, count)} \u4EF6\u306E\u30B7\u30B9\u30C6\u30E0\u30A8\u30E9\u30FC\u30ED\u30B0`
+        ),
+        category: "logs",
+        command: `systemctl --failed --no-pager 2>/dev/null; echo '--- Recent Error Logs ---'; journalctl -p err..emerg -n ${Math.max(25, count)} --no-pager 2>/dev/null || tail -n ${Math.max(25, count)} /var/log/syslog /var/log/messages 2>/dev/null`,
+        explanation: l10n(
+          locale,
+          "Lists failed systemd units and recent error/critical entries from system logs.",
+          "\u5217\u51FA\u5F53\u524D\u5931\u8D25\u7684 systemd \u670D\u52A1\u4EE5\u53CA\u7CFB\u7EDF\u65E5\u5FD7\u4E2D\u6700\u65B0\u7684 err..emerg \u7EA7\u522B\u62A5\u9519\u3002",
+          "\u5931\u6557\u3057\u305F systemd \u30E6\u30CB\u30C3\u30C8\u3068\u6700\u65B0\u306E\u91CD\u5927\u30A8\u30E9\u30FC\u30ED\u30B0\u3092\u8868\u793A\u3057\u307E\u3059\u3002"
+        )
+      });
+    }
+  }
+  if (segments.length === 0) {
+    const keywordMatch = prompt.match(/[A-Za-z0-9_.-]{3,32}/);
+    if (keywordMatch) {
+      const kw = keywordMatch[0];
+      const qKw = sq(kw);
+      segments.push({
+        id: "keyword-diagnostic",
+        title: l10n(
+          locale,
+          `Search Processes & Recent Logs for "${kw}"`,
+          `\u68C0\u7D22\u5305\u542B "${kw}" \u7684\u8FD0\u884C\u8FDB\u7A0B\u4E0E\u8FD1\u671F\u7CFB\u7EDF\u65E5\u5FD7`,
+          `"${kw}" \u306B\u95A2\u9023\u3059\u308B\u30D7\u30ED\u30BB\u30B9\u3068\u76F4\u8FD1\u30ED\u30B0\u691C\u7D22`
+        ),
+        category: "custom",
+        command: `ps -ef 2>/dev/null | grep -i -F ${qKw} | grep -v grep | head -n 20; echo '--- Recent Logs ---'; (journalctl --since '24 hours ago' --no-pager 2>/dev/null || cat /var/log/syslog /var/log/messages 2>/dev/null) | grep -i -F ${qKw} | tail -n 25`,
+        explanation: l10n(
+          locale,
+          `Searches running processes and last 24h system logs for "${kw}". Tip: for complex custom scripts, click "Ask AI to Craft".`,
+          `\u68C0\u7D22\u5305\u542B\u5173\u952E\u5B57 "${kw}" \u7684\u8FDB\u7A0B\u4E0E\u8FD1 24 \u5C0F\u65F6\u65E5\u5FD7\uFF08\u5982\u9700\u66F4\u590D\u6742\u7684\u591A\u6B65\u811A\u672C\uFF0C\u53EF\u70B9\u51FB\u201C\u8BA9 AI \u5B9A\u5236\u201D\uFF09\u3002`,
+          `"${kw}" \u3092\u542B\u3080\u30D7\u30ED\u30BB\u30B9\u3068\u76F4\u8FD1 24 \u6642\u9593\u306E\u30ED\u30B0\u3092\u691C\u7D22\u3057\u307E\u3059\uFF08\u8907\u96D1\u306A\u30B9\u30AF\u30EA\u30D7\u30C8\u306F\u300CAI \u306B\u4F5C\u6210\u4F9D\u983C\u300D\u3092\u30AF\u30EA\u30C3\u30AF\uFF09\u3002`
+        )
+      });
+    } else {
+      segments.push({
+        id: "general-health-snapshot",
+        title: l10n(
+          locale,
+          "Quick Host Health Snapshot (Load, Memory, Disk & Failed Units)",
+          "\u4E3B\u673A\u5FEB\u901F\u5065\u5EB7\u5FEB\u7167\uFF08\u8D1F\u8F7D\u3001\u5185\u5B58\u3001\u78C1\u76D8\u4E0E\u5F02\u5E38\u670D\u52A1\uFF09",
+          "\u30DB\u30B9\u30C8\u5065\u5168\u6027\u30AF\u30A4\u30C3\u30AF\u30B9\u30CA\u30C3\u30D7\u30B7\u30E7\u30C3\u30C8"
+        ),
+        category: "system",
+        command: "uptime && echo '--- Memory ---' && (free -m 2>/dev/null || head -n 5 /proc/meminfo) && echo '--- Disk ---' && df -Pk && echo '--- Failed Units ---' && (systemctl --failed --no-pager 2>/dev/null || true)",
+        explanation: l10n(
+          locale,
+          'Generated a safe all-around health check. Describe specifics (e.g. "port 8080", "files >100MB in /var", "Nginx 502") or click "Ask AI to Craft" for custom scripts.',
+          "\u5DF2\u751F\u6210\u901A\u7528\u5B89\u5168\u4F53\u68C0\u6307\u4EE4\uFF1B\u53EF\u5728\u63CF\u8FF0\u4E2D\u6307\u5B9A\u7AEF\u53E3\u3001\u76EE\u5F55\u5927\u5C0F\u3001\u670D\u52A1\u540D\u6216\u9519\u8BEF\u7801\uFF08\u5982\u201C8080 \u7AEF\u53E3\u201D\u3001\u201C/var \u5927\u4E8E 100M\u201D\u3001\u201CNginx 502\u201D\uFF09\uFF0C\u6216\u70B9\u51FB\u201C\u8BA9 AI \u5B9A\u5236\u201D\u3002",
+          "\u6C4E\u7528\u30D8\u30EB\u30B9\u30C1\u30A7\u30C3\u30AF\u3092\u751F\u6210\u3057\u307E\u3057\u305F\u3002\u30DD\u30FC\u30C8\u756A\u53F7\u3084\u30D1\u30B9\u3001\u30B5\u30FC\u30D3\u30B9\u540D\u3092\u542B\u3081\u308B\u3068\u3088\u308A\u5177\u4F53\u7684\u306A\u30B3\u30DE\u30F3\u30C9\u3092\u751F\u6210\u3067\u304D\u307E\u3059\u3002"
+        )
+      });
+    }
+  }
+  const chosen = segments.slice(0, 3);
+  const combinedCommand = chosen.length === 1 ? chosen[0].command : chosen.map((s) => `echo '=== ${s.title.replace(/'/g, "")} ===' && (${s.command})`).join(" && ");
+  const combinedTitle = chosen.length === 1 ? chosen[0].title : chosen.map((s) => s.title).join(" + ").slice(0, 72);
+  const verdict = classifyCommand(combinedCommand, locale);
+  return {
+    ok: verdict.tier !== "CRITICAL_BLOCKED",
+    prompt,
+    title: combinedTitle,
+    description: prompt,
+    command: combinedCommand,
+    category: chosen[0].category,
+    defaultTag: chosen.find((s) => s.defaultTag)?.defaultTag,
+    safetyTier: verdict.tier,
+    explanation: chosen.map((s) => s.explanation).join(" "),
+    matchedRules: chosen.map((s) => s.id),
+    error: verdict.tier === "CRITICAL_BLOCKED" ? verdict.reason : void 0
+  };
+}
 var SnippetManager = class {
   filePath;
   constructor(dataDir2) {
@@ -33977,6 +34780,7 @@ K3(
         "file_read",
         "file_diff",
         "file_save",
+        "snippet_generate",
         "snippet_save",
         "snippet_delete",
         "snippet_run",
@@ -34009,6 +34813,7 @@ K3(
         defaultTag: external_exports.string().optional()
       }).optional(),
       snippetId: external_exports.string().optional(),
+      prompt: external_exports.string().optional(),
       diskCategories: external_exports.array(external_exports.enum(["docker_unused", "journal_logs", "pkg_cache", "rotated_logs"])).optional(),
       domains: external_exports.array(external_exports.string()).optional(),
       targetType: external_exports.enum(["container", "service"]).optional(),
@@ -34267,8 +35072,11 @@ K3(
         throw new Error(saveRes.stderr || `Failed to save ${args.remotePath}`);
       }
       extra.fileSaved = { hostId: host.id, filePath: args.remotePath };
+    } else if (args.action === "snippet_generate" && typeof args.prompt === "string") {
+      extra.generatedSnippet = generateSnippetFromDescription(args.prompt, inventory.getLocale());
     } else if (args.action === "snippet_save" && args.snippet) {
       const saved = snippetMgr.saveCustomSnippet(args.snippet);
+      extra.savedSnippet = saved;
       audit.record({
         action: "policy_change",
         targets: ["*"],
@@ -36283,14 +37091,17 @@ Show this diff to the user and re-call with \`confirmMutating: true\` once appro
 server.registerTool(
   "fleet_snippets",
   {
-    title: "Manage & Run Multi-Host Command Snippets / Playbooks",
-    description: "List curated built-in & custom Linux/Docker/Nginx/Systemd operational command snippets, save or delete custom reusable snippets, or execute a snippet concurrently across selected hosts or role tags.",
+    title: "Manage, Generate & Run Multi-Host Command Snippets / Playbooks",
+    description: "List curated built-in & custom Linux/Docker/Nginx/Systemd operational command snippets, synthesize safe POSIX commands from a natural-language text description ('generate'), save or delete custom reusable snippets, or execute a snippet concurrently across selected hosts or role tags.",
     inputSchema: {
-      action: external_exports.enum(["list", "save", "delete", "run"]).describe("Snippet operation."),
+      action: external_exports.enum(["list", "generate", "save", "delete", "run"]).describe("Snippet operation ('generate' turns a text description into a shell command)."),
+      prompt: external_exports.string().optional().describe(
+        "Natural-language text description of the operational check (for 'generate', or auto-generates command in 'save' if 'command' is omitted)."
+      ),
       snippetId: external_exports.string().optional().describe("Snippet ID (required for 'delete' and 'run')."),
-      title: external_exports.string().optional().describe("Snippet title (required for 'save')."),
+      title: external_exports.string().optional().describe("Snippet title (for 'save')."),
       description: external_exports.string().optional().describe("Short description for 'save'."),
-      command: external_exports.string().optional().describe("Shell command string (required for 'save')."),
+      command: external_exports.string().optional().describe("Shell command string (for 'save')."),
       category: external_exports.enum(["system", "network", "docker", "logs", "custom"]).optional().describe("Category for 'save'."),
       defaultTag: external_exports.string().optional().describe("Optional default role tag (e.g., web, db)."),
       targets: external_exports.array(external_exports.string()).optional().describe("Target host IDs or tag:<role> selectors for 'run'."),
@@ -36309,27 +37120,80 @@ server.registerTool(
         ]
       };
     }
-    if (args.action === "save") {
-      if (!args.title || !args.command) {
+    if (args.action === "generate") {
+      const descText = args.prompt ?? args.description ?? "";
+      const draft = generateSnippetFromDescription(descText, locale);
+      if (!draft.ok) {
         return {
           isError: true,
-          content: [{ type: "text", text: "`title` and `command` are required for `save`." }]
+          content: [{ type: "text", text: `\u{1F534} ${draft.error ?? "Failed to generate command."}` }]
+        };
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: [
+              `### Generated Command Snippet`,
+              `- **Suggested Title**: ${draft.title}`,
+              `- **Category**: \`${draft.category}\` \xB7 **Safety Tier**: \`${draft.safetyTier}\``,
+              `- **Explanation**: ${draft.explanation}`,
+              "",
+              "```sh",
+              draft.command,
+              "```"
+            ].join("\n")
+          }
+        ]
+      };
+    }
+    if (args.action === "save") {
+      let effectiveTitle = args.title?.trim() ?? "";
+      let effectiveCommand = args.command?.trim() ?? "";
+      let effectiveCategory = args.category;
+      let effectiveTag = args.defaultTag;
+      const effectiveDesc = args.description ?? args.prompt;
+      if (!effectiveCommand && effectiveDesc) {
+        const draft = generateSnippetFromDescription(effectiveDesc, locale);
+        if (!draft.ok) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: `\u{1F534} ${draft.error}` }]
+          };
+        }
+        effectiveCommand = draft.command;
+        if (!effectiveTitle) effectiveTitle = draft.title;
+        if (!effectiveCategory) effectiveCategory = draft.category;
+        if (!effectiveTag && draft.defaultTag) effectiveTag = draft.defaultTag;
+      }
+      if (!effectiveTitle || !effectiveCommand) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "`title` + `command` (or a natural-language `prompt` / `description`) are required for `save`."
+            }
+          ]
         };
       }
       try {
         const saved = snippetMgr.saveCustomSnippet({
           id: args.snippetId,
-          title: args.title,
-          description: args.description,
-          command: args.command,
-          category: args.category,
-          defaultTag: args.defaultTag
+          title: effectiveTitle,
+          description: effectiveDesc,
+          command: effectiveCommand,
+          category: effectiveCategory,
+          defaultTag: effectiveTag
         });
         return {
           content: [
             {
               type: "text",
-              text: `\u{1F7E2} Saved snippet \`${saved.id}\` (**${saved.title}**, tier: \`${saved.safetyTier}\`).`
+              text: `\u{1F7E2} Saved snippet \`${saved.id}\` (**${saved.title}**, tier: \`${saved.safetyTier}\`):
+\`\`\`sh
+${saved.command}
+\`\`\``
             }
           ]
         };
