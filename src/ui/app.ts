@@ -1950,21 +1950,69 @@ function wireEvents() {
   });
 
   // G1 Visual File Explorer & Diff Editor events
+  const openRemoteFileInEditor = async (hostId: string, filePath: string) => {
+    const errBox = el("files-error");
+    errBox.hidden = true;
+    const res = await callAction({ action: "file_read", hostId, remotePath: filePath }, true);
+    const readData = (res?.structuredContent as Partial<DashboardPayload> | undefined)?.fileRead;
+    if (!readData?.ok) {
+      errBox.textContent = readData?.error ?? "Unable to open file in text editor.";
+      errBox.hidden = false;
+      return false;
+    }
+
+    state.editingFile = { hostId, filePath: readData.filePath };
+    el("files-editor-title").textContent = `📄 ${hostId}:${readData.filePath} (${readData.sizeBytes ?? 0} B)`;
+    el<HTMLTextAreaElement>("files-editor-textarea").value = readData.content ?? "";
+    el("files-diff-preview").hidden = true;
+    el("files-editor-card").hidden = false;
+    return true;
+  };
+
   const browseDir = async (dirPath?: string) => {
     const errBox = el("files-error");
     errBox.hidden = true;
     const hostId = el<HTMLSelectElement>("files-host-select").value;
     const targetPath = (dirPath ?? el<HTMLInputElement>("files-path-input").value.trim()) || "/etc";
     if (!hostId) return;
+    const browseBtn = el<HTMLButtonElement>("files-browse-btn");
+    browseBtn.disabled = true;
     try {
-      await callAction({ action: "file_list", hostId, remotePath: targetPath }, true);
+      const res = await callAction({ action: "file_list", hostId, remotePath: targetPath }, true);
+      const listing = (res?.structuredContent as Partial<DashboardPayload> | undefined)?.fileListing;
+      // If user typed a direct file path (e.g. /etc/nginx/nginx.conf) and pressed Enter, open it directly!
+      if (listing && !listing.ok && listing.error?.includes("Not a directory:")) {
+        const parts = targetPath.split("/").filter(Boolean);
+        parts.pop();
+        const parentDir = "/" + parts.join("/");
+        await openRemoteFileInEditor(hostId, targetPath);
+        await callAction({ action: "file_list", hostId, remotePath: parentDir }, true);
+      }
     } catch (err) {
       errBox.textContent = err instanceof Error ? err.message : String(err);
       errBox.hidden = false;
+    } finally {
+      browseBtn.disabled = false;
     }
   };
 
   el("files-browse-btn").addEventListener("click", () => void browseDir());
+
+  // IME-safe Enter-to-browse on Remote Directory Path input per Modern Web Guidance
+  el<HTMLInputElement>("files-path-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (e.isComposing || e.keyCode === 229) return;
+      void browseDir();
+    }
+  });
+
+  el<HTMLSelectElement>("files-host-select").addEventListener("change", () => {
+    if (state.fileListing) {
+      void browseDir();
+    }
+  });
+
   el("files-up-btn").addEventListener("click", () => {
     const cur = el<HTMLInputElement>("files-path-input").value.trim() || "/";
     const parts = cur.split("/").filter(Boolean);
@@ -1980,8 +2028,6 @@ function wireEvents() {
     const entryPath = row.dataset.path;
     const entryType = row.dataset.type;
     const hostId = el<HTMLSelectElement>("files-host-select").value;
-    const errBox = el("files-error");
-    errBox.hidden = true;
 
     if (entryType === "dir") {
       el<HTMLInputElement>("files-path-input").value = entryPath;
@@ -1989,19 +2035,7 @@ function wireEvents() {
       return;
     }
 
-    const res = await callAction({ action: "file_read", hostId, remotePath: entryPath }, true);
-    const readData = (res?.structuredContent as Partial<DashboardPayload> | undefined)?.fileRead;
-    if (!readData?.ok) {
-      errBox.textContent = readData?.error ?? "Unable to open file in text editor.";
-      errBox.hidden = false;
-      return;
-    }
-
-    state.editingFile = { hostId, filePath: readData.filePath };
-    el("files-editor-title").textContent = `📄 ${hostId}:${readData.filePath} (${readData.sizeBytes ?? 0} B)`;
-    el<HTMLTextAreaElement>("files-editor-textarea").value = readData.content ?? "";
-    el("files-diff-preview").hidden = true;
-    el("files-editor-card").hidden = false;
+    await openRemoteFileInEditor(hostId, entryPath);
   });
 
   el("files-close-editor-btn").addEventListener("click", () => {
@@ -2297,13 +2331,22 @@ function wireEvents() {
   });
 
   // G4 SSL Radar events
-  el("ssl-add-btn").addEventListener("click", async () => {
+  const addSslDomainFromInput = async () => {
     const input = el<HTMLInputElement>("ssl-domain-input");
     const raw = input.value.trim();
     if (!raw) return;
     const hostId = el<HTMLSelectElement>("ssl-host-select").value || undefined;
     input.value = "";
     await callAction({ action: "ssl_add", domains: [raw], hostId });
+  };
+
+  el("ssl-add-btn").addEventListener("click", () => void addSslDomainFromInput());
+  el<HTMLInputElement>("ssl-domain-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (e.isComposing || e.keyCode === 229) return;
+      void addSslDomainFromInput();
+    }
   });
 
   el("ssl-discover-btn").addEventListener("click", async () => {
