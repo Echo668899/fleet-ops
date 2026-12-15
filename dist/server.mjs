@@ -18857,12 +18857,12 @@ var require_dist = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f2;
     };
-    function addFormats(ajv, list, fs9, exportName) {
+    function addFormats(ajv, list, fs10, exportName) {
       var _a;
       var _b;
       (_a = (_b = ajv.opts.code).formats) !== null && _a !== void 0 ? _a : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f2 of list)
-        ajv.addFormat(f2, fs9[f2]);
+        ajv.addFormat(f2, fs10[f2]);
     }
     module.exports = exports = formatsPlugin;
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -18871,8 +18871,8 @@ var require_dist = __commonJS({
 });
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/index.ts
-import fs8 from "node:fs";
-import os4 from "node:os";
+import fs9 from "node:fs";
+import os5 from "node:os";
 import path9 from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31012,6 +31012,8 @@ ${res.stderr}` : "")).trim().slice(0, 2e3)
 }
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/files.ts
+import fs3 from "node:fs";
+import os2 from "node:os";
 import path3 from "node:path";
 function normalizeRemotePosixPath(inputPath) {
   const trimmed = inputPath.trim() || "/";
@@ -31180,6 +31182,236 @@ async function previewRemoteFileEditDiff(host, rawFilePath, newContent, redactOu
 async function saveRemoteEditedFile(host, rawFilePath, newContent) {
   const filePath = normalizeRemotePosixPath(rawFilePath);
   return writeRemoteFile(host, filePath, newContent, true);
+}
+var MAX_BROWSER_DOWNLOAD_BYTES = 5 * 1024 * 1024;
+var INLINE_SSH_BASE64_THRESHOLD = 90 * 1024;
+function guessMimeType(fileName) {
+  const ext = path3.posix.extname(fileName).toLowerCase();
+  const map2 = {
+    ".txt": "text/plain;charset=utf-8",
+    ".log": "text/plain;charset=utf-8",
+    ".conf": "text/plain;charset=utf-8",
+    ".cfg": "text/plain;charset=utf-8",
+    ".ini": "text/plain;charset=utf-8",
+    ".env": "text/plain;charset=utf-8",
+    ".sh": "text/plain;charset=utf-8",
+    ".md": "text/markdown;charset=utf-8",
+    ".json": "application/json;charset=utf-8",
+    ".yaml": "application/yaml;charset=utf-8",
+    ".yml": "application/yaml;charset=utf-8",
+    ".xml": "application/xml;charset=utf-8",
+    ".html": "text/html;charset=utf-8",
+    ".css": "text/css;charset=utf-8",
+    ".js": "text/javascript;charset=utf-8",
+    ".ts": "text/plain;charset=utf-8",
+    ".csv": "text/csv;charset=utf-8",
+    ".sql": "text/plain;charset=utf-8",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".svg": "image/svg+xml",
+    ".pdf": "application/pdf",
+    ".zip": "application/zip",
+    ".gz": "application/gzip",
+    ".tgz": "application/gzip",
+    ".tar": "application/x-tar"
+  };
+  return map2[ext] ?? "application/octet-stream";
+}
+function resolveUniqueLocalDownloadPath(fileName, customLocalPath) {
+  if (customLocalPath && customLocalPath.trim()) {
+    const raw = customLocalPath.trim();
+    const expanded = raw.startsWith("~/") ? path3.join(os2.homedir(), raw.slice(2)) : raw;
+    if (fs3.existsSync(expanded) && fs3.statSync(expanded).isDirectory()) {
+      return path3.join(expanded, fileName);
+    }
+    return expanded;
+  }
+  const downloadsDir = path3.join(os2.homedir(), "Downloads");
+  fs3.mkdirSync(downloadsDir, { recursive: true });
+  const parsed = path3.parse(fileName);
+  let candidate = path3.join(downloadsDir, fileName);
+  let counter = 1;
+  while (fs3.existsSync(candidate) && counter < 1e3) {
+    candidate = path3.join(downloadsDir, `${parsed.name} (${counter})${parsed.ext}`);
+    counter += 1;
+  }
+  return candidate;
+}
+async function downloadRemoteFileBytes(host, rawFilePath, maxBytes = MAX_BROWSER_DOWNLOAD_BYTES) {
+  const filePath = normalizeRemotePosixPath(rawFilePath);
+  const fileName = path3.posix.basename(filePath) || "download";
+  const qPath = shellQuote(filePath);
+  const statScript = [
+    `LC_ALL=C`,
+    `if [ ! -e ${qPath} ]; then echo "ERR_NOT_FOUND"; exit 0; fi`,
+    `if [ -d ${qPath} ]; then echo "ERR_IS_DIR"; exit 0; fi`,
+    `if [ ! -r ${qPath} ]; then echo "ERR_NOT_READABLE"; exit 0; fi`,
+    `SIZE=$(wc -c < ${qPath} 2>/dev/null | tr -d ' ')`,
+    `echo "OK|\${SIZE:-0}"`
+  ].join("\n");
+  const statRes = await execOnHost(host, statScript, { timeoutMs: 1e4 });
+  if (!statRes.ok) {
+    return {
+      hostId: host.id,
+      filePath,
+      fileName,
+      ok: false,
+      error: (statRes.stderr || `SSH exited with ${statRes.exitCode}`).trim()
+    };
+  }
+  const header = statRes.stdout.trim().split(/\r?\n/)[0] ?? "";
+  if (header === "ERR_NOT_FOUND") {
+    return { hostId: host.id, filePath, fileName, ok: false, error: `File not found: ${filePath}` };
+  }
+  if (header === "ERR_IS_DIR") {
+    return {
+      hostId: host.id,
+      filePath,
+      fileName,
+      ok: false,
+      error: `Path is a directory (cannot download directory directly): ${filePath}`
+    };
+  }
+  if (header === "ERR_NOT_READABLE") {
+    return {
+      hostId: host.id,
+      filePath,
+      fileName,
+      ok: false,
+      error: `Permission denied reading file: ${filePath}`
+    };
+  }
+  const sizeBytes = Number.parseInt(header.split("|")[1] ?? "0", 10) || 0;
+  if (sizeBytes > maxBytes) {
+    return {
+      hostId: host.id,
+      filePath,
+      fileName,
+      ok: false,
+      sizeBytes,
+      tooLargeForBrowser: true,
+      error: `File is ${(sizeBytes / (1024 * 1024)).toFixed(1)} MB (exceeds ${(maxBytes / (1024 * 1024)).toFixed(0)} MB inline browser limit). Use "Save to ~/Downloads" for direct SCP download.`
+    };
+  }
+  const mimeType = guessMimeType(fileName);
+  if (sizeBytes === 0) {
+    return {
+      hostId: host.id,
+      filePath,
+      fileName,
+      ok: true,
+      sizeBytes: 0,
+      mimeType,
+      base64: ""
+    };
+  }
+  if (sizeBytes <= INLINE_SSH_BASE64_THRESHOLD) {
+    const b64Cmd = `(base64 ${qPath} 2>/dev/null || openssl base64 -A -in ${qPath} 2>/dev/null) | tr -d '\\r\\n'`;
+    const b64Res = await execOnHost(host, b64Cmd, { timeoutMs: 15e3 });
+    if (!b64Res.ok) {
+      return {
+        hostId: host.id,
+        filePath,
+        fileName,
+        ok: false,
+        sizeBytes,
+        error: (b64Res.stderr || `Failed to read file bytes (exit ${b64Res.exitCode})`).trim()
+      };
+    }
+    return {
+      hostId: host.id,
+      filePath,
+      fileName,
+      ok: true,
+      sizeBytes,
+      mimeType,
+      base64: b64Res.stdout.trim()
+    };
+  }
+  const tmpFile = path3.join(
+    os2.tmpdir(),
+    `fleetops-dl-${process.pid}-${Date.now().toString(36)}`
+  );
+  try {
+    const scpRes = await transferFileScp(host, "download", tmpFile, filePath, 45e3);
+    if (!scpRes.ok || !fs3.existsSync(tmpFile)) {
+      return {
+        hostId: host.id,
+        filePath,
+        fileName,
+        ok: false,
+        sizeBytes,
+        error: (scpRes.stderr || "SCP download failed").trim()
+      };
+    }
+    const buf = fs3.readFileSync(tmpFile);
+    return {
+      hostId: host.id,
+      filePath,
+      fileName,
+      ok: true,
+      sizeBytes: buf.length,
+      mimeType,
+      base64: buf.toString("base64")
+    };
+  } finally {
+    try {
+      fs3.rmSync(tmpFile, { force: true });
+    } catch {
+    }
+  }
+}
+async function downloadRemoteFileToLocal(host, rawFilePath, customLocalPath) {
+  const filePath = normalizeRemotePosixPath(rawFilePath);
+  const fileName = path3.posix.basename(filePath) || "download";
+  const destPath = resolveUniqueLocalDownloadPath(fileName, customLocalPath);
+  if (process.env.FLEET_OPS_SSH_BIN && !process.env.FLEET_OPS_SCP_BIN) {
+    const bytesRes = await downloadRemoteFileBytes(host, filePath, MAX_BROWSER_DOWNLOAD_BYTES);
+    if (!bytesRes.ok) {
+      return {
+        hostId: host.id,
+        remotePath: filePath,
+        localPath: destPath,
+        fileName,
+        ok: false,
+        error: bytesRes.error
+      };
+    }
+    fs3.mkdirSync(path3.dirname(destPath), { recursive: true });
+    const buf = Buffer.from(bytesRes.base64 ?? "", "base64");
+    fs3.writeFileSync(destPath, buf);
+    return {
+      hostId: host.id,
+      remotePath: filePath,
+      localPath: destPath,
+      fileName,
+      ok: true,
+      sizeBytes: buf.length
+    };
+  }
+  const scpRes = await transferFileScp(host, "download", destPath, filePath, 12e4);
+  if (!scpRes.ok) {
+    return {
+      hostId: host.id,
+      remotePath: filePath,
+      localPath: destPath,
+      fileName,
+      ok: false,
+      error: (scpRes.stderr || `SCP exited with code ${scpRes.exitCode}`).trim()
+    };
+  }
+  const sizeBytes = fs3.existsSync(destPath) ? fs3.statSync(destPath).size : void 0;
+  return {
+    hostId: host.id,
+    remotePath: filePath,
+    localPath: destPath,
+    fileName,
+    ok: true,
+    sizeBytes
+  };
 }
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/firewall-report.ts
@@ -31596,7 +31828,7 @@ function generateExportableFleetReport(input) {
 }
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/history.ts
-import fs3 from "node:fs";
+import fs4 from "node:fs";
 import path4 from "node:path";
 var DEFAULT_THRESHOLDS = {
   cpuWarn: 75,
@@ -31611,17 +31843,17 @@ var MetricsHistoryManager = class {
   filePath;
   cache = null;
   constructor(dataDir2) {
-    fs3.mkdirSync(dataDir2, { recursive: true });
+    fs4.mkdirSync(dataDir2, { recursive: true });
     this.filePath = path4.join(dataDir2, "metrics-history.json");
   }
   load() {
     if (this.cache) return this.cache;
-    if (!fs3.existsSync(this.filePath)) {
+    if (!fs4.existsSync(this.filePath)) {
       this.cache = { version: 1, maxPointsPerHost: MAX_POINTS, series: {} };
       return this.cache;
     }
     try {
-      const raw = JSON.parse(fs3.readFileSync(this.filePath, "utf8"));
+      const raw = JSON.parse(fs4.readFileSync(this.filePath, "utf8"));
       this.cache = {
         version: 1,
         maxPointsPerHost: MAX_POINTS,
@@ -31637,8 +31869,8 @@ var MetricsHistoryManager = class {
     if (!this.cache) return;
     try {
       const tmp = `${this.filePath}.tmp.${process.pid}`;
-      fs3.writeFileSync(tmp, JSON.stringify(this.cache) + "\n", { mode: 384 });
-      fs3.renameSync(tmp, this.filePath);
+      fs4.writeFileSync(tmp, JSON.stringify(this.cache) + "\n", { mode: 384 });
+      fs4.renameSync(tmp, this.filePath);
     } catch {
     }
   }
@@ -31965,15 +32197,15 @@ ${res.stderr}` : "")).trim();
 }
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/inventory.ts
-import fs4 from "node:fs";
-import os2 from "node:os";
+import fs5 from "node:fs";
+import os3 from "node:os";
 import path5 from "node:path";
 function expandHome(filepath) {
-  if (filepath === "~") return os2.homedir();
-  if (filepath.startsWith("~/")) return path5.join(os2.homedir(), filepath.slice(2));
+  if (filepath === "~") return os3.homedir();
+  if (filepath.startsWith("~/")) return path5.join(os3.homedir(), filepath.slice(2));
   return filepath;
 }
-function parseSshConfigContent(content, sourceFile = "~/.ssh/config", baseDir = path5.join(os2.homedir(), ".ssh")) {
+function parseSshConfigContent(content, sourceFile = "~/.ssh/config", baseDir = path5.join(os3.homedir(), ".ssh")) {
   const hostsMap = /* @__PURE__ */ new Map();
   const includes = [];
   let currentAliases = [];
@@ -32034,28 +32266,28 @@ function parseSshConfigContent(content, sourceFile = "~/.ssh/config", baseDir = 
 function expandSimpleGlob(pattern) {
   const dir = path5.dirname(pattern);
   const base = path5.basename(pattern);
-  if (!fs4.existsSync(dir)) return [];
+  if (!fs5.existsSync(dir)) return [];
   if (!base.includes("*") && !base.includes("?")) {
-    return fs4.existsSync(pattern) ? [pattern] : [];
+    return fs5.existsSync(pattern) ? [pattern] : [];
   }
   const regexStr = "^" + base.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$";
   const regex = new RegExp(regexStr);
   try {
-    return fs4.readdirSync(dir).filter((name) => !name.startsWith(".") && regex.test(name)).sort().map((name) => path5.join(dir, name));
+    return fs5.readdirSync(dir).filter((name) => !name.startsWith(".") && regex.test(name)).sort().map((name) => path5.join(dir, name));
   } catch {
     return [];
   }
 }
 function discoverSshConfigHosts(sshConfigPath2) {
-  const mainPath = sshConfigPath2 ?? path5.join(os2.homedir(), ".ssh", "config");
-  if (!fs4.existsSync(mainPath)) return [];
+  const mainPath = sshConfigPath2 ?? path5.join(os3.homedir(), ".ssh", "config");
+  if (!fs5.existsSync(mainPath)) return [];
   const visited = /* @__PURE__ */ new Set();
   const orderedResults = /* @__PURE__ */ new Map();
   const loadFile = (filePath, depth) => {
     if (depth > 2) return;
     let real;
     try {
-      real = fs4.realpathSync(filePath);
+      real = fs5.realpathSync(filePath);
     } catch {
       return;
     }
@@ -32063,9 +32295,9 @@ function discoverSshConfigHosts(sshConfigPath2) {
     visited.add(real);
     let content;
     try {
-      const stat = fs4.statSync(real);
+      const stat = fs5.statSync(real);
       if (!stat.isFile()) return;
-      content = fs4.readFileSync(real, "utf8");
+      content = fs5.readFileSync(real, "utf8");
     } catch {
       return;
     }
@@ -32099,12 +32331,12 @@ var InventoryManager = class {
   storePath;
   sshConfigPath;
   constructor(dataDir2, sshConfigPath2) {
-    fs4.mkdirSync(dataDir2, { recursive: true });
+    fs5.mkdirSync(dataDir2, { recursive: true });
     this.storePath = path5.join(dataDir2, "inventory.json");
     this.sshConfigPath = sshConfigPath2;
   }
   readStore() {
-    if (!fs4.existsSync(this.storePath)) {
+    if (!fs5.existsSync(this.storePath)) {
       return {
         version: 1,
         globalReadOnly: false,
@@ -32115,7 +32347,7 @@ var InventoryManager = class {
       };
     }
     try {
-      const raw = JSON.parse(fs4.readFileSync(this.storePath, "utf8"));
+      const raw = JSON.parse(fs5.readFileSync(this.storePath, "utf8"));
       return {
         version: 1,
         globalReadOnly: Boolean(raw.globalReadOnly),
@@ -32137,8 +32369,8 @@ var InventoryManager = class {
   }
   writeStore(store) {
     const tmp = `${this.storePath}.tmp.${process.pid}`;
-    fs4.writeFileSync(tmp, JSON.stringify(store, null, 2) + "\n", { mode: 384 });
-    fs4.renameSync(tmp, this.storePath);
+    fs5.writeFileSync(tmp, JSON.stringify(store, null, 2) + "\n", { mode: 384 });
+    fs5.renameSync(tmp, this.storePath);
   }
   getGlobalReadOnly() {
     return this.readStore().globalReadOnly;
@@ -32466,20 +32698,20 @@ async function killRemoteBackgroundJob(host, rawJobId) {
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/onboarding.ts
 import { spawn as spawn2 } from "node:child_process";
-import fs5 from "node:fs";
-import os3 from "node:os";
+import fs6 from "node:fs";
+import os4 from "node:os";
 import path6 from "node:path";
 function getSshDir() {
-  return process.env.FLEET_OPS_LOCAL_SSH_DIR || path6.join(os3.homedir(), ".ssh");
+  return process.env.FLEET_OPS_LOCAL_SSH_DIR || path6.join(os4.homedir(), ".ssh");
 }
 async function inspectLocalSshSetup(sampleTarget) {
   const sshDir = getSshDir();
-  const sshDirExists = fs5.existsSync(sshDir);
+  const sshDirExists = fs6.existsSync(sshDir);
   let sshDirModeOctal;
   let sshDirPermissionsSafe = true;
   if (sshDirExists) {
     try {
-      const st = fs5.statSync(sshDir);
+      const st = fs6.statSync(sshDir);
       const mode = st.mode & 511;
       sshDirModeOctal = `0${mode.toString(8)}`;
       sshDirPermissionsSafe = (mode & 18) === 0;
@@ -32490,14 +32722,14 @@ async function inspectLocalSshSetup(sampleTarget) {
   const publicKeys = [];
   if (sshDirExists) {
     try {
-      const files = fs5.readdirSync(sshDir).filter((f2) => f2.endsWith(".pub")).sort();
+      const files = fs6.readdirSync(sshDir).filter((f2) => f2.endsWith(".pub")).sort();
       for (const pubFile of files) {
         const pubPath = path6.join(sshDir, pubFile);
         const privName = pubFile.slice(0, -4);
         const privPath = path6.join(sshDir, privName);
         let pubText = "";
         try {
-          pubText = fs5.readFileSync(pubPath, "utf8").trim();
+          pubText = fs6.readFileSync(pubPath, "utf8").trim();
         } catch {
           continue;
         }
@@ -32505,12 +32737,12 @@ async function inspectLocalSshSetup(sampleTarget) {
           continue;
         }
         const keyType = pubText.split(/\s+/)[0] ?? "unknown";
-        const privateKeyExists = fs5.existsSync(privPath);
+        const privateKeyExists = fs6.existsSync(privPath);
         let privateKeyModeOctal;
         let privateKeyPermissionsSafe = true;
         if (privateKeyExists) {
           try {
-            const st = fs5.statSync(privPath);
+            const st = fs6.statSync(privPath);
             const mode = st.mode & 511;
             privateKeyModeOctal = `0${mode.toString(8)}`;
             privateKeyPermissionsSafe = (mode & 63) === 0;
@@ -32600,16 +32832,16 @@ async function inspectLocalSshSetup(sampleTarget) {
 }
 async function generateFleetOpsSshKey(comment) {
   const sshDir = getSshDir();
-  fs5.mkdirSync(sshDir, { recursive: true, mode: 448 });
+  fs6.mkdirSync(sshDir, { recursive: true, mode: 448 });
   try {
-    fs5.chmodSync(sshDir, 448);
+    fs6.chmodSync(sshDir, 448);
   } catch {
   }
   const keyName = "id_ed25519_fleetops";
   const privPath = path6.join(sshDir, keyName);
   const pubPath = `${privPath}.pub`;
-  if (fs5.existsSync(privPath) && fs5.existsSync(pubPath)) {
-    const pubText2 = fs5.readFileSync(pubPath, "utf8").trim();
+  if (fs6.existsSync(privPath) && fs6.existsSync(pubPath)) {
+    const pubText2 = fs6.readFileSync(pubPath, "utf8").trim();
     return {
       ok: true,
       created: false,
@@ -32619,7 +32851,7 @@ async function generateFleetOpsSshKey(comment) {
       publicKeyText: pubText2
     };
   }
-  const safeComment = (comment?.trim() || `fleet-ops@${os3.hostname()}`).replace(/[\r\n"']/g, "").slice(0, 64);
+  const safeComment = (comment?.trim() || `fleet-ops@${os4.hostname()}`).replace(/[\r\n"']/g, "").slice(0, 64);
   const keygenRes = await new Promise((resolve) => {
     const child = spawn2(
       "ssh-keygen",
@@ -32643,7 +32875,7 @@ async function generateFleetOpsSshKey(comment) {
       resolve({ ok: code === 0, stderr });
     });
   });
-  if (!keygenRes.ok || !fs5.existsSync(pubPath)) {
+  if (!keygenRes.ok || !fs6.existsSync(pubPath)) {
     return {
       ok: false,
       created: false,
@@ -32653,7 +32885,7 @@ async function generateFleetOpsSshKey(comment) {
       error: keygenRes.stderr.trim() || "Failed to generate Ed25519 SSH key."
     };
   }
-  const pubText = fs5.readFileSync(pubPath, "utf8").trim();
+  const pubText = fs6.readFileSync(pubPath, "utf8").trim();
   return {
     ok: true,
     created: true,
@@ -33056,7 +33288,7 @@ async function runSecurityAuditOnHost(host) {
 }
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/snippets.ts
-import fs6 from "node:fs";
+import fs7 from "node:fs";
 import path7 from "node:path";
 var BUILTIN_SNIPPETS = [
   {
@@ -33931,13 +34163,13 @@ function generateSnippetFromDescription(rawPrompt, locale = "en") {
 var SnippetManager = class {
   filePath;
   constructor(dataDir2) {
-    fs6.mkdirSync(dataDir2, { recursive: true });
+    fs7.mkdirSync(dataDir2, { recursive: true });
     this.filePath = path7.join(dataDir2, "snippets.json");
   }
   readCustom() {
-    if (!fs6.existsSync(this.filePath)) return {};
+    if (!fs7.existsSync(this.filePath)) return {};
     try {
-      const parsed = JSON.parse(fs6.readFileSync(this.filePath, "utf8"));
+      const parsed = JSON.parse(fs7.readFileSync(this.filePath, "utf8"));
       return parsed && typeof parsed === "object" ? parsed : {};
     } catch {
       return {};
@@ -33945,8 +34177,8 @@ var SnippetManager = class {
   }
   writeCustom(data) {
     const tmp = `${this.filePath}.tmp.${process.pid}`;
-    fs6.writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n", { mode: 384 });
-    fs6.renameSync(tmp, this.filePath);
+    fs7.writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n", { mode: 384 });
+    fs7.renameSync(tmp, this.filePath);
   }
   listSnippets() {
     const builtIns = BUILTIN_SNIPPETS.map((s) => ({
@@ -34011,7 +34243,7 @@ var SnippetManager = class {
 };
 
 // Users/king/.gemini/antigravity/scratch/fleet-ops/src/server/ssl-radar.ts
-import fs7 from "node:fs";
+import fs8 from "node:fs";
 import https from "node:https";
 import path8 from "node:path";
 import tls from "node:tls";
@@ -34038,13 +34270,13 @@ function normalizeDomainInput(raw) {
 var SslRadarManager = class {
   filePath;
   constructor(dataDir2) {
-    fs7.mkdirSync(dataDir2, { recursive: true });
+    fs8.mkdirSync(dataDir2, { recursive: true });
     this.filePath = path8.join(dataDir2, "ssl-endpoints.json");
   }
   readStore() {
-    if (!fs7.existsSync(this.filePath)) return {};
+    if (!fs8.existsSync(this.filePath)) return {};
     try {
-      const parsed = JSON.parse(fs7.readFileSync(this.filePath, "utf8"));
+      const parsed = JSON.parse(fs8.readFileSync(this.filePath, "utf8"));
       return parsed && typeof parsed === "object" ? parsed : {};
     } catch {
       return {};
@@ -34052,8 +34284,8 @@ var SslRadarManager = class {
   }
   writeStore(store) {
     const tmp = `${this.filePath}.tmp.${process.pid}`;
-    fs7.writeFileSync(tmp, JSON.stringify(store, null, 2) + "\n", { mode: 384 });
-    fs7.renameSync(tmp, this.filePath);
+    fs8.writeFileSync(tmp, JSON.stringify(store, null, 2) + "\n", { mode: 384 });
+    fs8.renameSync(tmp, this.filePath);
   }
   listEndpoints() {
     return Object.values(this.readStore()).sort((a, b) => a.domain.localeCompare(b.domain));
@@ -34526,7 +34758,7 @@ var __filename = fileURLToPath(import.meta.url);
 var __dirname = path9.dirname(__filename);
 var PLUGIN_ROOT = process.env.PLUGIN_ROOT || path9.resolve(__dirname, "..");
 function parseCliArgs(argv) {
-  let dataDir2 = process.env.PLUGIN_DATA || path9.join(os4.homedir(), ".gemini", "antigravity", "plugin-data", "fleet-ops");
+  let dataDir2 = process.env.PLUGIN_DATA || path9.join(os5.homedir(), ".gemini", "antigravity", "plugin-data", "fleet-ops");
   let sshConfigPath2 = process.env.FLEET_OPS_SSH_CONFIG;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -34568,8 +34800,8 @@ function loadDashboardHtml() {
     path9.join(PLUGIN_ROOT, "dist", "dashboard.html")
   ];
   for (const p2 of candidatePaths) {
-    if (fs8.existsSync(p2)) {
-      return fs8.readFileSync(p2, "utf8");
+    if (fs9.existsSync(p2)) {
+      return fs9.readFileSync(p2, "utf8");
     }
   }
   return "<!doctype html><html><body><p>Fleet Ops UI bundle not found. Run npm run build.</p></body></html>";
@@ -34830,6 +35062,8 @@ K3(
         "file_read",
         "file_diff",
         "file_save",
+        "file_download",
+        "file_download_local",
         "snippet_generate",
         "snippet_save",
         "snippet_delete",
@@ -35122,6 +35356,34 @@ K3(
         throw new Error(saveRes.stderr || `Failed to save ${args.remotePath}`);
       }
       extra.fileSaved = { hostId: host.id, filePath: args.remotePath };
+    } else if (args.action === "file_download" && args.hostId && args.remotePath) {
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (host) {
+        const dlRes = await downloadRemoteFileBytes(host, args.remotePath);
+        extra.fileDownload = dlRes;
+        audit.record({
+          action: "file_explorer",
+          targets: [host.id],
+          detail: `Download file ${dlRes.filePath} (${dlRes.sizeBytes ?? 0} B)`,
+          safetyTier: "SAFE_READ",
+          status: dlRes.ok ? "executed" : "failed",
+          reason: dlRes.error
+        });
+      }
+    } else if (args.action === "file_download_local" && args.hostId && args.remotePath) {
+      const host = inventory.listHosts().find((h2) => h2.id === args.hostId);
+      if (host) {
+        const localRes = await downloadRemoteFileToLocal(host, args.remotePath);
+        extra.fileDownloadLocal = localRes;
+        audit.record({
+          action: "file_explorer",
+          targets: [host.id],
+          detail: `Download file ${localRes.remotePath} -> ${localRes.localPath} (${localRes.sizeBytes ?? 0} B)`,
+          safetyTier: "SAFE_READ",
+          status: localRes.ok ? "executed" : "failed",
+          reason: localRes.error
+        });
+      }
     } else if (args.action === "snippet_generate" && typeof args.prompt === "string") {
       extra.generatedSnippet = generateSnippetFromDescription(args.prompt, inventory.getLocale());
     } else if (args.action === "snippet_save" && args.snippet) {
@@ -36312,7 +36574,7 @@ Present the target hosts and diff preview to the user first, then re-call with \
       };
     }
     if (args.operation === "upload") {
-      if (!args.localPath || !fs8.existsSync(args.localPath)) {
+      if (!args.localPath || !fs9.existsSync(args.localPath)) {
         return {
           isError: true,
           content: [{ type: "text", text: `Local file does not exist: ${args.localPath ?? "(not provided)"}` }]
@@ -36979,12 +37241,13 @@ ${JSON.stringify(entries, null, 2)}
 server.registerTool(
   "fleet_files",
   {
-    title: "Browse & Safely Edit Remote Files with Unified Diff Backup",
-    description: "Browse remote Linux directories (list files, permissions, owners, sizes), open text configuration files (<=128 KiB, binary-safe), preview a Unified Diff of proposed edits, or save changes atomically with an automatic .fleetops.bak backup.",
+    title: "Browse, Download & Safely Edit Remote Files with Unified Diff Backup",
+    description: "Browse remote Linux directories (list files, permissions, owners, sizes), open text configuration files (<=128 KiB, binary-safe), download any remote file (text or binary) to local disk, preview a Unified Diff of proposed edits, or save changes atomically with an automatic .fleetops.bak backup.",
     inputSchema: {
-      action: external_exports.enum(["list", "read", "diff", "write"]).describe("Directory/file explorer operation."),
+      action: external_exports.enum(["list", "read", "diff", "write", "download"]).describe("Directory/file explorer operation."),
       hostId: external_exports.string().describe("Target remote host ID."),
       remotePath: external_exports.string().describe("Absolute remote directory or file path."),
+      localPath: external_exports.string().optional().describe("Optional local destination file/directory path for 'download' (defaults to ~/Downloads/<filename>)."),
       content: external_exports.string().optional().describe("New file text content (required for 'diff' and 'write')."),
       confirmMutating: external_exports.boolean().optional().describe("Set true only after user explicitly confirms saving edits for 'write'.")
     }
@@ -37046,6 +37309,31 @@ server.registerTool(
 \`\`\`
 ${readRes.content ?? ""}
 \`\`\``
+          }
+        ]
+      };
+    }
+    if (args.action === "download") {
+      const dlRes = await downloadRemoteFileToLocal(host, args.remotePath, args.localPath);
+      audit.record({
+        action: "file_explorer",
+        targets: [host.id],
+        detail: `Download ${dlRes.remotePath} -> ${dlRes.localPath}`,
+        safetyTier: "SAFE_READ",
+        status: dlRes.ok ? "executed" : "failed",
+        reason: dlRes.error
+      });
+      if (!dlRes.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: `\u{1F534} Failed to download \`${dlRes.remotePath}\`: ${scrub(dlRes.error ?? "")}` }]
+        };
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: `\u{1F7E2} Downloaded \`${host.id}:${dlRes.remotePath}\` (${dlRes.sizeBytes ?? 0} bytes) \u2192 \`${dlRes.localPath}\`.`
           }
         ]
       };

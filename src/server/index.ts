@@ -23,6 +23,8 @@ import {
   type CleanupCategoryId
 } from "./disk-cleaner.js";
 import {
+  downloadRemoteFileBytes,
+  downloadRemoteFileToLocal,
   listRemoteDirectory,
   previewRemoteFileEditDiff,
   readRemoteFileForEdit,
@@ -444,6 +446,8 @@ registerAppTool(
         "file_read",
         "file_diff",
         "file_save",
+        "file_download",
+        "file_download_local",
         "snippet_generate",
         "snippet_save",
         "snippet_delete",
@@ -763,6 +767,34 @@ registerAppTool(
         throw new Error(saveRes.stderr || `Failed to save ${args.remotePath}`);
       }
       extra.fileSaved = { hostId: host.id, filePath: args.remotePath };
+    } else if (args.action === "file_download" && args.hostId && args.remotePath) {
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (host) {
+        const dlRes = await downloadRemoteFileBytes(host, args.remotePath);
+        extra.fileDownload = dlRes;
+        audit.record({
+          action: "file_explorer",
+          targets: [host.id],
+          detail: `Download file ${dlRes.filePath} (${dlRes.sizeBytes ?? 0} B)`,
+          safetyTier: "SAFE_READ",
+          status: dlRes.ok ? "executed" : "failed",
+          reason: dlRes.error
+        });
+      }
+    } else if (args.action === "file_download_local" && args.hostId && args.remotePath) {
+      const host = inventory.listHosts().find((h) => h.id === args.hostId);
+      if (host) {
+        const localRes = await downloadRemoteFileToLocal(host, args.remotePath);
+        extra.fileDownloadLocal = localRes;
+        audit.record({
+          action: "file_explorer",
+          targets: [host.id],
+          detail: `Download file ${localRes.remotePath} -> ${localRes.localPath} (${localRes.sizeBytes ?? 0} B)`,
+          safetyTier: "SAFE_READ",
+          status: localRes.ok ? "executed" : "failed",
+          reason: localRes.error
+        });
+      }
     } else if (args.action === "snippet_generate" && typeof args.prompt === "string") {
       extra.generatedSnippet = generateSnippetFromDescription(args.prompt, inventory.getLocale());
     } else if (args.action === "snippet_save" && args.snippet) {
@@ -2778,15 +2810,19 @@ server.registerTool(
 server.registerTool(
   "fleet_files",
   {
-    title: "Browse & Safely Edit Remote Files with Unified Diff Backup",
+    title: "Browse, Download & Safely Edit Remote Files with Unified Diff Backup",
     description:
-      "Browse remote Linux directories (list files, permissions, owners, sizes), open text configuration files (<=128 KiB, binary-safe), preview a Unified Diff of proposed edits, or save changes atomically with an automatic .fleetops.bak backup.",
+      "Browse remote Linux directories (list files, permissions, owners, sizes), open text configuration files (<=128 KiB, binary-safe), download any remote file (text or binary) to local disk, preview a Unified Diff of proposed edits, or save changes atomically with an automatic .fleetops.bak backup.",
     inputSchema: {
       action: z
-        .enum(["list", "read", "diff", "write"])
+        .enum(["list", "read", "diff", "write", "download"])
         .describe("Directory/file explorer operation."),
       hostId: z.string().describe("Target remote host ID."),
       remotePath: z.string().describe("Absolute remote directory or file path."),
+      localPath: z
+        .string()
+        .optional()
+        .describe("Optional local destination file/directory path for 'download' (defaults to ~/Downloads/<filename>)."),
       content: z
         .string()
         .optional()
@@ -2853,6 +2889,32 @@ server.registerTool(
           {
             type: "text",
             text: `### \`${host.id}:${readRes.filePath}\` (${readRes.sizeBytes} bytes${readRes.backupExists ? ", .fleetops.bak available" : ""})\n\n\`\`\`\n${readRes.content ?? ""}\n\`\`\``
+          }
+        ]
+      };
+    }
+
+    if (args.action === "download") {
+      const dlRes = await downloadRemoteFileToLocal(host, args.remotePath, args.localPath);
+      audit.record({
+        action: "file_explorer",
+        targets: [host.id],
+        detail: `Download ${dlRes.remotePath} -> ${dlRes.localPath}`,
+        safetyTier: "SAFE_READ",
+        status: dlRes.ok ? "executed" : "failed",
+        reason: dlRes.error
+      });
+      if (!dlRes.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: `🔴 Failed to download \`${dlRes.remotePath}\`: ${scrub(dlRes.error ?? "")}` }]
+        };
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: `🟢 Downloaded \`${host.id}:${dlRes.remotePath}\` (${dlRes.sizeBytes ?? 0} bytes) → \`${dlRes.localPath}\`.`
           }
         ]
       };

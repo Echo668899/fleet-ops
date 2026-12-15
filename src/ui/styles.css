@@ -385,6 +385,24 @@ a.btn {
   overflow-x: auto;
 }
 
+.download-bar {
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 9px;
+  padding: 8px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.download-bar[hidden] {
+  display: none !important;
+}
+
 .mini-table {
   width: 100%;
   border-collapse: collapse;

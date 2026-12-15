@@ -304,6 +304,27 @@ if (args.includes("-N") && lIdx >= 0) {
     process.exit(0);
   }
 
+  // G1: Download stat check & base64 bytes read
+  if (cmd.includes("ERR_NOT_READABLE")) {
+    const m = cmd.match(/wc -c < '([^']+)'/);
+    const rPath = m ? m[1] : "/etc/nginx/nginx.conf";
+    const f = keyFor(rPath);
+    if (!fs.existsSync(f)) {
+      console.log("ERR_NOT_FOUND");
+      process.exit(0);
+    }
+    const sz = fs.statSync(f).size;
+    console.log("OK|" + sz);
+    process.exit(0);
+  }
+  if (cmd.includes("base64 '")) {
+    const m = cmd.match(/base64 '([^']+)'/);
+    const rPath = m ? m[1] : "/etc/nginx/nginx.conf";
+    const f = keyFor(rPath);
+    process.stdout.write(fs.readFileSync(f).toString("base64"));
+    process.exit(0);
+  }
+
   // G1: writeRemoteFile (cat > '/etc/...')
   if (cmd.includes("cat > '") && !cmd.includes("ATOMIC_DEPLOY_OK")) {
     const stdinText = fs.readFileSync(0, "utf8");
@@ -632,6 +653,20 @@ if (args.includes("-N") && lIdx >= 0) {
     });
     assert.ok(!fileSaved.isError);
     assert.ok(fileSaved.content[0].text.includes(".fleetops.bak"));
+
+    const dlTarget = path.join(tmpDir, "downloaded-nginx.conf");
+    const fileDl = await client.callTool({
+      name: "fleet_files",
+      arguments: {
+        action: "download",
+        hostId: "web-ubuntu-01",
+        remotePath: "/etc/nginx/nginx.conf",
+        localPath: dlTarget
+      }
+    });
+    assert.ok(!fileDl.isError);
+    assert.ok(fs.existsSync(dlTarget));
+    assert.ok(fs.readFileSync(dlTarget, "utf8").includes("worker_processes 6;"));
 
     // G2: Command Snippets & Playbooks (+ Natural-Language Description -> Command Generator)
     const nlPortGen = await client.callTool({

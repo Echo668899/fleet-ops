@@ -44,6 +44,9 @@ export interface UiDictionary {
   filesPathLabel: string;
   filesBrowseBtn: string;
   filesUpBtn: string;
+  filesDownloadBtn: string;
+  filesSaveLocalBtn: string;
+  filesDownloading: string;
   filesPreviewDiffBtn: string;
   filesSaveBtn: string;
   filesCloseEditorBtn: string;
@@ -212,10 +215,13 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     filesPathLabel: "Remote Directory Path",
     filesBrowseBtn: "Browse",
     filesUpBtn: "⬆ Up",
+    filesDownloadBtn: "⬇ Download",
+    filesSaveLocalBtn: "📁 Save to ~/Downloads",
+    filesDownloading: "⏳ Downloading...",
     filesPreviewDiffBtn: "Preview Diff",
     filesSaveBtn: "💾 Save (.fleetops.bak)",
     filesCloseEditorBtn: "Close Editor",
-    filesEmptyHint: "Select a host and click Browse to explore remote directories and edit config files safely with Unified Diff preview.",
+    filesEmptyHint: "Select a host and click Browse to explore remote directories, download files, and edit config files safely with Unified Diff preview.",
     snippetsNewBtn: "+ Save Custom Snippet",
     snippetsTargetLabel: "Target Scope",
     snippetsAllHosts: "All Hosts",
@@ -386,10 +392,13 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     filesPathLabel: "远程目录路径",
     filesBrowseBtn: "浏览目录",
     filesUpBtn: "⬆ 上级",
+    filesDownloadBtn: "⬇ 下载",
+    filesSaveLocalBtn: "📁 保存到 ~/Downloads",
+    filesDownloading: "⏳ 下载中...",
     filesPreviewDiffBtn: "预览 Diff 差异",
     filesSaveBtn: "💾 保存并自动备份",
     filesCloseEditorBtn: "关闭编辑器",
-    filesEmptyHint: "选择主机并点击“浏览目录”，即可可视化查看远端文件、在线编辑配置并预览 Unified Diff 后安全保存。",
+    filesEmptyHint: "选择主机并点击“浏览目录”（或在路径框按回车），即可可视化浏览远端文件、下载任意文件、在线编辑配置并预览 Unified Diff。",
     snippetsNewBtn: "+ 新建快捷指令",
     snippetsTargetLabel: "执行范围",
     snippetsAllHosts: "全部主机",
@@ -558,10 +567,13 @@ export const UI_MESSAGES: Record<SupportedLocale, UiDictionary> = {
     filesPathLabel: "リモートパス",
     filesBrowseBtn: "開く",
     filesUpBtn: "⬆ 上へ",
+    filesDownloadBtn: "⬇ ダウンロード",
+    filesSaveLocalBtn: "📁 ~/Downloads に保存",
+    filesDownloading: "⏳ ダウンロード中...",
     filesPreviewDiffBtn: "Diff プレビュー",
     filesSaveBtn: "💾 バックアップ保存",
     filesCloseEditorBtn: "閉じる",
-    filesEmptyHint: "ホストを選択して「開く」をクリックすると、ディレクトリの閲覧と Unified Diff 付き安全な設定編集が行えます。",
+    filesEmptyHint: "ホストを選択して「開く」をクリックすると、ディレクトリ閲覧・ファイルダウンロード・Unified Diff 付き設定編集が行えます。",
     snippetsNewBtn: "+ スニペット保存",
     snippetsTargetLabel: "実行対象",
     snippetsAllHosts: "すべてのホスト",

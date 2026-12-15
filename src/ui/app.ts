@@ -294,6 +294,26 @@ interface DashboardPayload {
     removed: number;
     diff: string;
   };
+  fileDownload?: {
+    hostId: string;
+    filePath: string;
+    fileName: string;
+    ok: boolean;
+    sizeBytes?: number;
+    mimeType?: string;
+    base64?: string;
+    tooLargeForBrowser?: boolean;
+    error?: string;
+  };
+  fileDownloadLocal?: {
+    hostId: string;
+    remotePath: string;
+    localPath: string;
+    fileName: string;
+    ok: boolean;
+    sizeBytes?: number;
+    error?: string;
+  };
   snippetRunResult?: {
     snippetId: string;
     title: string;
@@ -435,7 +455,8 @@ const state = {
   } | null,
   doctorLocal: null as DashboardPayload["sshDoctorLocal"] | null,
   doctorDiagnosis: null as DashboardPayload["sshDoctorDiagnosis"] | null,
-  reportBlobUrl: null as string | null
+  reportBlobUrl: null as string | null,
+  fileDownloadBlobUrl: null as string | null
 };
 
 let pendingConfirmResolver: ((accepted: boolean) => void) | null = null;
@@ -454,6 +475,23 @@ function escapeHtml(text: string): string {
   const div = document.createElement("div");
   div.textContent = text;
   return div.innerHTML;
+}
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+function base64ToUint8Array(b64: string): Uint8Array<ArrayBuffer> {
+  if (!b64) return new Uint8Array(new ArrayBuffer(0));
+  const binary = atob(b64);
+  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
 }
 
 function barLevelClass(pct: number | undefined, warn: number, crit: number): string {
@@ -547,6 +585,7 @@ function applyStaticTranslations() {
   el("lbl-files-path").textContent = dict.filesPathLabel;
   el("files-browse-btn").textContent = dict.filesBrowseBtn;
   el("files-up-btn").textContent = dict.filesUpBtn;
+  el("files-editor-download-btn").textContent = dict.filesDownloadBtn;
   el("files-diff-btn").textContent = dict.filesPreviewDiffBtn;
   el("files-save-btn").textContent = dict.filesSaveBtn;
   el("files-close-editor-btn").textContent = dict.filesCloseEditorBtn;
@@ -1008,11 +1047,11 @@ function renderFilesView() {
         <span class="host-addr">${listing.entries.length} items</span>
       </div>
       <table class="mini-table">
-        <thead><tr><th>Name</th><th>Permissions</th><th>Owner</th><th>Size</th><th>Modified</th></tr></thead>
+        <thead><tr><th>Name</th><th>Permissions</th><th>Owner</th><th>Size</th><th>Modified</th><th></th></tr></thead>
         <tbody>
           ${
             listing.entries.length === 0
-              ? `<tr><td colspan="5" class="host-addr">(empty directory)</td></tr>`
+              ? `<tr><td colspan="6" class="host-addr">(empty directory)</td></tr>`
               : listing.entries
                   .map(
                     (entry) => `
@@ -1020,8 +1059,13 @@ function renderFilesView() {
                   <td><strong>${entry.type === "dir" ? "📁 " : entry.type === "link" ? "🔗 " : "📄 "}${escapeHtml(entry.name)}</strong></td>
                   <td><code>${escapeHtml(entry.permissions)}</code></td>
                   <td><code>${escapeHtml(entry.owner)}</code></td>
-                  <td>${entry.type === "dir" ? "-" : `${entry.sizeBytes} B`}</td>
+                  <td>${entry.type === "dir" ? "-" : escapeHtml(formatBytes(entry.sizeBytes))}</td>
                   <td class="host-addr">${escapeHtml(entry.mtime)}</td>
+                  <td>${
+                    entry.type !== "dir"
+                      ? `<button type="button" class="btn btn-sm btn-secondary act-file-download" data-path="${escapeHtml(entry.path)}">${escapeHtml(dict.filesDownloadBtn)}</button>`
+                      : ""
+                  }</td>
                 </tr>`
                   )
                   .join("")
@@ -2022,8 +2066,124 @@ function wireEvents() {
     void browseDir(parent);
   });
 
+  const saveRemoteFileToLocalDownloads = async (hostId: string, filePath: string) => {
+    const errBox = el("files-error");
+    const dlBar = el("files-download-bar");
+    errBox.hidden = true;
+    dlBar.hidden = false;
+    dlBar.innerHTML = `<span>${escapeHtml(t().filesDownloading)} <code>${escapeHtml(filePath)}</code></span>`;
+    try {
+      const res = await callAction(
+        { action: "file_download_local", hostId, remotePath: filePath },
+        true
+      );
+      const saved = (res?.structuredContent as Partial<DashboardPayload> | undefined)
+        ?.fileDownloadLocal;
+      if (!saved?.ok) {
+        dlBar.hidden = true;
+        errBox.textContent = saved?.error ?? "Failed to download file to ~/Downloads.";
+        errBox.hidden = false;
+        return;
+      }
+      dlBar.innerHTML = `
+        <span>✅ <strong>${escapeHtml(saved.fileName)}</strong> (${escapeHtml(formatBytes(saved.sizeBytes ?? 0))}) → <code>${escapeHtml(saved.localPath)}</code></span>
+        <button type="button" class="btn btn-sm btn-ghost act-close-dlbar">✕</button>`;
+    } catch (err) {
+      dlBar.hidden = true;
+      errBox.textContent = err instanceof Error ? err.message : String(err);
+      errBox.hidden = false;
+    }
+  };
+
+  const triggerRemoteFileDownload = async (hostId: string, filePath: string) => {
+    const errBox = el("files-error");
+    const dlBar = el("files-download-bar");
+    errBox.hidden = true;
+    dlBar.hidden = false;
+    dlBar.innerHTML = `<span>${escapeHtml(t().filesDownloading)} <code>${escapeHtml(filePath)}</code></span>`;
+
+    try {
+      const res = await callAction(
+        { action: "file_download", hostId, remotePath: filePath },
+        true
+      );
+      const dl = (res?.structuredContent as Partial<DashboardPayload> | undefined)?.fileDownload;
+      if (!dl) {
+        dlBar.hidden = true;
+        return;
+      }
+
+      if (!dl.ok) {
+        if (dl.tooLargeForBrowser) {
+          dlBar.innerHTML = `
+            <span>📦 <strong>${escapeHtml(dl.fileName)}</strong> (${escapeHtml(formatBytes(dl.sizeBytes ?? 0))}) — ${escapeHtml(dl.error ?? "")}</span>
+            <div class="card-actions">
+              <button type="button" class="btn btn-sm btn-primary act-save-local-dl" data-host="${escapeHtml(hostId)}" data-path="${escapeHtml(filePath)}">${escapeHtml(t().filesSaveLocalBtn)}</button>
+              <button type="button" class="btn btn-sm btn-ghost act-close-dlbar">✕</button>
+            </div>`;
+          return;
+        }
+        dlBar.hidden = true;
+        errBox.textContent = dl.error ?? "Failed to download file.";
+        errBox.hidden = false;
+        return;
+      }
+
+      if (state.fileDownloadBlobUrl) {
+        URL.revokeObjectURL(state.fileDownloadBlobUrl);
+      }
+      const bytes = base64ToUint8Array(dl.base64 ?? "");
+      const blob = new Blob([bytes], { type: dl.mimeType || "application/octet-stream" });
+      state.fileDownloadBlobUrl = URL.createObjectURL(blob);
+
+      dlBar.innerHTML = `
+        <span>✅ <strong>${escapeHtml(dl.fileName)}</strong> (${escapeHtml(formatBytes(dl.sizeBytes ?? bytes.length))})</span>
+        <div class="card-actions">
+          <a class="btn btn-sm btn-primary" id="files-blob-dl-link" download="${escapeHtml(dl.fileName)}" href="${state.fileDownloadBlobUrl}">${escapeHtml(t().filesDownloadBtn)}</a>
+          <button type="button" class="btn btn-sm btn-secondary act-save-local-dl" data-host="${escapeHtml(hostId)}" data-path="${escapeHtml(filePath)}">${escapeHtml(t().filesSaveLocalBtn)}</button>
+          <button type="button" class="btn btn-sm btn-ghost act-close-dlbar">✕</button>
+        </div>`;
+
+      // Attempt automatic browser download; clickable link in bar remains as instant fallback
+      const a = el<HTMLAnchorElement>("files-blob-dl-link");
+      a.click();
+    } catch (err) {
+      dlBar.hidden = true;
+      errBox.textContent = err instanceof Error ? err.message : String(err);
+      errBox.hidden = false;
+    }
+  };
+
+  el("files-download-bar").addEventListener("click", (e) => {
+    const target = e.target as HTMLElement;
+    if (target.closest(".act-close-dlbar")) {
+      el("files-download-bar").hidden = true;
+      return;
+    }
+    const localBtn = target.closest<HTMLButtonElement>(".act-save-local-dl");
+    if (localBtn?.dataset.host && localBtn.dataset.path) {
+      void saveRemoteFileToLocalDownloads(localBtn.dataset.host, localBtn.dataset.path);
+    }
+  });
+
+  el("files-editor-download-btn").addEventListener("click", () => {
+    if (!state.editingFile) return;
+    void triggerRemoteFileDownload(state.editingFile.hostId, state.editingFile.filePath);
+  });
+
   el("files-table-wrap").addEventListener("click", async (e) => {
-    const row = (e.target as HTMLElement).closest<HTMLElement>(".act-file-entry");
+    const target = e.target as HTMLElement;
+    const dlBtn = target.closest<HTMLButtonElement>(".act-file-download");
+    if (dlBtn?.dataset.path) {
+      e.stopPropagation();
+      const hostId = el<HTMLSelectElement>("files-host-select").value;
+      if (hostId) {
+        await triggerRemoteFileDownload(hostId, dlBtn.dataset.path);
+      }
+      return;
+    }
+
+    const row = target.closest<HTMLElement>(".act-file-entry");
     if (!row || !row.dataset.path) return;
     const entryPath = row.dataset.path;
     const entryType = row.dataset.type;
