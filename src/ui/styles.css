@@ -373,11 +373,19 @@ a.btn {
 }
 
 .inspect-content {
-  max-height: min(62vh, 480px);
+  max-height: min(65vh, 520px);
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding-right: 2px;
+}
+
+.inspect-content > * {
+  flex-shrink: 0;
 }
 
 #files-table-wrap {
@@ -859,9 +867,11 @@ button[hidden] {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  flex-shrink: 0;
   min-inline-size: 0;
   max-inline-size: 100%;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: visible;
 }
 
 .audit-top {
@@ -903,6 +913,7 @@ dialog:modal {
   color: var(--fo-text);
   padding: 0;
   width: min(540px, calc(100vw - 28px));
+  max-height: calc(100vh - 28px);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
 }
 
